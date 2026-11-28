@@ -28,6 +28,7 @@
 - **Status:** PLANNED
 - **Dependencies:** artifact quarantine storage.
 - **Progress:** quarantine writes use an opaque .part file and atomic rename after bounded copy and source-stability checks.
+- **Implementation sequence:** begin with a bounded read-only dry-run report for stale partials and metadata/file mismatches; keep repair and deletion disabled until findings can be reviewed and tied to an owner-approved action.
 - **Acceptance:** startup/maintenance scan identifies stale partial files and metadata-without-file/file-without-metadata cases; dry-run and repair modes are separately exposed.
 - **Security checks:** never auto-promote; verify generated filename, file type, size and hash; no recursive deletion; owner gate for destructive repair.
 
