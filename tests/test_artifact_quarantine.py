@@ -52,8 +52,8 @@ def test_text_artifact_is_hashed_copied_and_kept_quarantined(tmp_path):
 def test_archive_and_executable_content_are_flagged_without_extraction(tmp_path):
     _, workspace, quarantine, root, _ = setup_quarantine(tmp_path)
     folder = root / workspace["workspace_id"]
-    (folder / "bundle.zip").write_bytes(b"PK\\x03\\x04fake archive")
-    (folder / "program.bin").write_bytes(b"\\x7fELF" + b"not-a-real-program")
+    (folder / "bundle.zip").write_bytes(b"PK\x03\x04fake archive")
+    (folder / "program.bin").write_bytes(b"\x7fELF" + b"not-a-real-program")
 
     archive = quarantine.quarantine(workspace["workspace_id"], "bundle.zip")
     executable = quarantine.quarantine(workspace["workspace_id"], "program.bin")
@@ -150,3 +150,25 @@ def test_special_fifo_artifact_is_rejected_without_blocking(tmp_path):
     os.mkfifo(fifo)
     with pytest.raises(ArtifactPolicyError):
         quarantine.quarantine(workspace["workspace_id"], "named-pipe")
+
+
+@pytest.mark.parametrize(("payload", "suffix", "expected"), [
+    (b"\x7fELF" + b"binary", ".bin", "EXECUTABLE_OR_SCRIPT"),
+    (b"MZ" + b"binary", ".bin", "EXECUTABLE_OR_SCRIPT"),
+    (b"PK\x03\x04" + b"zip", ".zip", "ARCHIVE"),
+    (b"\x1f\x8b" + b"gzip", ".gz", "ARCHIVE"),
+    (b"7z\xbc\xaf\x27\x1c" + b"archive", ".7z", "ARCHIVE"),
+    (b"Rar!\x1a\x07" + b"archive", ".rar", "ARCHIVE"),
+    (b"\x00" * 257 + b"ustar", ".tar", "ARCHIVE"),
+    (b"%PDF-1.7\n", ".pdf", "PDF_DOCUMENT"),
+    (b"\x89PNG\r\n\x1a\n" + b"image", ".png", "IMAGE"),
+    (b"\xff\xd8\xff" + b"image", ".jpg", "IMAGE"),
+    (b"GIF89a" + b"image", ".gif", "IMAGE"),
+    (b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP", ".webp", "IMAGE"),
+    (b"text\x00binary", ".dat", "UNKNOWN_BINARY"),
+    (b"\\x7fELF", ".bin", "TEXT_UNTYPED"),
+])
+def test_inspector_classifies_real_binary_signatures(payload, suffix, expected):
+    from app.artifact_quarantine import _inspect_bytes
+
+    assert _inspect_bytes(payload, "sample" + suffix)["detected_type"] == expected
