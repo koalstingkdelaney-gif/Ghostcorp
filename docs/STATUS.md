@@ -366,3 +366,14 @@ freshly rerun or independently reverified in this update.
 - Added `infra/oracle/compose.yaml` for the existing FastAPI image with a non-root API container, read-only root filesystem, internal-only API port, persistent host data mount, health check, and Caddy HTTPS origin.
 - Added `infra/oracle/Caddyfile`, placeholder-only `backend.env.example`, and `infra/oracle/README.md` with Oracle Always Free account/VM/volume, firewall, DNS, permissions, secret, proxy, and verification steps.
 - This prepares the deployment artifact only. No Oracle account, VM, volume, DNS record, private secret, Cloudflare Worker, or live backend has been created.
+
+
+## Artifact binary-signature inspection correction (2026-11-28)
+
+- Code review found that several magic-byte constants in the quarantine inspector were represented as literal backslash text rather than Python byte escapes. Real ELF/PE executables, ZIP/gzip/7z/RAR/tar archives, PNG/JPEG/GIF/WebP images, and NUL-bearing binary files could therefore be misclassified.
+- Corrected the byte signatures and NUL detection in `app/artifact_quarantine.py`.
+- Corrected the ZIP and ELF fixtures and added 14 parameterized signature/negative-case checks in `tests/test_artifact_quarantine.py`.
+- Commits: `ed299ac1f6eadd8fa7b5218b132756c8ac4bae5c` (inspector), `6c53a5967e7f964a7585b780087b1f921f8d801a` (tests), `9cfff29422b45bfe1a0313917b684f3c05b41d11` (backlog sequence).
+- **Verification:** GitHub Actions has been triggered by the source/test commits; final result is pending retrieval. Do not mark the new cases passed until the run completes.
+- This remains heuristic content classification, not antivirus scanning. No configured production quarantine store or deployed artifacts were available for a live recovery test.
+- **Next priority:** GC-OPS-REC-02 — implement a bounded, read-only quarantine reconciliation report for stale partial files and metadata/file mismatches. Keep repair/deletion disabled until findings can be reviewed and any destructive action is explicitly owner-authorized.
