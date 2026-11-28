@@ -22,8 +22,8 @@ _ARTIFACT_ID = "gca_"
 _DEFAULT_MAX_BYTES = 1_048_576
 _ALLOWED_TEXT = {".txt", ".md", ".csv", ".log", ".json"}
 _SCRIPT_SUFFIXES = {".py", ".js", ".mjs", ".cjs", ".sh", ".bash", ".bat", ".cmd", ".ps1", ".html", ".htm"}
-_ARCHIVE_MAGICS = (b"PK\\x03\\x04", b"PK\\x05\\x06", b"PK\\x07\\x08",
-                   b"\\x1f\\x8b", b"7z\\xbc\\xaf\\x27\\x1c", b"Rar!\\x1a\\x07")
+_ARCHIVE_MAGICS = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08",
+                   b"\x1f\x8b", b"7z\xbc\xaf\x27\x1c", b"Rar!\x1a\x07")
 
 
 class ArtifactPolicyError(ValueError):
@@ -38,7 +38,7 @@ def _inspect_bytes(data, artifact_name):
     """Classify content without parsing archives or executing/rendering it."""
     suffix = Path(artifact_name).suffix.lower()
     flags = ["malware_scanner_not_configured"]
-    if data.startswith((b"\\x7fELF", b"MZ")) or data.startswith(b"#!") or suffix in _SCRIPT_SUFFIXES:
+    if data.startswith((b"\x7fELF", b"MZ")) or data.startswith(b"#!") or suffix in _SCRIPT_SUFFIXES:
         detected = "EXECUTABLE_OR_SCRIPT"
         flags.append("executable_or_script_content")
     elif data.startswith(_ARCHIVE_MAGICS) or (len(data) > 262 and data[257:262] == b"ustar"):
@@ -47,13 +47,13 @@ def _inspect_bytes(data, artifact_name):
     elif data.startswith(b"%PDF-"):
         detected = "PDF_DOCUMENT"
         flags.append("binary_document_not_scanned")
-    elif data.startswith(b"\\x89PNG\\r\\n\\x1a\\n") or data.startswith(b"\\xff\\xd8\\xff") or data.startswith((b"GIF87a", b"GIF89a")) or (data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
+    elif data.startswith(b"\x89PNG\r\n\x1a\n") or data.startswith(b"\xff\xd8\xff") or data.startswith((b"GIF87a", b"GIF89a")) or (data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
         detected = "IMAGE"
         flags.append("binary_image_not_scanned")
     else:
         try:
             text = data.decode("utf-8")
-            if "\\x00" in text:
+            if "\x00" in text:
                 raise UnicodeDecodeError("utf-8", data, 0, 1, "NUL byte")
         except UnicodeDecodeError:
             detected = "UNKNOWN_BINARY"
