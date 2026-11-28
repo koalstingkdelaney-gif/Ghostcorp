@@ -159,7 +159,7 @@ def test_special_fifo_artifact_is_rejected_without_blocking(tmp_path):
     (b"\x1f\x8b" + b"gzip", ".gz", "ARCHIVE"),
     (b"7z\xbc\xaf\x27\x1c" + b"archive", ".7z", "ARCHIVE"),
     (b"Rar!\x1a\x07" + b"archive", ".rar", "ARCHIVE"),
-    (b"\x00" * 257 + b"ustar", ".tar", "ARCHIVE"),
+    (b"\x00" * 257 + b"ustar" + b"\x00" * 250, ".tar", "ARCHIVE"),
     (b"%PDF-1.7\n", ".pdf", "PDF_DOCUMENT"),
     (b"\x89PNG\r\n\x1a\n" + b"image", ".png", "IMAGE"),
     (b"\xff\xd8\xff" + b"image", ".jpg", "IMAGE"),
