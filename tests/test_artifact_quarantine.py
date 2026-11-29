@@ -247,9 +247,9 @@ def test_recovery_report_classifies_partial_files_by_age(tmp_path):
 
     report = quarantine.recovery_report(partial_stale_after_seconds=3600)
 
-    states = {item["state"]: item["age_seconds"] for item in report["items"]}
-    assert states["STALE_PARTIAL"] == 7200
-    assert states["RECENT_PARTIAL"] == 60
+    states = {item["age_classification"]: item["age_seconds"] for item in report["items"]}
+    assert states["STALE"] == 7200
+    assert states["RECENT"] == 60
     assert report["counts"]["stale_partial"] == 1
     assert report["counts"]["recent_partial"] == 1
 

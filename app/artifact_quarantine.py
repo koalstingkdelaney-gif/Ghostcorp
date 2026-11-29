@@ -437,13 +437,14 @@ class ArtifactQuarantine:
                     counts["interrupted_partial"] += 1
                     if stale:
                         counts["stale_partial"] += 1
-                        state = "STALE_PARTIAL"
+                        age_classification = "STALE"
                     else:
                         counts["recent_partial"] += 1
-                        state = "RECENT_PARTIAL"
+                        age_classification = "RECENT"
                     add_finding(
-                        artifact_id, state, size_bytes=int(info.st_size),
-                        age_seconds=age_seconds,
+                        artifact_id, "INTERRUPTED_PARTIAL",
+                        size_bytes=int(info.st_size), age_seconds=age_seconds,
+                        age_classification=age_classification,
                     )
                     continue
 
