@@ -370,8 +370,8 @@ class ArtifactQuarantine:
             for name in sorted(names):
                 if name in records:
                     seen.add(name)
-                is_partial = bool(re.fullmatch(r"gca_[a-f0-9]{32}\\.part", name))
-                is_final = bool(re.fullmatch(r"gca_[a-f0-9]{32}\\.bin", name))
+                is_partial = bool(re.fullmatch(r"gca_[a-f0-9]{32}\.part", name))
+                is_final = bool(re.fullmatch(r"gca_[a-f0-9]{32}\.bin", name))
                 if not is_partial and not is_final and name not in records:
                     counts["unrecognized_entry"] += 1
                     continue
@@ -381,7 +381,7 @@ class ArtifactQuarantine:
                         counts["unsafe_entry"] += 1
                         if len(findings) < limit:
                             artifact_id = name[:36] if re.fullmatch(
-                                r"gca_[a-f0-9]{32}\\.(?:part|bin)", name
+                                r"gca_[a-f0-9]{32}\.(?:part|bin)", name
                             ) else None
                             findings.append({"artifact_id": artifact_id,
                                              "state": "UNSAFE_ENTRY"})
@@ -412,7 +412,7 @@ class ArtifactQuarantine:
             for name, record in records.items():
                 if name in seen:
                     continue
-                if not re.fullmatch(r"gca_[a-f0-9]{32}\\.bin", name):
+                if not re.fullmatch(r"gca_[a-f0-9]{32}\.bin", name):
                     counts["unsafe_entry"] += 1
                     state = "INVALID_METADATA_FILENAME"
                 else:
