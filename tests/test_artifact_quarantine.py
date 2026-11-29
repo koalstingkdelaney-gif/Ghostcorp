@@ -172,3 +172,60 @@ def test_inspector_classifies_real_binary_signatures(payload, suffix, expected):
     from app.artifact_quarantine import _inspect_bytes
 
     assert _inspect_bytes(payload, "sample" + suffix)["detected_type"] == expected
+
+
+
+def test_recovery_report_detects_partial_orphan_and_missing_metadata_without_mutation(tmp_path):
+    _, workspace, quarantine, root, quarantine_root = setup_quarantine(tmp_path)
+    source = root / workspace["workspace_id"] / "report.txt"
+    source.write_text("recorded artifact", encoding="utf-8")
+    stored = quarantine.quarantine(workspace["workspace_id"], "report.txt")
+    recorded_path = quarantine_root / (stored["artifact_id"] + ".bin")
+
+    partial = quarantine_root / ("gca_" + "a" * 32 + ".part")
+    partial.write_bytes(b"unfinished")
+    orphan = quarantine_root / ("gca_" + "b" * 32 + ".bin")
+    orphan.write_bytes(b"unregistered")
+    recorded_path.unlink()
+
+    before = sorted((p.name, p.read_bytes()) for p in quarantine_root.iterdir())
+    report = quarantine.recovery_report()
+    after = sorted((p.name, p.read_bytes()) for p in quarantine_root.iterdir())
+
+    assert report["mode"] == "READ_ONLY_RECONCILIATION"
+    assert report["read_only"] is True
+    assert report["automatic_repair"] is False
+    assert report["automatic_deletion"] is False
+    assert report["counts"]["interrupted_partial"] == 1
+    assert report["counts"]["orphan_final_object"] == 1
+    assert report["counts"]["missing_metadata_object"] == 1
+    assert {item["state"] for item in report["items"]} >= {
+        "INTERRUPTED_PARTIAL", "ORPHAN_FINAL_OBJECT", "MISSING_QUARANTINE_OBJECT"
+    }
+    assert before == after
+
+
+def test_recovery_report_flags_unsafe_symlink_without_following_it(tmp_path):
+    _, _, quarantine, _, quarantine_root = setup_quarantine(tmp_path)
+    outside = tmp_path / "outside"
+    outside.write_text("do not read", encoding="utf-8")
+    link = quarantine_root / ("gca_" + "c" * 32 + ".part")
+    link.symlink_to(outside)
+
+    report = quarantine.recovery_report()
+
+    assert report["counts"]["unsafe_entry"] == 1
+    assert any(item["state"] == "UNSAFE_ENTRY" for item in report["items"])
+    assert outside.read_text(encoding="utf-8") == "do not read"
+
+
+def test_recovery_report_is_bounded_and_rejects_non_integer_limit(tmp_path):
+    _, _, quarantine, _, quarantine_root = setup_quarantine(tmp_path)
+    for index in range(4):
+        (quarantine_root / (f"gca_{index:032x}.part")).write_bytes(b"partial")
+
+    report = quarantine.recovery_report(limit=2)
+    assert report["finding_limit"] == 2
+    assert len(report["items"]) == 2
+    with pytest.raises(ValueError):
+        quarantine.recovery_report("all")
