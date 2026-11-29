@@ -32,11 +32,12 @@ Both roots must be pre-created real directories with permissions 0700 or stricte
 
 - No antivirus/malware scanner is configured. The inspector is a small format classifier only; it cannot establish that a file is safe.
 - Archives are never extracted. HTML, scripts, binaries, PDFs and images are never rendered or executed.
-- Completed copies are written to an opaque .part file and atomically renamed only after size/hash/source-stability checks. Interrupted-copy recovery still needs stale-partial discovery and orphan reconciliation.
+- Completed copies are written to an opaque .part file and atomically renamed only after size/hash/source-stability checks. The owner-only read-only recovery report classifies partials as recent or stale using a one-hour default threshold, detects orphan/missing/mismatched objects, and verifies metadata-backed SHA-256 values.
+- Recovery hashing is capped at 50 MiB per report and each object is re-opened without following links; concurrent replacement or mutation is reported as unverified. The report never repairs, promotes, or deletes.
 - There is no approval/rejection or promotion endpoint, retention scheduler, or restore workflow yet.
 - No Docker host, trusted scanner image, production backend, or live API configuration is verified.
 - The quarantine feature does not authorize contributor compute or permit arbitrary workload execution.
 
 ## Verification
 
-The automated test suite covers normal text intake, hashing, private file mode, archive/executable flags, traversal, symlinked files/directories, expired workspaces, hard links, size limits and default-deny API behavior. Latest verification: GitHub Actions run 46085467468 on commit 4029d30babb3c5f7b940c5b3caa4540cee881dc3 completed successfully with 96 passed and 1 non-fatal deprecation warning.
+The automated suite covers normal text intake, hashing, private file mode, archive/executable flags, traversal, symlinked files/directories, expired workspaces, hard links, size limits, recovery non-mutation, age classification, SHA-256 tampering, hash-budget enforcement and default-deny API behavior. Latest recovery verification: GitHub Actions run 46325625722 on code commit c3132547f4d0a74ec153e3f195686e340c3aca30 completed successfully with 179 passed and 1 non-fatal Starlette/httpx deprecation warning. The backend image build and persistent /data container health smoke test also passed. This is CI/container verification, not a production deployment or live quarantine scan.

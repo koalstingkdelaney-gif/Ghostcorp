@@ -25,10 +25,10 @@
 - **Security checks:** no-follow file operations; marker/hash verification before deletion; bounded batch size; never delete unknown files or workspace content.
 
 #### GC-OPS-REC-02 — Interrupted-copy recovery and orphan reconciliation
-- **Status:** PLANNED
+- **Status:** PARTIALLY IMPLEMENTED (age-aware report and bounded SHA-256 reconciliation; CI verified)
 - **Dependencies:** artifact quarantine storage.
-- **Progress:** quarantine writes use an opaque .part file and atomic rename after bounded copy and source-stability checks.
-- **Implementation sequence:** begin with a bounded read-only dry-run report for stale partials and metadata/file mismatches; keep repair and deletion disabled until findings can be reviewed and tied to an owner-approved action.
+- **Progress:** quarantine writes use an opaque .part file and atomic rename after bounded copy and source-stability checks. A bounded owner-only reconciliation report now identifies recent/stale partials, orphan finals, missing metadata objects, size mismatches, unsafe entries and SHA-256 mismatches. Hash verification is capped at 50 MiB per report and rechecks file identity before/after reads. GitHub Actions run 46325625722 passed on code commit c3132547f4d0a74ec153e3f195686e340c3aca30: 179 tests passed, 1 non-fatal warning; backend image build and persistent /data health smoke test passed.
+- **Implementation sequence:** keep repair and deletion disabled; next P0 implementation is the immutable owner review decision ledger (GC-SEC-ART-01), followed by the offline scanner and retention controls.
 - **Acceptance:** startup/maintenance scan identifies stale partial files and metadata-without-file/file-without-metadata cases; dry-run and repair modes are separately exposed.
 - **Security checks:** never auto-promote; verify generated filename, file type, size and hash; no recursive deletion; owner gate for destructive repair.
 

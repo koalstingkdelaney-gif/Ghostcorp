@@ -377,3 +377,23 @@ freshly rerun or independently reverified in this update.
 - **Verification:** initial run 46203192548 (run 155) caught a test-fixture issue: the synthetic tar header was only 262 bytes, shorter than the inspector's existing minimum header check. The fixture was corrected to a complete 512-byte header in commit `e39678a8d5c0a43237d15129f4583f5a3a01d9d5`. Final run 46203465446 (run 156) completed successfully: **172 passed, 1 warning**; Docker image build and the container smoke test with a writable persistent `/data` mount and successful `/health` response also passed. The non-fatal Starlette/httpx TestClient deprecation warning remains. This is CI/container verification, not production deployment.
 - This remains heuristic content classification, not antivirus scanning. No configured production quarantine store or deployed artifacts were available for a live recovery test.
 - **Next priority:** GC-OPS-REC-02 — implement a bounded, read-only quarantine reconciliation report for stale partial files and metadata/file mismatches. Keep repair/deletion disabled until findings can be reviewed and any destructive action is explicitly owner-authorized.
+
+
+## Read-only artifact recovery reconciliation (2026-11-29)
+
+- Added `ArtifactQuarantine.recovery_report()`, a bounded read-only scan of the private quarantine directory and metadata table.
+- Reports interrupted `.part` files, orphan final objects, metadata rows with missing files, size mismatches, unsafe filesystem entries, and unrecognized entries. The scan is capped at 5,000 directory entries and the response is capped at 500 findings.
+- Added owner-admin-only `GET /api/artifacts/recovery`; it performs no writes, repairs, promotions, or deletions.
+- Added tests for partial/orphan/missing-object detection, symlink handling, bounded output, and proof that the scan does not mutate files.
+- This is a reconciliation report, not an automatic recovery mechanism. It does not infer age-based staleness, inspect file contents, validate full SHA-256 equality, or delete/repair anything. Those remain separate reviewed steps.
+- Implementation is on branch `engineering/read-only-artifact-recovery-2026-11-29`. GitHub Actions run 46254779846 completed successfully on commit `5b77b8fd973a6c6c3711ced2043a466708591e1f`: **176 passed, 1 warning**; backend image build and persistent `/data` container health smoke test passed. Initial run 46254711490 caught over-escaped filename patterns; the patterns were corrected and the full workflow subsequently passed. This remains CI/container verification, not production deployment.
+
+ 
+## Age-aware artifact recovery and bounded integrity checks (2026-11-29)
+
+- Extended the existing owner-admin-only read-only recovery report to distinguish recent and stale .part files (one-hour default age threshold), separate metadata size mismatches from missing objects, and verify metadata-backed SHA-256 values.
+- Hashing uses no-follow file opens, regular-file and single-link checks, file-identity/metadata checks before and after reads, 64 KiB chunks, a per-object limit inherited from the quarantine configuration, and a 50 MiB total report budget. Budget-exhausted or concurrently changed objects remain explicitly unverified.
+- Added regression tests for age classification, same-size content tampering, total hash-budget enforcement, and invalid budget values. No repair, deletion, promotion, extraction, or execution was added.
+- **Code status:** implemented on the existing recovery branch. GitHub Actions run 46325625722 passed on code commit c3132547f4d0a74ec153e3f195686e340c3aca30: 179 tests passed, 1 non-fatal Starlette/httpx warning; backend image build and persistent /data container health smoke test passed. The first run exposed a backward-compatibility assertion for the partial-file state; the report retained the existing INTERRUPTED_PARTIAL state and now adds a separate age_classification field.
+- **Still blocked:** the quarantine roots and owner-admin secret are not configured on a production host; no production recovery scan or antivirus scan is available. The report is integrity reconciliation, not malware detection.
+- **Next priority:** GC-SEC-ART-01 — immutable owner review decision ledger; keep files quarantined and non-executable.

@@ -1421,6 +1421,15 @@ def artifact_quarantine_list(limit: int = 100):
     return {"items": artifact_quarantine.list(limit)}
 
 
+@app.get("/api/artifacts/recovery",
+         dependencies=[__import__("fastapi").Depends(require_federation_admin)])
+def artifact_quarantine_recovery(limit: int = 100):
+    try:
+        return artifact_quarantine.recovery_report(limit)
+    except ArtifactQuarantineUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
 @app.get("/api/owner/action-center",
          dependencies=[Depends(require_federation_admin)])
 def owner_action_center():

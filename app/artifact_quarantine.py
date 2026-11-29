@@ -20,6 +20,10 @@ from .workload_governance import WorkloadPolicyError, validate_artifact_name
 _WORKSPACE_ID = re.compile(r"^ws_[a-f0-9]{32}$")
 _ARTIFACT_ID = "gca_"
 _DEFAULT_MAX_BYTES = 1_048_576
+_RECOVERY_SCAN_LIMIT = 5000
+_RECOVERY_PARTIAL_STALE_SECONDS = 3600
+_RECOVERY_HASH_BYTE_BUDGET = 50 * 1024 * 1024
+_RECOVERY_HASH_CHUNK_BYTES = 64 * 1024
 _ALLOWED_TEXT = {".txt", ".md", ".csv", ".log", ".json"}
 _SCRIPT_SUFFIXES = {".py", ".js", ".mjs", ".cjs", ".sh", ".bash", ".bat", ".cmd", ".ps1", ".html", ".htm"}
 _ARCHIVE_MAGICS = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08",
@@ -338,3 +342,249 @@ class ArtifactQuarantine:
             item["automatic_release"] = False
             result.append(item)
         return result
+
+
+    def recovery_report(
+        self,
+        limit=100,
+        *,
+        partial_stale_after_seconds=_RECOVERY_PARTIAL_STALE_SECONDS,
+        hash_budget_bytes=_RECOVERY_HASH_BYTE_BUDGET,
+    ):
+        """Return bounded, read-only age and integrity reconciliation findings."""
+        if not isinstance(limit, int) or isinstance(limit, bool):
+            raise ValueError("limit must be an integer")
+        if (not isinstance(partial_stale_after_seconds, int)
+                or isinstance(partial_stale_after_seconds, bool)
+                or partial_stale_after_seconds < 0):
+            raise ValueError("partial stale threshold must be a non-negative integer")
+        if (not isinstance(hash_budget_bytes, int) or isinstance(hash_budget_bytes, bool)
+                or hash_budget_bytes < 0 or hash_budget_bytes > _RECOVERY_HASH_BYTE_BUDGET):
+            raise ValueError("hash budget must be between 0 and 50 MiB")
+        limit = max(1, min(limit, 500))
+        directory_fd = self._open_directory(self.quarantine_root)
+        try:
+            names = os.listdir(directory_fd)
+            if len(names) > _RECOVERY_SCAN_LIMIT:
+                raise ArtifactQuarantineUnavailable(
+                    "quarantine directory exceeds the bounded reconciliation scan"
+                )
+            with self._lock:
+                rows = self.conn.execute(
+                    """SELECT artifact_id,stored_name,sha256,size_bytes,created_at
+                       FROM quarantined_artifacts"""
+                ).fetchall()
+            records = {row["stored_name"]: dict(row) for row in rows}
+            findings = []
+            seen = set()
+            now = int(self.clock())
+            hash_bytes_used = 0
+            counts = {
+                "interrupted_partial": 0,
+                "stale_partial": 0,
+                "recent_partial": 0,
+                "orphan_final_object": 0,
+                "missing_metadata_object": 0,
+                "metadata_size_mismatch": 0,
+                "unsafe_entry": 0,
+                "unrecognized_entry": 0,
+                "hash_verified": 0,
+                "sha256_mismatch": 0,
+                "hash_unverified": 0,
+                "hash_skipped_budget": 0,
+            }
+
+            def add_finding(artifact_id, state, **details):
+                if len(findings) < limit:
+                    findings.append({"artifact_id": artifact_id, "state": state, **details})
+
+            def same_file(left, right):
+                return (
+                    left.st_dev == right.st_dev
+                    and left.st_ino == right.st_ino
+                    and left.st_size == right.st_size
+                    and left.st_mtime_ns == right.st_mtime_ns
+                    and left.st_ctime_ns == right.st_ctime_ns
+                    and left.st_nlink == right.st_nlink
+                )
+
+            for name in sorted(names):
+                record = records.get(name)
+                is_partial = bool(re.fullmatch(r"gca_[a-f0-9]{32}\.part", name))
+                is_final = bool(re.fullmatch(r"gca_[a-f0-9]{32}\.bin", name))
+                if not is_partial and not is_final and record is None:
+                    counts["unrecognized_entry"] += 1
+                    continue
+                try:
+                    info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                except FileNotFoundError:
+                    # A metadata-backed object removed during the scan is caught below.
+                    continue
+
+                if record is not None:
+                    seen.add(name)
+                artifact_id = record["artifact_id"] if record else (
+                    name[:36] if is_partial or is_final else None
+                )
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    counts["unsafe_entry"] += 1
+                    add_finding(artifact_id, "UNSAFE_ENTRY")
+                    continue
+
+                if is_partial:
+                    age_seconds = max(0, now - int(info.st_mtime))
+                    stale = age_seconds >= partial_stale_after_seconds
+                    counts["interrupted_partial"] += 1
+                    if stale:
+                        counts["stale_partial"] += 1
+                        age_classification = "STALE"
+                    else:
+                        counts["recent_partial"] += 1
+                        age_classification = "RECENT"
+                    add_finding(
+                        artifact_id, "INTERRUPTED_PARTIAL",
+                        size_bytes=int(info.st_size), age_seconds=age_seconds,
+                        age_classification=age_classification,
+                    )
+                    continue
+
+                if record is None:
+                    counts["orphan_final_object"] += 1
+                    add_finding(
+                        artifact_id, "ORPHAN_FINAL_OBJECT",
+                        size_bytes=int(info.st_size),
+                    )
+                    continue
+
+                if not is_final:
+                    counts["unsafe_entry"] += 1
+                    add_finding(artifact_id, "INVALID_METADATA_FILENAME")
+                    continue
+
+                expected_size = int(record["size_bytes"])
+                if info.st_size != expected_size:
+                    counts["metadata_size_mismatch"] += 1
+                    add_finding(
+                        artifact_id, "METADATA_SIZE_MISMATCH",
+                        size_bytes=int(info.st_size),
+                    )
+                    continue
+
+                expected_hash = record["sha256"]
+                if (expected_size < 1 or expected_size > self.max_bytes
+                        or not isinstance(expected_hash, str)
+                        or not re.fullmatch(r"[a-f0-9]{64}", expected_hash)):
+                    counts["unsafe_entry"] += 1
+                    add_finding(artifact_id, "INVALID_METADATA_INTEGRITY_FIELDS")
+                    continue
+
+                remaining_budget = hash_budget_bytes - hash_bytes_used
+                if expected_size > remaining_budget:
+                    counts["hash_skipped_budget"] += 1
+                    add_finding(
+                        artifact_id, "HASH_BUDGET_EXHAUSTED",
+                        size_bytes=expected_size,
+                    )
+                    continue
+
+                object_fd = None
+                bytes_read = 0
+                state = None
+                digest = hashlib.sha256()
+                try:
+                    object_fd = os.open(
+                        name,
+                        os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                        dir_fd=directory_fd,
+                    )
+                    before_hash = os.fstat(object_fd)
+                    if not stat.S_ISREG(before_hash.st_mode) or before_hash.st_nlink != 1:
+                        counts["unsafe_entry"] += 1
+                        state = "UNSAFE_ENTRY"
+                    elif not same_file(info, before_hash):
+                        counts["hash_unverified"] += 1
+                        state = "HASH_UNVERIFIED"
+                    else:
+                        while bytes_read < expected_size:
+                            chunk = os.read(
+                                object_fd,
+                                min(_RECOVERY_HASH_CHUNK_BYTES, expected_size - bytes_read),
+                            )
+                            if not chunk:
+                                break
+                            digest.update(chunk)
+                            bytes_read += len(chunk)
+                        after_hash = os.fstat(object_fd)
+                        try:
+                            after_path = os.stat(
+                                name, dir_fd=directory_fd, follow_symlinks=False
+                            )
+                        except OSError:
+                            after_path = None
+                        hash_bytes_used += bytes_read
+                        stable = (
+                            same_file(before_hash, after_hash)
+                            and after_path is not None
+                            and same_file(after_hash, after_path)
+                            and stat.S_ISREG(after_path.st_mode)
+                            and after_path.st_nlink == 1
+                        )
+                        if not stable or bytes_read != expected_size:
+                            counts["hash_unverified"] += 1
+                            state = "HASH_UNVERIFIED"
+                        elif digest.hexdigest() != expected_hash:
+                            counts["sha256_mismatch"] += 1
+                            state = "SHA256_MISMATCH"
+                except OSError:
+                    hash_bytes_used += bytes_read
+                    counts["hash_unverified"] += 1
+                    state = "HASH_UNVERIFIED"
+                finally:
+                    if object_fd is not None:
+                        os.close(object_fd)
+
+                if state is not None:
+                    add_finding(artifact_id, state, size_bytes=expected_size)
+                else:
+                    counts["hash_verified"] += 1
+
+            for name, record in records.items():
+                if name in seen:
+                    continue
+                if not re.fullmatch(r"gca_[a-f0-9]{32}\.bin", name):
+                    counts["unsafe_entry"] += 1
+                    state = "INVALID_METADATA_FILENAME"
+                else:
+                    try:
+                        os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                    except FileNotFoundError:
+                        counts["missing_metadata_object"] += 1
+                        state = "MISSING_QUARANTINE_OBJECT"
+                    except OSError:
+                        counts["hash_unverified"] += 1
+                        state = "HASH_UNVERIFIED"
+                    else:
+                        # The object appeared after the directory snapshot; do not read it.
+                        counts["hash_unverified"] += 1
+                        state = "OBJECT_APPEARED_DURING_SCAN"
+                add_finding(record["artifact_id"], state)
+
+            return {
+                "mode": "READ_ONLY_RECONCILIATION",
+                "read_only": True,
+                "automatic_repair": False,
+                "automatic_deletion": False,
+                "scan_limit": _RECOVERY_SCAN_LIMIT,
+                "finding_limit": limit,
+                "partial_stale_after_seconds": partial_stale_after_seconds,
+                "hash_budget_bytes": hash_budget_bytes,
+                "hash_bytes_used": hash_bytes_used,
+                "counts": counts,
+                "items": findings,
+                "note": (
+                    "Age and SHA-256 checks are bounded observations only; "
+                    "no files or metadata were changed and no malware-safety verdict is implied."
+                ),
+            }
+        finally:
+            os.close(directory_fd)

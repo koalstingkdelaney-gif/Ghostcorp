@@ -172,3 +172,115 @@ def test_inspector_classifies_real_binary_signatures(payload, suffix, expected):
     from app.artifact_quarantine import _inspect_bytes
 
     assert _inspect_bytes(payload, "sample" + suffix)["detected_type"] == expected
+
+
+
+def test_recovery_report_detects_partial_orphan_and_missing_metadata_without_mutation(tmp_path):
+    _, workspace, quarantine, root, quarantine_root = setup_quarantine(tmp_path)
+    source = root / workspace["workspace_id"] / "report.txt"
+    source.write_text("recorded artifact", encoding="utf-8")
+    stored = quarantine.quarantine(workspace["workspace_id"], "report.txt")
+    recorded_path = quarantine_root / (stored["artifact_id"] + ".bin")
+
+    partial = quarantine_root / ("gca_" + "a" * 32 + ".part")
+    partial.write_bytes(b"unfinished")
+    orphan = quarantine_root / ("gca_" + "b" * 32 + ".bin")
+    orphan.write_bytes(b"unregistered")
+    recorded_path.unlink()
+
+    before = sorted((p.name, p.read_bytes()) for p in quarantine_root.iterdir())
+    report = quarantine.recovery_report()
+    after = sorted((p.name, p.read_bytes()) for p in quarantine_root.iterdir())
+
+    assert report["mode"] == "READ_ONLY_RECONCILIATION"
+    assert report["read_only"] is True
+    assert report["automatic_repair"] is False
+    assert report["automatic_deletion"] is False
+    assert report["counts"]["interrupted_partial"] == 1
+    assert report["counts"]["orphan_final_object"] == 1
+    assert report["counts"]["missing_metadata_object"] == 1
+    assert {item["state"] for item in report["items"]} >= {
+        "INTERRUPTED_PARTIAL", "ORPHAN_FINAL_OBJECT", "MISSING_QUARANTINE_OBJECT"
+    }
+    assert before == after
+
+
+def test_recovery_report_flags_unsafe_symlink_without_following_it(tmp_path):
+    _, _, quarantine, _, quarantine_root = setup_quarantine(tmp_path)
+    outside = tmp_path / "outside"
+    outside.write_text("do not read", encoding="utf-8")
+    link = quarantine_root / ("gca_" + "c" * 32 + ".part")
+    link.symlink_to(outside)
+
+    report = quarantine.recovery_report()
+
+    assert report["counts"]["unsafe_entry"] == 1
+    assert any(item["state"] == "UNSAFE_ENTRY" for item in report["items"])
+    assert outside.read_text(encoding="utf-8") == "do not read"
+
+
+def test_recovery_report_is_bounded_and_rejects_non_integer_limit(tmp_path):
+    _, _, quarantine, _, quarantine_root = setup_quarantine(tmp_path)
+    for index in range(4):
+        (quarantine_root / (f"gca_{index:032x}.part")).write_bytes(b"partial")
+
+    report = quarantine.recovery_report(limit=2)
+    assert report["finding_limit"] == 2
+    assert len(report["items"]) == 2
+    with pytest.raises(ValueError):
+        quarantine.recovery_report("all")
+    with pytest.raises(ValueError):
+        quarantine.recovery_report(hash_budget_bytes=-1)
+
+
+def test_recovery_report_classifies_partial_files_by_age(tmp_path):
+    now = 1_800_000_000
+    _, _, quarantine, _, quarantine_root = setup_quarantine(
+        tmp_path, clock=lambda: now
+    )
+    stale = quarantine_root / ("gca_" + "d" * 32 + ".part")
+    recent = quarantine_root / ("gca_" + "e" * 32 + ".part")
+    stale.write_bytes(b"interrupted")
+    recent.write_bytes(b"interrupted")
+    os.utime(stale, (now - 7200, now - 7200))
+    os.utime(recent, (now - 60, now - 60))
+
+    report = quarantine.recovery_report(partial_stale_after_seconds=3600)
+
+    states = {item["age_classification"]: item["age_seconds"] for item in report["items"]}
+    assert states["STALE"] == 7200
+    assert states["RECENT"] == 60
+    assert report["counts"]["stale_partial"] == 1
+    assert report["counts"]["recent_partial"] == 1
+
+
+def test_recovery_report_verifies_sha256_and_detects_same_size_tampering(tmp_path):
+    _, workspace, quarantine, root, quarantine_root = setup_quarantine(tmp_path)
+    source = root / workspace["workspace_id"] / "integrity.txt"
+    source.write_bytes(b"integrity-check")
+    stored = quarantine.quarantine(workspace["workspace_id"], "integrity.txt")
+    object_path = quarantine_root / (stored["artifact_id"] + ".bin")
+
+    verified = quarantine.recovery_report()
+    assert verified["counts"]["hash_verified"] == 1
+    assert verified["counts"]["sha256_mismatch"] == 0
+
+    object_path.write_bytes(b"X" * len(b"integrity-check"))
+    tampered = quarantine.recovery_report()
+    assert tampered["counts"]["sha256_mismatch"] == 1
+    assert any(item["state"] == "SHA256_MISMATCH" for item in tampered["items"])
+
+
+def test_recovery_report_hashing_respects_total_byte_budget(tmp_path):
+    _, workspace, quarantine, root, _ = setup_quarantine(tmp_path)
+    folder = root / workspace["workspace_id"]
+    for name in ("first.txt", "second.txt"):
+        (folder / name).write_bytes(b"123456")
+        quarantine.quarantine(workspace["workspace_id"], name)
+
+    report = quarantine.recovery_report(hash_budget_bytes=6)
+
+    assert report["hash_bytes_used"] == 6
+    assert report["counts"]["hash_verified"] == 1
+    assert report["counts"]["hash_skipped_budget"] == 1
+    assert any(item["state"] == "HASH_BUDGET_EXHAUSTED" for item in report["items"])
