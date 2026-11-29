@@ -32,7 +32,8 @@ Both roots must be pre-created real directories with permissions 0700 or stricte
 
 - No antivirus/malware scanner is configured. The inspector is a small format classifier only; it cannot establish that a file is safe.
 - Archives are never extracted. HTML, scripts, binaries, PDFs and images are never rendered or executed.
-- Completed copies are written to an opaque .part file and atomically renamed only after size/hash/source-stability checks. Interrupted-copy recovery still needs stale-partial discovery and orphan reconciliation.
+- Completed copies are written to an opaque .part file and atomically renamed only after size/hash/source-stability checks. The owner-only read-only recovery report classifies partials as recent or stale using a one-hour default threshold, detects orphan/missing/mismatched objects, and verifies metadata-backed SHA-256 values.
+- Recovery hashing is capped at 50 MiB per report and each object is re-opened without following links; concurrent replacement or mutation is reported as unverified. The report never repairs, promotes, or deletes.
 - There is no approval/rejection or promotion endpoint, retention scheduler, or restore workflow yet.
 - No Docker host, trusted scanner image, production backend, or live API configuration is verified.
 - The quarantine feature does not authorize contributor compute or permit arbitrary workload execution.

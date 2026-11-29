@@ -229,3 +229,58 @@ def test_recovery_report_is_bounded_and_rejects_non_integer_limit(tmp_path):
     assert len(report["items"]) == 2
     with pytest.raises(ValueError):
         quarantine.recovery_report("all")
+    with pytest.raises(ValueError):
+        quarantine.recovery_report(hash_budget_bytes=-1)
+
+
+def test_recovery_report_classifies_partial_files_by_age(tmp_path):
+    now = 1_800_000_000
+    _, _, quarantine, _, quarantine_root = setup_quarantine(
+        tmp_path, clock=lambda: now
+    )
+    stale = quarantine_root / ("gca_" + "d" * 32 + ".part")
+    recent = quarantine_root / ("gca_" + "e" * 32 + ".part")
+    stale.write_bytes(b"interrupted")
+    recent.write_bytes(b"interrupted")
+    os.utime(stale, (now - 7200, now - 7200))
+    os.utime(recent, (now - 60, now - 60))
+
+    report = quarantine.recovery_report(partial_stale_after_seconds=3600)
+
+    states = {item["state"]: item["age_seconds"] for item in report["items"]}
+    assert states["STALE_PARTIAL"] == 7200
+    assert states["RECENT_PARTIAL"] == 60
+    assert report["counts"]["stale_partial"] == 1
+    assert report["counts"]["recent_partial"] == 1
+
+
+def test_recovery_report_verifies_sha256_and_detects_same_size_tampering(tmp_path):
+    _, workspace, quarantine, root, quarantine_root = setup_quarantine(tmp_path)
+    source = root / workspace["workspace_id"] / "integrity.txt"
+    source.write_bytes(b"integrity-check")
+    stored = quarantine.quarantine(workspace["workspace_id"], "integrity.txt")
+    object_path = quarantine_root / (stored["artifact_id"] + ".bin")
+
+    verified = quarantine.recovery_report()
+    assert verified["counts"]["hash_verified"] == 1
+    assert verified["counts"]["sha256_mismatch"] == 0
+
+    object_path.write_bytes(b"X" * len(b"integrity-check"))
+    tampered = quarantine.recovery_report()
+    assert tampered["counts"]["sha256_mismatch"] == 1
+    assert any(item["state"] == "SHA256_MISMATCH" for item in tampered["items"])
+
+
+def test_recovery_report_hashing_respects_total_byte_budget(tmp_path):
+    _, workspace, quarantine, root, _ = setup_quarantine(tmp_path)
+    folder = root / workspace["workspace_id"]
+    for name in ("first.txt", "second.txt"):
+        (folder / name).write_bytes(b"123456")
+        quarantine.quarantine(workspace["workspace_id"], name)
+
+    report = quarantine.recovery_report(hash_budget_bytes=6)
+
+    assert report["hash_bytes_used"] == 6
+    assert report["counts"]["hash_verified"] == 1
+    assert report["counts"]["hash_skipped_budget"] == 1
+    assert any(item["state"] == "HASH_BUDGET_EXHAUSTED" for item in report["items"])
