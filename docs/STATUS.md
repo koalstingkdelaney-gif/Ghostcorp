@@ -377,3 +377,13 @@ freshly rerun or independently reverified in this update.
 - **Verification:** initial run 46203192548 (run 155) caught a test-fixture issue: the synthetic tar header was only 262 bytes, shorter than the inspector's existing minimum header check. The fixture was corrected to a complete 512-byte header in commit `e39678a8d5c0a43237d15129f4583f5a3a01d9d5`. Final run 46203465446 (run 156) completed successfully: **172 passed, 1 warning**; Docker image build and the container smoke test with a writable persistent `/data` mount and successful `/health` response also passed. The non-fatal Starlette/httpx TestClient deprecation warning remains. This is CI/container verification, not production deployment.
 - This remains heuristic content classification, not antivirus scanning. No configured production quarantine store or deployed artifacts were available for a live recovery test.
 - **Next priority:** GC-OPS-REC-02 — implement a bounded, read-only quarantine reconciliation report for stale partial files and metadata/file mismatches. Keep repair/deletion disabled until findings can be reviewed and any destructive action is explicitly owner-authorized.
+
+
+## Read-only artifact recovery reconciliation (2026-11-29)
+
+- Added `ArtifactQuarantine.recovery_report()`, a bounded read-only scan of the private quarantine directory and metadata table.
+- Reports interrupted `.part` files, orphan final objects, metadata rows with missing files, size mismatches, unsafe filesystem entries, and unrecognized entries. The scan is capped at 5,000 directory entries and the response is capped at 500 findings.
+- Added owner-admin-only `GET /api/artifacts/recovery`; it performs no writes, repairs, promotions, or deletions.
+- Added tests for partial/orphan/missing-object detection, symlink handling, bounded output, and proof that the scan does not mutate files.
+- This is a reconciliation report, not an automatic recovery mechanism. It does not infer age-based staleness, inspect file contents, validate full SHA-256 equality, or delete/repair anything. Those remain separate reviewed steps.
+- Implementation is on branch `engineering/read-only-artifact-recovery-2026-11-29`; CI has not yet run for this change. Do not treat this increment as verified until the branch workflow completes.
