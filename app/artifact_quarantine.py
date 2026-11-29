@@ -338,3 +338,106 @@ class ArtifactQuarantine:
             item["automatic_release"] = False
             result.append(item)
         return result
+
+
+    def recovery_report(self, limit=100):
+        """Return bounded, read-only metadata/filesystem reconciliation findings."""
+        if not isinstance(limit, int):
+            raise ValueError("limit must be an integer")
+        limit = max(1, min(limit, 500))
+        directory_fd = self._open_directory(self.quarantine_root)
+        try:
+            names = os.listdir(directory_fd)
+            if len(names) > 5000:
+                raise ArtifactQuarantineUnavailable(
+                    "quarantine directory exceeds the bounded reconciliation scan"
+                )
+            with self._lock:
+                rows = self.conn.execute(
+                    "SELECT artifact_id,stored_name,size_bytes FROM quarantined_artifacts"
+                ).fetchall()
+            records = {row["stored_name"]: dict(row) for row in rows}
+            findings = []
+            seen = set()
+            counts = {
+                "interrupted_partial": 0,
+                "orphan_final_object": 0,
+                "missing_metadata_object": 0,
+                "unsafe_entry": 0,
+                "unrecognized_entry": 0,
+            }
+
+            for name in sorted(names):
+                if name in records:
+                    seen.add(name)
+                is_partial = bool(re.fullmatch(r"gca_[a-f0-9]{32}\\.part", name))
+                is_final = bool(re.fullmatch(r"gca_[a-f0-9]{32}\\.bin", name))
+                if not is_partial and not is_final and name not in records:
+                    counts["unrecognized_entry"] += 1
+                    continue
+                try:
+                    info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                        counts["unsafe_entry"] += 1
+                        if len(findings) < limit:
+                            artifact_id = name[:36] if re.fullmatch(
+                                r"gca_[a-f0-9]{32}\\.(?:part|bin)", name
+                            ) else None
+                            findings.append({"artifact_id": artifact_id,
+                                             "state": "UNSAFE_ENTRY"})
+                        continue
+                except FileNotFoundError:
+                    # A concurrent external removal is reported as an absent
+                    # object below when a metadata record references this name.
+                    continue
+
+                if is_partial:
+                    counts["interrupted_partial"] += 1
+                    state = "INTERRUPTED_PARTIAL"
+                elif is_final and name not in records:
+                    counts["orphan_final_object"] += 1
+                    state = "ORPHAN_FINAL_OBJECT"
+                elif name in records and info.st_size != int(records[name]["size_bytes"]):
+                    counts["missing_metadata_object"] += 1
+                    state = "METADATA_SIZE_MISMATCH"
+                else:
+                    continue
+                if len(findings) < limit:
+                    findings.append({
+                        "artifact_id": name[:36],
+                        "state": state,
+                        "size_bytes": int(info.st_size),
+                    })
+
+            for name, record in records.items():
+                if name in seen:
+                    continue
+                if not re.fullmatch(r"gca_[a-f0-9]{32}\\.bin", name):
+                    counts["unsafe_entry"] += 1
+                    state = "INVALID_METADATA_FILENAME"
+                else:
+                    try:
+                        os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                    except FileNotFoundError:
+                        counts["missing_metadata_object"] += 1
+                        state = "MISSING_QUARANTINE_OBJECT"
+                    else:
+                        # The entry existed but was not safely reconciled above.
+                        continue
+                if len(findings) < limit:
+                    findings.append({"artifact_id": record["artifact_id"],
+                                     "state": state})
+
+            return {
+                "mode": "READ_ONLY_RECONCILIATION",
+                "read_only": True,
+                "automatic_repair": False,
+                "automatic_deletion": False,
+                "scan_limit": 5000,
+                "finding_limit": limit,
+                "counts": counts,
+                "items": findings,
+                "note": "Findings are observations only; no files or metadata were changed.",
+            }
+        finally:
+            os.close(directory_fd)
