@@ -399,3 +399,12 @@ freshly rerun or independently reverified in this update.
 - Added mocked adapter tests for fail-closed defaults, HTTPS enforcement, private headers, and task input bounds.
 - Added `docs/SUPABASE-ADAPTER.md`.
 - **Not yet live-connected:** no service-role key has been placed in a backend host, no production probe has run, and no existing SQLite federation or task-queue data has been mirrored or migrated. SQLite remains the source of truth. GitHub Actions run [46390266207](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46390266207) completed successfully on commit `0ba0e7c4f59b8634b052ca1f8139b3396b5ca8ef`: test step, backend container build, and persistent-data `/health` smoke test all passed. The job-level run is green; no production Supabase credentials or host connection were involved.
+
+
+## Read-only migration preflight (2026-11-30)
+
+- Added `SupabaseCoreStore.migration_preflight()`: issues GET-only exact-count requests against all four namespaced core tables and returns counts only. It does not read row contents or write to Supabase.
+- Added owner-admin-protected `GET /api/integrations/supabase/preflight`: compares SQLite division, agent, and task counts with destination table counts.
+- The endpoint always reports `migration_ready: false`. Counts alone cannot validate schema semantics, machine-token conversion, lifecycle/audit preservation, backup integrity, or safe cutover.
+- Added tests verifying four GET-only requests, exact-count headers, no writes, and fail-closed handling of missing count metadata.
+- Production credentials are still not configured in the backend host; therefore the live preflight has not been run against the project. SQLite remains the active source of truth.
