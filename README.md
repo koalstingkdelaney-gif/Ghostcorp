@@ -115,3 +115,5 @@ autonomous or revenue-generating until those capabilities are proven end-to-end.
 - [Jarvis public presence, process publishing, advertising, and business governance](docs/JARVIS_PUBLIC_PRESENCE_AND_BUSINESS.md) — requirements and authorization boundaries; not a claim of live social integrations.
 
 - [`docs/SUPABASE-ADAPTER.md`](docs/SUPABASE-ADAPTER.md): optional server-only Supabase adapter, owner-only status probe, and safe SQLite coexistence.
+
+- [`GET /api/integrations/supabase/preflight`](docs/SUPABASE-ADAPTER.md): owner-only, read-only row-count comparison before any data migration.
