@@ -37,7 +37,9 @@ or commits: table names and counts can still be operationally sensitive.
   excluded columns. Credential hashes and old task lease fields are explicitly
   excluded.
 - It compares observed status/mode aggregates with the known source enums and
-  flags unknown or unclassified values for review.
+  flags unknown or unclassified values for review. The manifest independently
+  validates status strings from older or untrusted inventory JSON and replaces
+  unsafe values with a digest rather than copying arbitrary text.
 - It checks the source schema for expected division/agent/task foreign-key
   declarations. Missing declarations are reported as review findings, not
   repaired automatically.
