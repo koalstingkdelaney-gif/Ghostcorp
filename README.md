@@ -117,3 +117,5 @@ autonomous or revenue-generating until those capabilities are proven end-to-end.
 - [`docs/SUPABASE-ADAPTER.md`](docs/SUPABASE-ADAPTER.md): optional server-only Supabase adapter, owner-only status probe, and safe SQLite coexistence.
 
 - [`GET /api/integrations/supabase/preflight`](docs/SUPABASE-ADAPTER.md): owner-only, read-only row-count comparison before any data migration.
+
+- [`docs/SUPABASE-MIGRATION-MAPPING.md`](docs/SUPABASE-MIGRATION-MAPPING.md): field-level SQLite-to-Supabase mapping, credential exclusions, task lease/status policy, and approval-gated migration contract.
