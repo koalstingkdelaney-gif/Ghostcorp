@@ -429,3 +429,15 @@ freshly rerun or independently reverified in this update.
 - Added partial unique indexes for task source identity and audit source-event idempotency.
 - Security advisor still reports only the four informational RLS-enabled/no-policy findings. This is intentional deny-by-default; browser roles remain without policies or table grants. No new security finding was observed.
 - **No data migration occurred:** all four destination tables still contain zero rows; SQLite remains the active source. The extension is schema preparation only. CI for the migration commit is pending verification.
+
+
+## Supabase migration planner and synthetic tests (2026-11-30)
+
+- Added `app/supabase_migration.py`: pure, no-network row planners for divisions, agents, tasks and legacy audit events. It is not an importer and cannot access either database.
+- Added fail-closed handling for unknown statuses, division `PROVISIONED -> paused`, explicit claimed-task requeue/quarantine policy, cleared old task lease/assignment fields, bounded JSON validation, and exclusion of machine-agent token hashes.
+- Added recursive redaction for common identity/credential JSON fields plus email, bearer and secret-assignment patterns in task payloads/results/errors and audit details. This is a guardrail, not a replacement for source-field allowlisting or data classification.
+- Added synthetic tests in `tests/test_supabase_migration.py` for mapping, invalid states, credential exclusion, claimed-task safety, payload limits, and redaction.
+- Two intermediate CI attempts failed while the recursive redaction helper was incomplete. The defect was corrected, then GitHub Actions run [46391658014](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46391658014) completed successfully: tests, backend container build, and persistent-data smoke test all passed.
+- Updated `docs/SUPABASE-MIGRATION-MAPPING.md` with the planner's actual boundaries. Code commit `10373364e471ed9edf3c18f11796ad00f2c620b8`; test commit `1fe8ad6c132bbe386b915cb008357a0b2c42ff21`; mapping documentation commit `f64aa95ddd2aa98fe4915e22f429df8bc5c4b700`.
+- **Still no data migration:** no SQLite rows have been exported or inserted; no destination UUID mapping, batch importer, live Supabase connection, dual-write or cutover exists. Supabase's four core tables remain empty and RLS-enabled. SQLite remains active.
+- Next: implement a read-only source inventory and dry-run manifest over synthetic fixtures, then a consistent-backup verifier and reconciliation checks. Do not add live data export/write capability until these gates are tested and separately approved.
