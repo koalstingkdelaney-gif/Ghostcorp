@@ -357,17 +357,36 @@ def _status_findings(tables: list[dict[str, Any]]) -> list[dict[str, Any]]:
             for item in summary.get("values", []):
                 if not isinstance(item, dict):
                     continue
-                value = item.get("value")
+                raw_value = item.get("value")
+                safe_value = (
+                    isinstance(raw_value, str)
+                    and re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", raw_value)
+                    and item.get("redacted") is not True
+                )
+                if safe_value:
+                    value = raw_value
+                    value_hash = None
+                elif raw_value is None:
+                    value = None
+                    value_hash = None
+                else:
+                    value = "[REDACTED_NON_ENUM]"
+                    supplied_hash = item.get("value_sha256")
+                    value_hash = (
+                        supplied_hash
+                        if isinstance(supplied_hash, str) and re.fullmatch(r"[0-9a-f]{64}", supplied_hash)
+                        else hashlib.sha256(str(raw_value).encode("utf-8", errors="replace")).hexdigest()
+                    )
                 count = item.get("row_count", 0)
                 if allowed is None:
                     state = "NO_ENUM_POLICY_REQUIRES_REVIEW"
-                elif item.get("redacted") or value not in allowed:
+                elif not safe_value or value not in allowed:
                     state = "UNMAPPED_STATUS_REQUIRES_REVIEW"
                 else:
                     state = "MAPPED_STATUS"
                 observed.append({
-                    "value": value if isinstance(value, (str, int, float)) or value is None else "[REDACTED]",
-                    "value_sha256": item.get("value_sha256"),
+                    "value": value,
+                    "value_sha256": value_hash,
                     "row_count": count if type(count) is int and count >= 0 else None,
                     "state": state,
                 })
