@@ -665,3 +665,30 @@ freshly rerun or independently reverified in this update.
   agents/lifecycle, tasks and audit events. Real host inventory and any
   destination writes remain blocked pending authorized host access and
   separate explicit owner approval.
+
+
+## Synthetic idempotency and reconciliation-key checks (2026-11-30)
+
+- Extended the synthetic migration preflight with source-key uniqueness and
+  completeness checks for division slugs, agent machine IDs, lifecycle machine
+  IDs, task source IDs/task keys, and audit event IDs.
+- The report exposes only missing-key counts, duplicate-key counts, unique-key
+  counts, and READY/BLOCKED state; it does not emit the key values. Any missing
+  or duplicate source identity blocks synthetic idempotency readiness.
+- Existing aggregate row counts, missing-reference counts, invalid status/JSON
+  counts, payload-size violations, claimed-task quarantine counts, and
+  canonical synthetic checksums remain in the same manifest.
+- GitHub Actions run
+  [46541251312](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46541251312)
+  completed successfully on commit
+  `eb181ea4676cd87a033758a8cca0b07117253e16`: **216 tests passed, 1
+  non-fatal Starlette/httpx deprecation warning**; backend container build and
+  persistent-data `/health` smoke test passed. The workflow also installed
+  `age` and ran the disposable real-key backup/restore integration tests.
+- **Scope remains synthetic:** this verifies deterministic source-key rules,
+  not parity against an actual Supabase destination. Destination-side
+  reconciliation and idempotent import behavior remain unimplemented because
+  no live import is authorized or configured.
+- Next: add destination-schema contract checks and table-by-table count/checksum
+  reconciliation using synthetic destination fixtures, then prepare a manual
+  approval checklist. No live data migration or database switch is authorized.
