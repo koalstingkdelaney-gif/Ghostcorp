@@ -534,3 +534,54 @@ freshly rerun or independently reverified in this update.
   verify the current Quest entry point and build pipeline, then implement
   the next isolated visual/interaction increment without claiming a headset
   deployment until tested on the device.
+
+
+### Migration manifest and backup hardening verification (2026-11-30)
+
+- Hardened `scripts/migration_manifest.py`: requires the inventory's valid
+  lowercase SHA-256 fingerprint; rejects boolean/negative row counts, duplicate
+  names, empty/oversized table names, and control characters; emits a
+  deterministic manifest fingerprint. It remains a pure transformation of
+  inventory JSON and has no database or network client.
+- Hardened `scripts/backup_db.py`: publishes encrypted backup objects and
+  manifests through same-directory atomic renames, applies private 0600
+  permissions, uses microsecond timestamp names to avoid same-second
+  collisions, publishes the manifest only after the encrypted object, and
+  rejects invalid retention values.
+- Expanded synthetic tests for deterministic fingerprints, malformed inputs,
+  atomic publication, permissions, and mocked age command orchestration.
+  The age executable itself and a real age keypair were not exercised by the
+  mocked orchestration test.
+- An intermediate CI run on commit `5ea119e` found one test-fixture defect:
+  the supposed control character was represented as a literal backslash-n.
+  Corrected the fixture in commit `d98ae7d`.
+- GitHub Actions run
+  [46467158541](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46467158541)
+  completed successfully on `d98ae7d89d92124d133aeab9b44b2855d123100d`:
+  **208 passed, 1 non-fatal Starlette/httpx deprecation warning**; backend
+  container build and persistent-data `/health` smoke test passed.
+- The backup tests use disposable synthetic SQLite files. They do not prove
+  an independently restored production backup or a real encrypted backup
+  with the owner's recipient.
+- No live SQLite host access, real inventory, production backup, off-host
+  copy, Supabase data import, dual-write, or cutover occurred. SQLite remains
+  the active source of truth.
+
+### Parallel VR flight-control increment (2026-11-30)
+
+- In `koalstingkdelaney-gif/ghostcorpnet-site`, added a visible flight-mode
+  toggle to the existing Three.js/WebXR scene, with desktop F-key toggle and
+  Space/Ctrl vertical controls, plus Quest right-stick ascent/descent while
+  preserving snap turning and grounded movement.
+- Updated the static smoke checker to assert the current public live-feed
+  contract and the new flight-control input markers. This also addresses the
+  existing main-branch smoke failure caused by obsolete private-auth markers.
+- Site PR
+  [#11](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/pull/11)
+  remains draft and unmerged. VR smoke run
+  [46467070249](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/actions/runs/46467070249)
+  passed on the flight-control branch. A subsequent checker-only assertion
+  run is recorded separately; no headset test or production deployment is
+  claimed.
+- The initial flight PR based on an earlier main commit was closed as obsolete;
+  the current PR is based on the latest main commit.
