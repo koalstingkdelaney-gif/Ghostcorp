@@ -4,6 +4,32 @@
 
 ## Priority order
 
+### P0 — Supabase migration safety
+
+#### GC-DATA-INV-01 — Configured SQLite schema and status inventory
+- **Status:** IMPLEMENTED IN CODE; LIVE HOST INVENTORY BLOCKED
+- **Dependencies:** authorized access to the configured backend host and its existing `AGENCY_DB_PATH`.
+- **Acceptance:** report SQLite version metadata, schema objects, columns, indexes, foreign keys, aggregate counts, and bounded status/mode value counts; identify unmapped tables/columns without returning row payloads or filesystem paths.
+- **Security checks:** read-only URI and `query_only`; no database creation; no row payloads, credentials, customer values, or raw unusual status strings; fail closed on missing, symlink, or unreadable databases.
+
+#### GC-DATA-MAN-01 — Synthetic migration preflight manifest
+- **Status:** IMPLEMENTED IN CODE; CURRENT CI VERIFICATION PENDING
+- **Dependencies:** read-only SQLite inventory; pure division, agent, lifecycle, task, and audit planners.
+- **Acceptance:** deterministic aggregate manifest reports unmapped tables/columns/statuses, missing source FK declarations, synthetic invalid statuses/JSON/payload sizes/orphan references, claimed-task quarantine counts, and canonical SHA-256 fixture checksums.
+- **Security checks:** synthetic fixtures only; zero live row reads; no row payloads in output; never contact Supabase or import records; unknown states remain review findings.
+
+#### GC-DATA-REC-01 — Independent isolated backup restore
+- **Status:** PLANNED
+- **Dependencies:** disposable SQLite fixture; locally available `age` utility; test-only keypair; isolated restore path.
+- **Acceptance:** create an encrypted backup from disposable data, decrypt to a separate new path, run SQLite integrity checks, and compare application-level counts without opening or overwriting the active source.
+- **Security checks:** test key only; no production recipient or data; no restore into the configured source path; private file permissions; remove disposable artifacts after verification.
+
+#### GC-DATA-RECON-01 — Idempotent source/destination reconciliation
+- **Status:** PLANNED
+- **Dependencies:** approved source mapping contract; destination schema metadata; independently verified backup/restore.
+- **Acceptance:** deterministic reconciliation keys and per-table count/checksum comparisons for divisions, agents/lifecycle, tasks, and audit events; repeated dry-runs produce identical results; duplicates and orphan references are reported.
+- **Security checks:** no dual writes or imports; exclude token hashes and old leases; unknown columns/statuses are quarantined; separate owner approval required before any destination write or cutover.
+
 ### P0 — Artifact quarantine completion and recovery
 
 #### GC-SEC-ART-01 — Owner review decision ledger
