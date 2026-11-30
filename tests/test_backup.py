@@ -135,6 +135,8 @@ def test_real_age_backup_restores_to_new_path_without_mutating_source(tmp_path: 
     with pytest.raises(FileExistsError, match="refusing to overwrite"):
         restore_backup(encrypted, destination, identity)
     assert destination.read_bytes() == b"owner data"
+    with pytest.raises(FileExistsError, match="refusing to overwrite"):
+        restore_backup(encrypted, source, identity)
     assert source.read_bytes() == source_before
 
 
