@@ -29,13 +29,21 @@ or commits: table names and counts can still be operationally sensitive.
   fingerprint only. It never includes row payloads, credentials, or paths.
 - The source fingerprint is a schema-and-count fingerprint, not a content
   checksum or proof of record parity.
+- The manifest validates the inventory's SHA-256 format, rejects invalid or
+  boolean row counts and unsafe table names, and emits a deterministic
+  manifest fingerprint for comparing repeated dry-runs.
 
 ## Backup and restore gate
 
 The existing `scripts/backup_db.py` uses SQLite's online backup API, requires
 an owner-controlled `AGE_RECIPIENT`, decrypts the encrypted output into a
 temporary directory, checks SQLite integrity, and compares plaintext and
-round-trip SHA-256 hashes before publishing the encrypted backup.
+round-trip SHA-256 hashes before publishing the encrypted backup. Publication
+now uses same-directory atomic renames, private 0600 file permissions,
+microsecond timestamp names to avoid collisions, and writes the verification
+manifest only after the encrypted object has been completely published.
+Retention is bounded to at least one backup; invalid retention values fail
+closed.
 
 On a disposable test database first:
 
