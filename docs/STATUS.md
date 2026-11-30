@@ -473,3 +473,16 @@ freshly rerun or independently reverified in this update.
   synthetic migration manifest and isolated backup/restore verification.
   Do not import rows, dual-write, change the production database, or cut over
   without separate explicit owner approval.
+
+
+### Inventory privacy test correction
+
+- The first CI run for the inventory tests exposed that a schema column's
+  literal SQL default was included in the inventory output. This was schema
+  metadata, not a row value, but retaining it was unnecessary and could expose
+  sensitive literals in a custom schema.
+- Updated the inventory to return only a SHA-256 hash of each non-null column
+  default definition. The raw default is no longer returned.
+- Initial test run `46393115847`: **195 passed, 1 failed**; failure correctly
+  caught the raw default value. Fix committed as
+  `0ba8860f956641cff2b2d5ac6de8d61edc555ac6`. Re-verification is pending CI.
