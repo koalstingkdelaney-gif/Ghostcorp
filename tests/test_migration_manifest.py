@@ -155,3 +155,27 @@ def test_manifest_reports_unmapped_columns_status_values_and_fk_gaps():
         for item in result["missing_source_foreign_keys"]
     )
     assert "synthetic-only-never-export" not in str(result)
+
+
+
+def test_manifest_redacts_untrusted_legacy_status_values():
+    result = build_manifest(inventory([
+        {
+            "name": "legacy_table", "row_count": 1,
+            "columns": [{"name": "status"}],
+            "status_values": [{
+                "column": "status", "distinct_value_count": 1, "truncated": False,
+                "values": [{
+                    "value": "person@example.com token=private-value",
+                    "row_count": 1,
+                }],
+            }],
+        }
+    ]))
+    serialized = str(result)
+    assert "person@example.com" not in serialized
+    assert "private-value" not in serialized
+    finding = result["status_value_findings"][0]["values"][0]
+    assert finding["value"] == "[REDACTED_NON_ENUM]"
+    assert len(finding["value_sha256"]) == 64
+    assert finding["state"] == "NO_ENUM_POLICY_REQUIRES_REVIEW"
