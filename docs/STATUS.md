@@ -501,3 +501,20 @@ freshly rerun or independently reverified in this update.
 - The inventory implementation and synthetic tests are now green. The actual
   host-side inventory remains **NOT RUN** until the command is executed on
   the host against its configured `AGENCY_DB_PATH`.
+
+
+
+## Division-scoped VR world presence (2026-11-30)
+
+- Hardened authenticated machine heartbeats so an agent can only report a zone
+  permitted for its registered division and role. Cross-division zone claims
+  are rejected server-side before presence or event state is changed.
+- New world identities now initialize in a role routine zone that is permitted
+  by the same division policy, avoiding an invalid default-zone heartbeat.
+- Added tests for allowed in-division presence and rejected cross-division
+  movement.
+- Pull request: https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/5
+- CI is pending. Do not mark this change verified until the current head's
+  workflow completes successfully.
+- This remains backend code only; no production host or Quest-to-backend
+  owner session is configured by this change.
