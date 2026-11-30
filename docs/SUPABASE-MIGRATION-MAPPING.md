@@ -84,3 +84,16 @@ Required changes before migration:
 - Do not create paid resources or incur charges. Use mocked clients and disposable isolated test data where live credentials/projects are unavailable.
 - A row-count match is not migration parity. The importer must demonstrate field preservation, referential integrity, idempotency, redaction, and rollback.
 - This mapping is a design artifact, not evidence that any records have been migrated.
+
+
+## Implemented pure mapping planner
+
+The backend now contains `app/supabase_migration.py`, a pure row-planning module with no database or network access. It currently provides:
+
+- Division status normalization that maps legacy `PROVISIONED` divisions to destination `paused` rather than assuming they are operational.
+- Agent identity/lifecycle mapping that never includes the source `token_hash`.
+- Task status mapping, explicit handling for claimed tasks (requeue or quarantine), and clearing of all old lease/assignment fields.
+- Bounded JSON validation and recursive redaction of common identity and credential fields in task payloads/results and error text.
+- Conservative audit actor classification and redaction of common email, bearer-token and secret-assignment patterns.
+
+The planner is not an importer. It does not open SQLite, connect to Supabase, create destination UUID mappings, export data, or perform writes. Its tests use synthetic rows only. Redaction is a safety layer, not a substitute for data classification: future importer work must still allowlist source tables/fields and quarantine unknown or sensitive payloads.
