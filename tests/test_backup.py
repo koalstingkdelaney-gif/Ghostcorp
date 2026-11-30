@@ -102,7 +102,7 @@ def test_real_age_backup_restores_to_new_path_without_mutating_source(tmp_path: 
         capture_output=True,
         text=True,
     )
-    match = re.search(r"^# public key: (age1[^\\s]+)$", identity.read_text(), re.MULTILINE)
+    match = re.search(r"^# public key: (age1[^\s]+)$", identity.read_text(), re.MULTILINE)
     assert match, "age-keygen did not write a public recipient"
     recipient = match.group(1)
 
