@@ -36,3 +36,16 @@ All four tables have row-level security enabled. No browser-facing policies are 
 5. Configure the service-role secret only in the backend host's private environment and verify a live health check without exposing credentials.
 
 No credentials belong in this repository. The existing $0 paid-spend default and owner approval gates remain in force.
+
+
+## Additive migration metadata extension (2026-11-30)
+
+A second migration, `supabase/migrations/20261130120000_ghostcorp_migration_metadata.sql`, has been applied. It adds the source-preservation fields required by the migration mapping design:
+
+- Division purpose and original status.
+- Agent original status and lifecycle cycle/transition/goal/reason timestamps.
+- Nullable agent token hash so identity-only rows do not require copying old bearer credentials.
+- Task required role, last error, original status and source SQLite task ID.
+- Audit source event key/table/primary key, with a unique partial index for idempotent imports.
+
+This was a schema-only change. Supabase inspection verified the columns exist, RLS remains enabled on all four tables, and all four tables remain empty. No SQLite rows, token hashes, lease hashes, or customer data were copied. SQLite remains the active source of truth. The existing informational RLS-enabled/no-policy advisor finding remains intentional deny-by-default for browser roles.
