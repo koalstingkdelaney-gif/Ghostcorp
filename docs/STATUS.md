@@ -441,3 +441,35 @@ freshly rerun or independently reverified in this update.
 - Updated `docs/SUPABASE-MIGRATION-MAPPING.md` with the planner's actual boundaries. Code commit `10373364e471ed9edf3c18f11796ad00f2c620b8`; test commit `1fe8ad6c132bbe386b915cb008357a0b2c42ff21`; mapping documentation commit `f64aa95ddd2aa98fe4915e22f429df8bc5c4b700`.
 - **Still no data migration:** no SQLite rows have been exported or inserted; no destination UUID mapping, batch importer, live Supabase connection, dual-write or cutover exists. Supabase's four core tables remain empty and RLS-enabled. SQLite remains active.
 - Next: implement a read-only source inventory and dry-run manifest over synthetic fixtures, then a consistent-backup verifier and reconciliation checks. Do not add live data export/write capability until these gates are tested and separately approved.
+
+
+## Read-only SQLite inventory increment (2026-11-30)
+
+- Inspected the current application wiring: the FastAPI app passes the
+  configured `AGENCY_DB_PATH` to its primary store and the registered
+  feedback, product, sales, service, federation, ledger, agent runtime,
+  lifecycle, world, quota, workspace, and quarantine stores. Owner sessions
+  also use that setting. These are separate tables/components in one
+  configured database file, not evidence that the live host database has
+  been inventoried.
+- Added `app/sqlite_inventory.py`, a read-only inventory command:
+  `python -m app.sqlite_inventory`.
+- It opens only an existing regular SQLite file with URI `mode=ro`, enables
+  `query_only`, runs `quick_check`, and reports schema objects, table
+  columns, indexes, foreign keys, aggregate row counts, SQLite metadata, and
+  a deterministic schema/count fingerprint. It does not return row values
+  or the filesystem path and rejects missing, memory, and symbolic-link paths.
+- Added `tests/test_sqlite_inventory.py` for schema/count discovery,
+  foreign keys/indexes, deterministic and count-sensitive fingerprints,
+  path redaction, missing-file behavior, symlink rejection, and unchanged
+  source-file bytes.
+- Added `docs/SQLITE-INVENTORY.md` with the operator command, scope,
+  limitations and safety boundaries.
+- **LIVE HOST INVENTORY NOT RUN:** no authorized backend-host filesystem
+  access or actual configured database file was available in this run.
+  The tests use synthetic databases only. No live database was read, copied,
+  exported, modified, or migrated.
+- Next: retrieve CI for this commit; fix any failures, then prepare the
+  synthetic migration manifest and isolated backup/restore verification.
+  Do not import rows, dual-write, change the production database, or cut over
+  without separate explicit owner approval.
