@@ -76,7 +76,13 @@ def _atomic_publish(source: Path, destination: Path) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def create_backup(source: Path, backup_dir: Path, recipient: str, keep: int = 3) -> Path:
+def create_backup(
+    source: Path,
+    backup_dir: Path,
+    recipient: str,
+    keep: int = 3,
+    identity_file: Path | None = None,
+) -> Path:
     if not isinstance(keep, int) or isinstance(keep, bool) or keep < 1:
         raise ValueError("keep must be a positive integer")
     age = shutil.which("age")
@@ -84,6 +90,11 @@ def create_backup(source: Path, backup_dir: Path, recipient: str, keep: int = 3)
         raise RuntimeError("The age encryption utility is required; no plaintext backup was retained.")
     if not recipient.strip():
         raise RuntimeError("Set AGE_RECIPIENT to an owner-controlled age public recipient.")
+    if identity_file is not None:
+        identity_file = Path(identity_file)
+        if identity_file.is_symlink() or not identity_file.is_file():
+            raise FileNotFoundError("Age identity must be an existing regular file")
+        identity_file = identity_file.resolve(strict=True)
     backup_dir.mkdir(parents=True, exist_ok=True)
     # Microseconds avoid same-second collisions when two scheduled backups overlap.
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -101,8 +112,12 @@ def create_backup(source: Path, backup_dir: Path, recipient: str, keep: int = 3)
             capture_output=True,
             text=True,
         )
+        decrypt_command = [age, "-d"]
+        if identity_file is not None:
+            decrypt_command.extend(["-i", str(identity_file)])
+        decrypt_command.extend(["-o", str(roundtrip), str(encrypted)])
         subprocess.run(
-            [age, "-d", "-o", str(roundtrip), str(encrypted)],
+            decrypt_command,
             check=True,
             capture_output=True,
             text=True,
@@ -210,7 +225,11 @@ def main() -> int:
     backup_dir = Path(os.environ.get("BACKUP_DIR", "backups"))
     recipient = os.environ.get("AGE_RECIPIENT", "")
     try:
-        result = create_backup(source, backup_dir, recipient)
+        identity_file = os.environ.get("AGE_IDENTITY_FILE", "").strip() or None
+        result = create_backup(
+            source, backup_dir, recipient,
+            identity_file=Path(identity_file) if identity_file else None,
+        )
         print(json.dumps({"status": "verified_encrypted_backup", "path": str(result), "sha256": sha256(result)}))
         return 0
     except Exception as exc:
