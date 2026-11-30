@@ -501,3 +501,13 @@ freshly rerun or independently reverified in this update.
 - The inventory implementation and synthetic tests are now green. The actual
   host-side inventory remains **NOT RUN** until the command is executed on
   the host against its configured `AGENCY_DB_PATH`.
+
+
+## Public website identity cleanup (2026-11-30)
+
+- Updated the existing `ghostcorpnet-site/index.html` homepage metadata to use the GhostCorpNet organization name consistently in the document title, Open Graph site name, and Schema.org organization name.
+- Removed the personal LinkedIn profile URL from the public organization `sameAs` metadata.
+- Removed a third-party Cloudflare Worker page-view beacon whose hostname contained a personal-name-derived slug. This also disables that specific page-view beacon; no replacement analytics endpoint was configured because no GhostCorp-branded endpoint was verified.
+- GitHub accepted the website commit. The updated homepage was fetched again and verified to contain none of the removed Worker slug or personal LinkedIn URL.
+- Remaining identity exposure: the GitHub repository owner URL still uses the existing personal-account login. Moving repositories to a GhostCorp organization requires an organization destination and owner-controlled transfer; no transfer or repository rename has been performed.
+- This is a website identity/privacy cleanup, not completion of the full GhostCorp platform. Production backend hosting, live integrations, Quest 3 validation, and end-to-end business automation remain subject to the existing blocked/not-verified status above.
