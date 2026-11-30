@@ -76,7 +76,8 @@ On a disposable test database first:
    must have an appropriate identity in its default keyring.
 5. Confirm the encrypted backup and JSON manifest exist and
    `restore_verified` is true.
-6. Independently restore to a new path with
+6. Create a new isolated directory, then restore to a new path with
+   `mkdir -p /tmp/isolated-restore` followed by
    `AGE_IDENTITY_FILE=/tmp/ghostcorp-test.agekey python scripts/restore_db.py
    /tmp/backups/<backup>.sqlite.age /tmp/isolated-restore/restored.sqlite`.
    The destination must not exist beforehand; the command refuses overwrite.
