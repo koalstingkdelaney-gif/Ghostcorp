@@ -1478,3 +1478,42 @@ def supabase_integration_status():
     except Exception:
         # Do not leak provider responses, URLs, or credential-bearing details.
         return {"configured": True, "reachable": False, "mode": "CONNECTION_FAILED"}
+
+
+@app.get("/api/integrations/supabase/preflight",
+         dependencies=[Depends(require_federation_admin)])
+def supabase_migration_preflight():
+    """Owner-only read-only comparison; does not copy or mutate records."""
+    from .supabase_store import SupabaseCoreStore, SupabaseNotConfigured
+
+    try:
+        adapter = SupabaseCoreStore(
+            url=settings.supabase_url,
+            service_role_key=settings.supabase_service_role_key,
+        )
+        if not adapter.configured:
+            return {"mode": "NOT_CONFIGURED", "read_only": True}
+        destination = adapter.migration_preflight()
+        local_federation = federation.status()
+        local_runtime = agent_runtime.status()
+        return {
+            "mode": "READ_ONLY_PREFLIGHT",
+            "read_only": True,
+            "source_sqlite": {
+                "divisions": local_federation["counts"]["divisions"],
+                "agents": local_federation["counts"]["agents"],
+                "tasks": local_runtime["tasks_total"],
+            },
+            **destination,
+            "migration_ready": False,
+            "note": "Counts only; schema mapping, token handling, audit mapping, backup, and owner-approved cutover are still required.",
+        }
+    except SupabaseNotConfigured:
+        return {"mode": "NOT_CONFIGURED", "read_only": True}
+    except Exception:
+        return {
+            "mode": "PREFLIGHT_FAILED",
+            "read_only": True,
+            "migration_ready": False,
+            "note": "The remote count check failed; provider details were suppressed.",
+        }
