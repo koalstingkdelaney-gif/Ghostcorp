@@ -65,3 +65,24 @@ def test_agents_have_business_missions_and_free_first_world_policy(tmp_path):
     assert snapshot["world_policy"]["default_paid_spend_usd"] == 0
     assert snapshot["world_policy"]["owner_override"] is True
     assert snapshot["world_policy"]["agent_work_environment"] == "private GhostCorp sandbox"
+
+
+
+def test_agent_heartbeat_cannot_enter_another_divisions_zone(tmp_path):
+    registry, world, agent = setup(tmp_path)
+    world.sync_registry(registry)
+
+    try:
+        world.heartbeat(agent["machine_id"], "command-center")
+    except ValueError as exc:
+        assert "outside its division workspace" in str(exc)
+    else:
+        raise AssertionError("research agent must not enter command center")
+
+
+def test_agent_heartbeat_can_enter_its_division_zone(tmp_path):
+    registry, world, agent = setup(tmp_path)
+    world.sync_registry(registry)
+
+    result = world.heartbeat(agent["machine_id"], "research-library")
+    assert result["zone"] == "research-library"
