@@ -19,7 +19,7 @@
 - **Security checks:** synthetic fixtures only; zero live row reads; no row payloads in output; never contact Supabase or import records; unknown states remain review findings.
 
 #### GC-DATA-REC-01 — Independent isolated backup restore
-- **Status:** PLANNED
+- **Status:** IMPLEMENTED IN CODE; REAL-AGE CI VERIFIED ON DRAFT PR
 - **Dependencies:** disposable SQLite fixture; locally available `age` utility; test-only keypair; isolated restore path.
 - **Acceptance:** create an encrypted backup from disposable data, decrypt to a separate new path, run SQLite integrity checks, and compare application-level counts without opening or overwriting the active source.
 - **Security checks:** test key only; no production recipient or data; no restore into the configured source path; private file permissions; remove disposable artifacts after verification.
