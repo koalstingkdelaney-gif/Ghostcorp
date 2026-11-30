@@ -408,3 +408,14 @@ freshly rerun or independently reverified in this update.
 - The endpoint always reports `migration_ready: false`. Counts alone cannot validate schema semantics, machine-token conversion, lifecycle/audit preservation, backup integrity, or safe cutover.
 - Added tests verifying four GET-only requests, exact-count headers, no writes, and fail-closed handling of missing count metadata.
 - Production credentials are still not configured in the backend host; therefore the live preflight has not been run against the project. SQLite remains the active source of truth.
+
+
+## Supabase migration mapping design (2026-11-30)
+
+- Verified the latest CI run [46390603117](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46390603117): test job, Python tests, backend container build, and persistent-data health smoke test all completed successfully.
+- Inspected the current SQLite federation, agent task queue, lifecycle, business store and simulation ledger alongside the applied Supabase core schema.
+- Added `docs/SUPABASE-MIGRATION-MAPPING.md` with source-to-destination mapping, UUID resolution by division slug, explicit status handling, lifecycle preservation, task lease reset policy, audit-event mapping, exclusions, idempotency and rollback requirements.
+- Identified schema gaps that must be addressed before an importer: division purpose; source status preservation; lifecycle cycle/goal/timestamps; task required role and last error; and a stable source event key for idempotent audit import.
+- Agent credential hashes and active lease-token hashes are explicitly excluded from migration. Existing live leases must be cleared or quarantined, not silently recreated.
+- Updated README to link the mapping document. Commits: mapping `0f790434b50ef97133e569ff2b8bcbc464d28212`; README `529210e3c83467cb3868cff6eccc759d3af1275b`.
+- **Design only:** no records were exported or written; no importer, dual-write, credential rotation, production connection, or cutover was performed. SQLite remains the active source of truth. The next safe step is an additive schema migration that preserves the missing fields, followed by migration-tool tests using synthetic fixtures only.
