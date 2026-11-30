@@ -119,3 +119,5 @@ autonomous or revenue-generating until those capabilities are proven end-to-end.
 - [`GET /api/integrations/supabase/preflight`](docs/SUPABASE-ADAPTER.md): owner-only, read-only row-count comparison before any data migration.
 
 - [`docs/SUPABASE-MIGRATION-MAPPING.md`](docs/SUPABASE-MIGRATION-MAPPING.md): field-level SQLite-to-Supabase mapping, credential exclusions, task lease/status policy, and approval-gated migration contract.
+
+- [Read-only SQLite inventory](docs/SQLITE-INVENTORY.md) — inspect schema and aggregate counts without reading row contents or modifying the source database.
