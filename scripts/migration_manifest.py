@@ -183,6 +183,53 @@ def _canonical_checksum(records: list[dict[str, Any]]) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
+def idempotency_report(fixtures: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    """Report duplicate/missing source keys without returning key values."""
+    fields = {
+        "divisions": {"slug": lambda value: isinstance(value, str) and bool(value.strip())},
+        "machine_agents": {"machine_id": lambda value: isinstance(value, str) and bool(value.strip())},
+        "agent_lifecycle": {"machine_id": lambda value: isinstance(value, str) and bool(value.strip())},
+        "agent_tasks": {
+            "id": lambda value: type(value) is int and value > 0,
+            "task_key": lambda value: isinstance(value, str) and bool(value.strip()),
+        },
+        "audit_log": {"id": lambda value: type(value) is int and value > 0},
+    }
+    report = {}
+    for table_name, key_fields in fields.items():
+        rows = fixtures.get(table_name, [])
+        field_report = {}
+        blocked = False
+        for field, valid in key_fields.items():
+            values = []
+            missing = 0
+            for row in rows:
+                value = row.get(field)
+                if not valid(value):
+                    missing += 1
+                else:
+                    values.append(value)
+            counts: dict[Any, int] = {}
+            for value in values:
+                counts[value] = counts.get(value, 0) + 1
+            duplicates = sum(count - 1 for count in counts.values() if count > 1)
+            field_report[field] = {
+                "missing_key_rows": missing,
+                "duplicate_key_rows": duplicates,
+                "unique_key_count": len(counts),
+            }
+            blocked = blocked or missing > 0 or duplicates > 0
+        report[table_name] = {
+            "source_fixture_rows": len(rows),
+            "key_fields": field_report,
+            "status": "BLOCKED" if blocked else "READY",
+        }
+    return {
+        "status": "BLOCKED" if any(item["status"] == "BLOCKED" for item in report.values()) else "READY",
+        "entities": report,
+    }
+
+
 def validate_synthetic_fixtures(
     fixtures: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
@@ -278,8 +325,11 @@ def validate_synthetic_fixtures(
         except MigrationMappingError:
             other_invalid += 1
 
+    source_idempotency = idempotency_report(fixtures)
     return {
         "mode": "SYNTHETIC_FIXTURES_ONLY",
+        "source_idempotency": source_idempotency,
+        "idempotency_ready": source_idempotency["status"] == "READY",
         "live_source_rows_read": 0,
         "row_payloads_emitted": False,
         "fixture_rows": {
