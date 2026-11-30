@@ -486,3 +486,18 @@ freshly rerun or independently reverified in this update.
 - Initial test run `46393115847`: **195 passed, 1 failed**; failure correctly
   caught the raw default value. Fix committed as
   `0ba8860f956641cff2b2d5ac6de8d61edc555ac6`. Re-verification is pending CI.
+
+
+### Read-only SQLite inventory verification
+
+- GitHub Actions run `46393330872` completed successfully on commit
+  `4543a26a9d0c3a4d063a008ec4dec5e7e82185f6`:
+  **196 passed, 1 non-fatal Starlette/httpx deprecation warning**;
+  backend container build passed; persistent-data `/health` smoke test passed.
+- Two earlier inventory CI attempts failed: the first exposed an unredacted
+  schema default; the next caught a syntax error in the hash-only correction.
+  Both were corrected before the successful run. The final run above is the
+  verified result; no failed run is represented as passing.
+- The inventory implementation and synthetic tests are now green. The actual
+  host-side inventory remains **NOT RUN** until the command is executed on
+  the host against its configured `AGENCY_DB_PATH`.
