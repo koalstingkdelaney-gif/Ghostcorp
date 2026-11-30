@@ -107,3 +107,22 @@ class SupabaseCoreStore:
         if not isinstance(rows, list) or len(rows) != 1:
             raise RuntimeError("Supabase returned an unexpected task response")
         return {"id": rows[0]["id"], "task_key": rows[0]["task_key"], "status": rows[0]["status"]}
+ 
+    def migration_preflight(self) -> dict:
+        """Read exact row counts only; never exports data or writes to Postgres."""
+        tables = ("gc_divisions", "gc_agents", "gc_tasks", "gc_audit_events")
+        counts = {}
+        for table in tables:
+            response = self._request(
+                "GET", table + "?select=id&limit=0",
+                headers={"Prefer": "count=exact", "Range": "0-0"},
+            )
+            content_range = response.headers.get("content-range", "")
+            total = content_range.rsplit("/", 1)[-1] if "/" in content_range else ""
+            counts[table] = int(total) if total.isdigit() else None
+        return {
+            "read_only": True,
+            "writes_performed": False,
+            "destination_counts": counts,
+            "all_counts_available": all(value is not None for value in counts.values()),
+        }
