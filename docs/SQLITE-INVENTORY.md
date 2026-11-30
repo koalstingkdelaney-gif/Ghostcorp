@@ -20,7 +20,7 @@ database path, read row values, or modify the source. It reports:
 
 - SQLite `user_version` and `application_id`
 - quick integrity-check result
-- tables, columns, nullability, defaults, primary-key positions and hidden/generated columns
+- tables, columns, nullability, hashed default definitions, primary-key positions and hidden/generated columns
 - indexes and foreign-key declarations
 - aggregate row counts
 - hashes of schema definitions and a deterministic fingerprint over schema
