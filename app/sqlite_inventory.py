@@ -88,7 +88,10 @@ def inventory_sqlite(db_path: str | os.PathLike[str]) -> dict[str, Any]:
                     "name": col["name"],
                     "type": col["type"] or "",
                     "not_null": bool(col["notnull"]),
-                    "default_definition_sha256": (\n                        hashlib.sha256(str(col["dflt_value"]).encode("utf-8")).hexdigest()\n                        if col["dflt_value"] is not None else None\n                    ),
+                    "default_definition_sha256": (
+                        hashlib.sha256(str(col["dflt_value"]).encode("utf-8")).hexdigest()
+                        if col["dflt_value"] is not None else None
+                    ),
                     "primary_key_position": int(col["pk"]),
                     "hidden": int(col["hidden"]) if "hidden" in col.keys() else 0,
                 }
