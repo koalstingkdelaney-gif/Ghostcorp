@@ -419,3 +419,13 @@ freshly rerun or independently reverified in this update.
 - Agent credential hashes and active lease-token hashes are explicitly excluded from migration. Existing live leases must be cleared or quarantined, not silently recreated.
 - Updated README to link the mapping document. Commits: mapping `0f790434b50ef97133e569ff2b8bcbc464d28212`; README `529210e3c83467cb3868cff6eccc759d3af1275b`.
 - **Design only:** no records were exported or written; no importer, dual-write, credential rotation, production connection, or cutover was performed. SQLite remains the active source of truth. The next safe step is an additive schema migration that preserves the missing fields, followed by migration-tool tests using synthetic fixtures only.
+
+
+## Supabase migration schema extension (2026-11-30)
+
+- Added additive migration `supabase/migrations/20261130120000_ghostcorp_migration_metadata.sql` (commit `1aff5475eb3de2a50e6d1e8d39fba9cbeb886044`) and applied it successfully to the existing GhostCorp Supabase project.
+- Verified with the Supabase table inspector that all four core tables remain empty and RLS-enabled, and that the new fields are present: division `purpose/source_status`; agent `source_status` and lifecycle cycle/transition/goal/reason/timestamp; task `required_role/last_error/source_status/source_task_id`; audit source event key/table/primary key.
+- Made `gc_agents.token_hash` nullable so identity metadata can be represented without importing old bearer credentials. No token hashes or live records were copied.
+- Added partial unique indexes for task source identity and audit source-event idempotency.
+- Security advisor still reports only the four informational RLS-enabled/no-policy findings. This is intentional deny-by-default; browser roles remain without policies or table grants. No new security finding was observed.
+- **No data migration occurred:** all four destination tables still contain zero rows; SQLite remains the active source. The extension is schema preparation only. CI for the migration commit is pending verification.
