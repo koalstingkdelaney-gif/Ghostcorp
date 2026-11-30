@@ -46,14 +46,36 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _atomic_publish(source: Path, destination: Path) -> None:
+    """Publish a complete file with private permissions and same-dir rename."""
+    temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", prefix=".ghostcorp-publish-", dir=destination.parent, delete=False
+        ) as target:
+            temporary = Path(target.name)
+            with source.open("rb") as origin:
+                shutil.copyfileobj(origin, target)
+            target.flush()
+            os.fsync(target.fileno())
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def create_backup(source: Path, backup_dir: Path, recipient: str, keep: int = 3) -> Path:
+    if not isinstance(keep, int) or isinstance(keep, bool) or keep < 1:
+        raise ValueError("keep must be a positive integer")
     age = shutil.which("age")
     if not age:
         raise RuntimeError("The age encryption utility is required; no plaintext backup was retained.")
     if not recipient.strip():
         raise RuntimeError("Set AGE_RECIPIENT to an owner-controlled age public recipient.")
     backup_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    # Microseconds avoid same-second collisions when two scheduled backups overlap.
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     output = backup_dir / f"agency-{stamp}.sqlite.age"
 
     with tempfile.TemporaryDirectory(prefix="ghostcorp-backup-") as temp:
@@ -77,18 +99,27 @@ def create_backup(source: Path, backup_dir: Path, recipient: str, keep: int = 3)
         integrity_check(roundtrip)
         if sha256(plain) != sha256(roundtrip):
             raise RuntimeError("Encrypted backup verification mismatch; refusing to publish backup.")
-        shutil.copyfile(encrypted, output)
+        manifest = {
+            "created_at": stamp,
+            "file": output.name,
+            "encrypted_bytes": encrypted.stat().st_size,
+            "sha256": sha256(encrypted),
+            "encryption": "age recipient encryption",
+            "restore_verified": True,
+        }
+        manifest_source = Path(temp) / "manifest.json"
+        manifest_source.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        # Publish data first; publish its manifest only after the encrypted
+        # object is complete. A crash can leave an unreferenced backup, never
+        # a manifest claiming that a partial object is verified.
+        _atomic_publish(encrypted, output)
+        _atomic_publish(manifest_source, output.with_name(output.name + ".json"))
 
-    manifest = {
-        "created_at": stamp,
-        "file": output.name,
-        "encrypted_bytes": output.stat().st_size,
-        "sha256": sha256(output),
-        "encryption": "age recipient encryption",
-        "restore_verified": True,
-    }
-    (backup_dir / f"{output.name}.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    backups = sorted(backup_dir.glob("agency-*.sqlite.age"), key=lambda p: p.stat().st_mtime, reverse=True)
+    backups = sorted(
+        backup_dir.glob("agency-*.sqlite.age"),
+        key=lambda path: path.stat().st_mtime_ns,
+        reverse=True,
+    )
     for old in backups[keep:]:
         old.unlink(missing_ok=True)
         old.with_name(old.name + ".json").unlink(missing_ok=True)
