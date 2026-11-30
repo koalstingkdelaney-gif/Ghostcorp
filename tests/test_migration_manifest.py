@@ -1,6 +1,6 @@
 import pytest
 
-from scripts.migration_manifest import build_manifest
+from scripts.migration_manifest import build_manifest, validate_synthetic_fixtures
 
 
 def inventory(tables):
@@ -66,3 +66,92 @@ def test_manifest_rejects_malformed_source_fingerprint():
     bad["database_fingerprint_sha256"] = "not-a-digest"
     with pytest.raises(ValueError, match="SHA-256"):
         build_manifest(bad)
+
+
+
+def test_synthetic_preflight_reports_fail_closed_findings_and_checksums():
+    result = validate_synthetic_fixtures()
+    assert result["mode"] == "SYNTHETIC_FIXTURES_ONLY"
+    assert result["live_source_rows_read"] == 0
+    assert result["row_payloads_emitted"] is False
+    assert result["mapped_rows"] == {
+        "divisions": 1,
+        "machine_agents": 1,
+        "agent_tasks": 1,
+        "audit_log": 1,
+    }
+    assert result["quarantined_rows"] == {"agent_tasks": 1}
+    assert result["missing_foreign_key_rows"] == {
+        "machine_agents": 1,
+        "agent_lifecycle": 1,
+        "agent_tasks": 1,
+    }
+    assert result["invalid_status_rows"] == 4
+    assert result["invalid_json_rows"] == 1
+    assert result["payload_size_violations"] == 1
+    assert result["other_invalid_rows"] == 0
+    assert set(result["canonical_checksums_sha256"]) == {
+        "divisions", "machine_agents", "agent_tasks", "audit_log"
+    }
+    assert all(len(value) == 64 for value in result["canonical_checksums_sha256"].values())
+
+
+def test_manifest_reports_unmapped_columns_status_values_and_fk_gaps():
+    result = build_manifest(inventory([
+        {
+            "name": "divisions", "row_count": 1,
+            "columns": [
+                {"name": "id"}, {"name": "slug"}, {"name": "display_name"},
+                {"name": "purpose"}, {"name": "status"}, {"name": "created_at"},
+                {"name": "surprise_column"},
+            ],
+            "foreign_keys": [],
+            "status_values": [{
+                "column": "status", "distinct_value_count": 2, "truncated": False,
+                "values": [
+                    {"value": "PROVISIONED", "row_count": 1},
+                    {"value": "UNKNOWN", "row_count": 1},
+                ],
+            }],
+        },
+        {
+            "name": "machine_agents", "row_count": 1,
+            "columns": [
+                {"name": "id"}, {"name": "machine_id"}, {"name": "division_slug"},
+                {"name": "role"}, {"name": "token_hash"}, {"name": "status"},
+                {"name": "created_at"},
+            ],
+            "foreign_keys": [],
+        },
+        {
+            "name": "agent_lifecycle", "row_count": 1,
+            "columns": [{"name": "machine_id"}, {"name": "mode"}],
+            "foreign_keys": [],
+        },
+        {
+            "name": "agent_tasks", "row_count": 1,
+            "columns": [{"name": "id"}, {"name": "task_key"}, {"name": "division_slug"}],
+            "foreign_keys": [],
+        },
+    ]))
+    division_columns = next(
+        item for item in result["unmapped_columns"] if item["source_table"] == "divisions"
+    )
+    assert division_columns["unmapped_columns"] == ["surprise_column"]
+    agent_columns = next(
+        item for item in result["unmapped_columns"] if item["source_table"] == "machine_agents"
+    )
+    assert agent_columns["intentionally_excluded_columns"] == ["token_hash"]
+    division_status = next(
+        item for item in result["status_value_findings"]
+        if item["source_table"] == "divisions"
+    )
+    assert [item["state"] for item in division_status["values"]] == [
+        "MAPPED_STATUS", "UNMAPPED_STATUS_REQUIRES_REVIEW"
+    ]
+    assert len(result["missing_source_foreign_keys"]) == 3
+    assert all(
+        item["status"] == "MISSING_SOURCE_FOREIGN_KEY_DECLARATION"
+        for item in result["missing_source_foreign_keys"]
+    )
+    assert "synthetic-only-never-export" not in str(result)
