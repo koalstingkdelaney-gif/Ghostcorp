@@ -22,6 +22,8 @@ class Settings:
     sms_enabled: bool = _flag("SMS_ENABLED")
     existing_leads_path: str = os.environ.get("EXISTING_LEADS_PATH", "")
     existing_optouts_path: str = os.environ.get("EXISTING_OPTOUTS_PATH", "")
+    supabase_url: str = os.environ.get("SUPABASE_URL", "")
+    supabase_service_role_key: str = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 
 
 def load_settings() -> Settings:
@@ -34,4 +36,6 @@ def load_settings() -> Settings:
         sms_enabled=_flag("SMS_ENABLED"),
         existing_leads_path=os.environ.get("EXISTING_LEADS_PATH", ""),
         existing_optouts_path=os.environ.get("EXISTING_OPTOUTS_PATH", ""),
+        supabase_url=os.environ.get("SUPABASE_URL", ""),
+        supabase_service_role_key=os.environ.get("SUPABASE_SERVICE_ROLE_KEY", ""),
     )
