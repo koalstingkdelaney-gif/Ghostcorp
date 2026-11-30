@@ -181,8 +181,29 @@ def plan_task(row: dict, *, claimed_policy: str | None = None) -> dict:
 _EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
 _BEARER_RE = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 _SECRET_ASSIGNMENT_RE = re.compile(
-    r"(?i)\b(token|secret|password|api[_-]?key)\s*[:=]\s*[^\s,;]+"
+    r"(?i)\b(token|secret|password|api[_-]?key|authorization)\s*[:=]\s*[^\s,;]+"
 )
+
+_SENSITIVE_JSON_KEYS = {
+    "email", "phone", "name", "address", "customer", "contact",
+    "token", "secret", "password", "api_key", "authorization",
+}
+
+
+def _sanitize_json(value: Any) -> Any:
+    """Recursively redact common identity and credential fields in JSON."""
+    if isinstance(value, dict):
+        clean = {}
+        for key, item in value.items():
+            normalized = str(key).strip().lower().replace("-", "_")
+            clean[key] = "[REDACTED]" if normalized in _SENSITIVE_JSON_KEYS else _sanitize_json(item)
+        return clean
+    if isinstance(value, list):
+        return [_sanitize_json(item) for item in value]
+    if isinstance(value, str):
+        return _redact_audit_text(value)
+    return value
+
 
 
 def _redact_audit_text(value: str) -> str:
