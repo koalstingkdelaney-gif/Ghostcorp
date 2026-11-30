@@ -501,3 +501,36 @@ freshly rerun or independently reverified in this update.
 - The inventory implementation and synthetic tests are now green. The actual
   host-side inventory remains **NOT RUN** until the command is executed on
   the host against its configured `AGENCY_DB_PATH`.
+
+
+## Parallel migration-manifest and backup/restore work (2026-11-30)
+
+- Created branch `safety/migration-manifest-backup-restore` from `main`.
+- Added `scripts/migration_manifest.py`, which consumes the existing read-only
+  inventory JSON and produces a redacted table/count manifest. It does not open
+  SQLite, read row values, contact Supabase, or import records.
+- Added `tests/test_migration_manifest.py` for mapping coverage, fail-closed
+  safety markers, invalid counts, and duplicate-table rejection.
+- Added `docs/MIGRATION-DRY-RUN-BACKUP-RESTORE.md` with invocation steps,
+  manifest interpretation, and a disposable-database restore-verification
+  procedure for the existing age-encrypted backup script.
+- Commits on this branch: `efd15e9` (manifest), `5966478` (tests),
+  `41ca84c` (verification guide).
+- These new tests have **not yet been run**. No CI result is claimed.
+- No live SQLite file was accessed; actual table counts remain unknown.
+- No production backup, off-host copy, independent application restore,
+  Supabase import, dual-write, or cutover has occurred.
+- Next: run CI on this branch, correct any failures, then exercise backup and
+  restore using disposable synthetic data. Obtain authorized backend-host
+  access before reporting live inventory results.
+
+## VR world track
+
+- Existing repository status describes persistent VR-agent/world API
+  foundations, but no verified current build/deployment of the full
+  Meta Quest 3 world is established by this update.
+- The VR build has not been changed in this parallel work increment.
+- Next VR work remains to inspect the current website/VR repository state,
+  verify the current Quest entry point and build pipeline, then implement
+  the next isolated visual/interaction increment without claiming a headset
+  deployment until tested on the device.
