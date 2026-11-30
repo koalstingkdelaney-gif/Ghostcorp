@@ -1457,3 +1457,24 @@ def owner_action_center():
             "production_deployment": False,
         },
     }
+
+
+@app.get("/api/integrations/supabase/status",
+         dependencies=[Depends(require_federation_admin)])
+def supabase_integration_status():
+    """Owner-only probe; never exposes credentials or private table contents."""
+    from .supabase_store import SupabaseCoreStore, SupabaseNotConfigured
+
+    try:
+        adapter = SupabaseCoreStore(
+            url=settings.supabase_url,
+            service_role_key=settings.supabase_service_role_key,
+        )
+        if not adapter.configured:
+            return {"configured": False, "reachable": False, "mode": "NOT_CONFIGURED"}
+        return {**adapter.health(), "mode": "PRIVATE_SERVER_CONNECTION"}
+    except SupabaseNotConfigured:
+        return {"configured": False, "reachable": False, "mode": "NOT_CONFIGURED"}
+    except Exception:
+        # Do not leak provider responses, URLs, or credential-bearing details.
+        return {"configured": True, "reachable": False, "mode": "CONNECTION_FAILED"}
