@@ -149,12 +149,14 @@ class AgentWorld:
             raise ValueError("activity is too long")
         with self._lock:
             row = self.conn.execute(
-                "SELECT role,zone,activity FROM world_agents WHERE machine_id=?",
+                "SELECT division_slug,role,zone,activity FROM world_agents WHERE machine_id=?",
                 (machine_id,),
             ).fetchone()
             if not row:
                 raise LookupError("agent has no world identity")
             next_zone = zone or row["zone"]
+            if next_zone not in self.zones_for_division(row["division_slug"], row["role"]):
+                raise ValueError("agent cannot enter a zone outside its division workspace")
             next_activity = activity or row["activity"]
             now = int(time.time())
             self.conn.execute(
