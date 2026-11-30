@@ -1,6 +1,6 @@
 import pytest
 
-from scripts.migration_manifest import build_manifest, validate_synthetic_fixtures
+from scripts.migration_manifest import build_manifest, idempotency_report, validate_synthetic_fixtures
 
 
 def inventory(tables):
@@ -72,6 +72,8 @@ def test_manifest_rejects_malformed_source_fingerprint():
 def test_synthetic_preflight_reports_fail_closed_findings_and_checksums():
     result = validate_synthetic_fixtures()
     assert result["mode"] == "SYNTHETIC_FIXTURES_ONLY"
+    assert result["idempotency_ready"] is True
+    assert result["source_idempotency"]["status"] == "READY"
     assert result["live_source_rows_read"] == 0
     assert result["row_payloads_emitted"] is False
     assert result["mapped_rows"] == {
@@ -179,3 +181,39 @@ def test_manifest_redacts_untrusted_legacy_status_values():
     assert finding["value"] == "[REDACTED_NON_ENUM]"
     assert len(finding["value_sha256"]) == 64
     assert finding["state"] == "NO_ENUM_POLICY_REQUIRES_REVIEW"
+
+
+
+def test_idempotency_report_blocks_duplicate_and_missing_source_keys():
+    result = idempotency_report({
+        "divisions": [
+            {"slug": "research-lab"},
+            {"slug": "research-lab"},
+            {"slug": ""},
+        ],
+        "machine_agents": [
+            {"machine_id": "gca_synthetic_001"},
+            {"machine_id": "gca_synthetic_001"},
+        ],
+        "agent_lifecycle": [
+            {"machine_id": "gca_synthetic_001"},
+            {"machine_id": ""},
+        ],
+        "agent_tasks": [
+            {"id": 4, "task_key": "task-004"},
+            {"id": 4, "task_key": "task-004"},
+            {"id": None, "task_key": ""},
+        ],
+        "audit_log": [{"id": 8}, {"id": 8}],
+    })
+    assert result["status"] == "BLOCKED"
+    assert result["entities"]["divisions"]["key_fields"]["slug"] == {
+        "missing_key_rows": 1, "duplicate_key_rows": 1, "unique_key_count": 1
+    }
+    assert result["entities"]["machine_agents"]["key_fields"]["machine_id"]["duplicate_key_rows"] == 1
+    assert result["entities"]["agent_lifecycle"]["key_fields"]["machine_id"]["missing_key_rows"] == 1
+    assert result["entities"]["agent_tasks"]["key_fields"]["id"]["duplicate_key_rows"] == 1
+    assert result["entities"]["agent_tasks"]["key_fields"]["task_key"]["missing_key_rows"] == 1
+    assert result["entities"]["audit_log"]["key_fields"]["id"]["duplicate_key_rows"] == 1
+    assert "research-lab" not in str(result)
+    assert "gca_synthetic_001" not in str(result)
