@@ -626,3 +626,42 @@ freshly rerun or independently reverified in this update.
   database with a test-only age keypair, then add deterministic idempotency and
   reconciliation checks. Real host inventory and any destination write remain
   blocked pending access and separate explicit owner approval.
+
+
+## Isolated encrypted SQLite restore verification (2026-11-30)
+
+- Added `restore_backup` to `scripts/backup_db.py` and the
+  `scripts/restore_db.py` operator command. Restore requires an existing
+  encrypted backup and age identity, validates the decrypted SQLite file,
+  writes to a new destination using a same-directory temporary file and
+  no-overwrite atomic hard-link publication, applies mode 0600, and verifies
+  the published destination again. Existing destinations are rejected.
+- Hardened snapshot path handling: source files must be regular non-symlinks,
+  snapshot destinations must be new, and SQLite read-only URIs safely encode
+  paths. The active source database is never a restore target because any
+  existing destination is refused.
+- Added optional explicit `AGE_IDENTITY_FILE` support to backup round-trip
+  verification. The private identity remains outside Git and is never printed.
+- Added CI installation of the open-source `age` utility and real integration
+  tests that generate an ephemeral CI-only keypair with `age-keygen`, create
+  a backup from synthetic SQLite data, restore to a separate path, verify
+  integrity and record content, confirm source bytes/hash remain unchanged,
+  reject attempts to overwrite either an existing restore destination or the
+  active source, and reject invalid encrypted input without creating a target.
+- GitHub Actions run
+  [46540965021](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46540965021)
+  completed successfully on commit
+  `86ae8b9059af4aa5b9a05763be03c5a65df2eaf3`: **215 tests passed, 1
+  non-fatal Starlette/httpx deprecation warning**; backend container build
+  and persistent-data `/health` smoke test passed.
+- Two intermediate CI attempts failed because the real backup integration
+  test had not yet supplied the newly supported identity file to the backup
+  verifier. The test now passes the generated ephemeral identity explicitly;
+  the full run above is the verified result.
+- The restore test is synthetic CI verification only. No production backup,
+  production restore, off-host copy, live SQLite inventory, Supabase import,
+  dual-write, or cutover occurred. SQLite remains the active source of truth.
+- Next: add deterministic idempotency/reconciliation checks across divisions,
+  agents/lifecycle, tasks and audit events. Real host inventory and any
+  destination writes remain blocked pending authorized host access and
+  separate explicit owner approval.
