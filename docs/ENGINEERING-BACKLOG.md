@@ -13,7 +13,7 @@
 - **Security checks:** read-only URI and `query_only`; no database creation; no row payloads, credentials, customer values, or raw unusual status strings; fail closed on missing, symlink, or unreadable databases.
 
 #### GC-DATA-MAN-01 — Synthetic migration preflight manifest
-- **Status:** IMPLEMENTED IN CODE; CURRENT CI VERIFICATION PENDING
+- **Status:** IMPLEMENTED IN CODE; CI VERIFIED ON DRAFT PR
 - **Dependencies:** read-only SQLite inventory; pure division, agent, lifecycle, task, and audit planners.
 - **Acceptance:** deterministic aggregate manifest reports unmapped tables/columns/statuses, missing source FK declarations, synthetic invalid statuses/JSON/payload sizes/orphan references, claimed-task quarantine counts, and canonical SHA-256 fixture checksums.
 - **Security checks:** synthetic fixtures only; zero live row reads; no row payloads in output; never contact Supabase or import records; unknown states remain review findings.
