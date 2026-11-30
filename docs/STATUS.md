@@ -389,3 +389,13 @@ freshly rerun or independently reverified in this update.
 - **Not yet integrated:** FastAPI modules still use SQLite; no runtime adapter, data backfill, production secret, host connection, or cutover has been configured. Existing SQLite data remains untouched.
 - The security advisor reports an informational RLS-enabled/no-policy finding on the four tables. This is intentional deny-by-default for browser roles; introduce explicit least-privilege policies only if a future use case requires browser access.
 - No paid services were enabled and no credentials were committed.
+
+
+## Supabase adapter increment (2026-11-30)
+
+- Added `app/supabase_store.py`, an opt-in server-only PostgREST adapter for the initial core schema: bounded health probe, division creation, and bounded task enqueue.
+- Added private environment configuration for `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; both are required together. The adapter rejects non-HTTPS URLs and does not make network calls at application startup.
+- Added owner-admin-protected `GET /api/integrations/supabase/status`; it reports configuration/reachability only and suppresses provider error details.
+- Added mocked adapter tests for fail-closed defaults, HTTPS enforcement, private headers, and task input bounds.
+- Added `docs/SUPABASE-ADAPTER.md`.
+- **Not yet live-connected:** no service-role key has been placed in a backend host, no production probe has run, and no existing SQLite federation or task-queue data has been mirrored or migrated. SQLite remains the source of truth. Tests await the GitHub Actions run for this increment.
