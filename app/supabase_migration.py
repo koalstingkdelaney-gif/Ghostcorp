@@ -146,7 +146,9 @@ def plan_task(row: dict, *, claimed_policy: str | None = None) -> dict:
     payload = _json_value(row.get("payload", "{}"), "payload")
     if not isinstance(payload, dict):
         raise MigrationMappingError("task payload must be a JSON object")
+    payload = _sanitize_json(payload)
     result = _json_value(row.get("result", ""), "result", allow_empty=True)
+    result = _sanitize_json(result)
     max_attempts = row.get("max_attempts", 5)
     attempt_count = row.get("attempt_count", 0)
     if not isinstance(max_attempts, int) or isinstance(max_attempts, bool) or not 1 <= max_attempts <= 10:
@@ -170,7 +172,7 @@ def plan_task(row: dict, *, claimed_policy: str | None = None) -> dict:
         "lease_token_hash": None,
         "lease_expires_at": None,
         "result": result,
-        "last_error": str(row.get("last_error", ""))[:2000],
+        "last_error": _redact_audit_text(str(row.get("last_error", ""))[:2000]),
         "created_at": row.get("created_at"),
         "updated_at": row.get("updated_at"),
     }
