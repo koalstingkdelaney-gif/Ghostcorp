@@ -53,12 +53,12 @@ def test_create_backup_publishes_encrypted_file_and_manifest_atomically(tmp_path
 
     def fake_age(command, check, capture_output, text):
         assert check and capture_output and text
-        if command[1] == "-r":
-            encrypted, plaintext = Path(command[4]), Path(command[5])
-            encrypted.write_bytes(b"FAKE-ENCRYPTED:" + plaintext.read_bytes())
+        output = Path(command[command.index("-o") + 1])
+        source_file = Path(command[-1])
+        if "-r" in command:
+            output.write_bytes(b"FAKE-ENCRYPTED:" + source_file.read_bytes())
         else:
-            restored, encrypted = Path(command[3]), Path(command[4])
-            restored.write_bytes(encrypted.read_bytes().removeprefix(b"FAKE-ENCRYPTED:"))
+            output.write_bytes(source_file.read_bytes().removeprefix(b"FAKE-ENCRYPTED:"))
         return subprocess.CompletedProcess(command, 0, "", "")
 
     monkeypatch.setattr(backup_db.subprocess, "run", fake_age)
@@ -112,7 +112,9 @@ def test_real_age_backup_restores_to_new_path_without_mutating_source(tmp_path: 
     source_before = source.read_bytes()
     source_hash = backup_db.sha256(source)
 
-    encrypted = backup_db.create_backup(source, backup_dir, recipient, keep=1)
+    encrypted = backup_db.create_backup(
+        source, backup_dir, recipient, keep=1, identity_file=identity
+    )
     restore_dir = tmp_path / "isolated-restore"
     restore_dir.mkdir()
     destination = restore_dir / "restored.db"
