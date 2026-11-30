@@ -377,3 +377,15 @@ freshly rerun or independently reverified in this update.
 - **Verification:** initial run 46203192548 (run 155) caught a test-fixture issue: the synthetic tar header was only 262 bytes, shorter than the inspector's existing minimum header check. The fixture was corrected to a complete 512-byte header in commit `e39678a8d5c0a43237d15129f4583f5a3a01d9d5`. Final run 46203465446 (run 156) completed successfully: **172 passed, 1 warning**; Docker image build and the container smoke test with a writable persistent `/data` mount and successful `/health` response also passed. The non-fatal Starlette/httpx TestClient deprecation warning remains. This is CI/container verification, not production deployment.
 - This remains heuristic content classification, not antivirus scanning. No configured production quarantine store or deployed artifacts were available for a live recovery test.
 - **Next priority:** GC-OPS-REC-02 — implement a bounded, read-only quarantine reconciliation report for stale partial files and metadata/file mismatches. Keep repair/deletion disabled until findings can be reviewed and any destructive action is explicitly owner-authorized.
+
+
+## Supabase cloud database foundation (2026-11-30)
+
+- Created the `GhostCorp` Supabase project in the existing organization, US East region; project ref `kzvqvdryhnshzfrqbhnz`.
+- Applied the first additive migration: `gc_divisions`, `gc_agents`, `gc_tasks`, and `gc_audit_events`, including bounded states, foreign keys, and lookup indexes.
+- Verified all four tables exist, have row-level security enabled, and currently contain zero rows.
+- Browser roles `anon` and `authenticated` have no table privileges or RLS policies; direct browser access is denied by default. The private `service_role` is the only granted application role and must never be exposed client-side.
+- Added the reproducible migration at `supabase/migrations/20261130090000_ghostcorp_core_foundation.sql` and the operational guide at `docs/SUPABASE-FOUNDATION.md`.
+- **Not yet integrated:** FastAPI modules still use SQLite; no runtime adapter, data backfill, production secret, host connection, or cutover has been configured. Existing SQLite data remains untouched.
+- The security advisor reports an informational RLS-enabled/no-policy finding on the four tables. This is intentional deny-by-default for browser roles; introduce explicit least-privilege policies only if a future use case requires browser access.
+- No paid services were enabled and no credentials were committed.
