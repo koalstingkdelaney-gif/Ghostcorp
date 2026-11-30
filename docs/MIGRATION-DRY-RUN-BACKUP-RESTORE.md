@@ -66,14 +66,24 @@ closed.
 On a disposable test database first:
 
 1. Install the `age` utility in the test environment.
-2. Set `AGENCY_DB_PATH` to a synthetic database and `AGE_RECIPIENT` to a
-   test recipient whose private identity is available only to the test operator.
-3. Run `python scripts/backup_db.py` with a temporary `BACKUP_DIR`.
-4. Confirm the encrypted backup and JSON manifest exist and
+2. Generate a test-only identity with `age-keygen -o /tmp/ghostcorp-test.agekey`
+   and read its public recipient from the generated file's comment.
+3. Set `AGENCY_DB_PATH` to a synthetic database, `AGE_RECIPIENT` to that
+   test public recipient, and `AGE_IDENTITY_FILE` to the test identity path.
+   The private identity must remain outside Git and logs.
+4. Run `python scripts/backup_db.py` with a temporary `BACKUP_DIR`.
+   The backup verifier uses the explicit identity when supplied; otherwise age
+   must have an appropriate identity in its default keyring.
+5. Confirm the encrypted backup and JSON manifest exist and
    `restore_verified` is true.
-5. Independently decrypt the backup to a new isolated path and run
-   `PRAGMA integrity_check` plus application-level record/count comparisons.
-6. Destroy the disposable test data and test private key according to the
+6. Independently restore to a new path with
+   `AGE_IDENTITY_FILE=/tmp/ghostcorp-test.agekey python scripts/restore_db.py
+   /tmp/backups/<backup>.sqlite.age /tmp/isolated-restore/restored.sqlite`.
+   The destination must not exist beforehand; the command refuses overwrite.
+7. Run `PRAGMA integrity_check` and application-level record/count comparisons
+   on the restored file, then verify the original source database bytes and
+   hash are unchanged.
+8. Destroy the disposable test data and test private key according to the
    test environment's retention policy.
 
 Do not run this against the production database until the owner-controlled
