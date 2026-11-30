@@ -42,3 +42,27 @@ def test_world_reads_allow_configured_owner_admin(monkeypatch):
     for path in PRIVATE_WORLD_READS:
         response = client.get(path, headers=headers)
         assert response.status_code == 200, (path, response.text)
+
+
+
+def test_world_agent_mutations_require_a_machine_bearer_token():
+    client = TestClient(main.app)
+    heartbeat = client.post(
+        "/api/world/heartbeat",
+        json={"zone": "research-lab", "activity": "research"},
+    )
+    learning = client.post(
+        "/api/world/learn",
+        json={
+            "event_key": "test-event-001",
+            "change_type": "display-panel",
+            "title": "Test adaptation",
+            "summary": "Must not be accepted without an agent identity.",
+            "config": {},
+        },
+    )
+
+    assert heartbeat.status_code == 401
+    assert learning.status_code == 401
+    assert heartbeat.json()["detail"] == "machine bearer token required"
+    assert learning.json()["detail"] == "machine bearer token required"
