@@ -45,9 +45,13 @@ or commits: table names and counts can still be operationally sensitive.
   repaired automatically.
 - Every manifest includes a fixed synthetic-fixture validation report. The
   report exercises valid mappings, claimed-task quarantine, invalid statuses,
-  malformed JSON, oversized task payloads, and orphan references. It returns
-  aggregate counts and canonical SHA-256 checksums of redacted synthetic
-  mappings only. It reads zero live source rows and emits no row payloads.
+  malformed JSON, oversized task payloads, orphan references, and source-key
+  idempotency for division slugs, agent IDs, lifecycle agent IDs, task IDs/keys,
+  and audit IDs. Duplicate and missing key findings are aggregate counts only
+  and block synthetic readiness.
+- It returns aggregate counts and canonical SHA-256 checksums of redacted
+  synthetic mappings only. It reads zero live source rows and emits no row
+  payloads.
 - Synthetic checksums are planner regression fingerprints, not checksums or
   parity proofs for the live SQLite database.
 
