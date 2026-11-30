@@ -25,7 +25,8 @@
 - **Security checks:** test key only; no production recipient or data; no restore into the configured source path; private file permissions; remove disposable artifacts after verification.
 
 #### GC-DATA-RECON-01 — Idempotent source/destination reconciliation
-- **Status:** PLANNED
+- **Status:** PARTIAL — synthetic source-key checks implemented; destination reconciliation planned
+- **Progress:** synthetic preflight now checks duplicate/missing division slugs, agent IDs, lifecycle agent IDs, task IDs/keys, and audit IDs without returning key values.
 - **Dependencies:** approved source mapping contract; destination schema metadata; independently verified backup/restore.
 - **Acceptance:** deterministic reconciliation keys and per-table count/checksum comparisons for divisions, agents/lifecycle, tasks, and audit events; repeated dry-runs produce identical results; duplicates and orphan references are reported.
 - **Security checks:** no dual writes or imports; exclude token hashes and old leases; unknown columns/statuses are quarantined; separate owner approval required before any destination write or cutover.
