@@ -1,0 +1,67 @@
+# Migration dry-run manifest
+
+## Purpose
+
+`scripts/migration_manifest.py` converts the JSON output of the read-only
+SQLite inventory into a redacted table-level migration manifest. It does not
+open a database, read record values, connect to Supabase, or perform imports.
+
+## Run
+
+From the repository root on the authorized backend host:
+
+```bash
+python -m app.sqlite_inventory > /tmp/ghostcorp-inventory.json
+python scripts/migration_manifest.py /tmp/ghostcorp-inventory.json
+```
+
+Review the output locally. Do not paste raw inventory files into public issues
+or commits: table names and counts can still be operationally sensitive.
+
+## Interpretation
+
+- `MAPPING_DEFINED_REQUIRES_VALIDATION` means a documented core mapping exists;
+  it does not mean records are importable.
+- `NO_CORE_MAPPING_QUARANTINE_FROM_IMPORT` means the table is excluded until
+  its data classification, retention, destination schema, and mapping are
+  reviewed.
+- The manifest deliberately contains aggregate counts and a database
+  fingerprint only. It never includes row payloads, credentials, or paths.
+- The source fingerprint is a schema-and-count fingerprint, not a content
+  checksum or proof of record parity.
+
+## Backup and restore gate
+
+The existing `scripts/backup_db.py` uses SQLite's online backup API, requires
+an owner-controlled `AGE_RECIPIENT`, decrypts the encrypted output into a
+temporary directory, checks SQLite integrity, and compares plaintext and
+round-trip SHA-256 hashes before publishing the encrypted backup.
+
+On a disposable test database first:
+
+1. Install the `age` utility in the test environment.
+2. Set `AGENCY_DB_PATH` to a synthetic database and `AGE_RECIPIENT` to a
+   test recipient whose private identity is available only to the test operator.
+3. Run `python scripts/backup_db.py` with a temporary `BACKUP_DIR`.
+4. Confirm the encrypted backup and JSON manifest exist and
+   `restore_verified` is true.
+5. Independently decrypt the backup to a new isolated path and run
+   `PRAGMA integrity_check` plus application-level record/count comparisons.
+6. Destroy the disposable test data and test private key according to the
+   test environment's retention policy.
+
+Do not run this against the production database until the owner-controlled
+recipient and off-host destination are configured and the operator has
+confirmed sufficient free space. The script's local round-trip check is not
+a substitute for an independently exercised application restore.
+
+## Current limits
+
+- The live backend host has not been accessed; real inventory counts remain
+  unknown.
+- The manifest is a planning artifact, not an importer.
+- The backup code exists, but no production backup or off-host restore has
+  been verified.
+- SQLite remains the source of truth; Supabase import and cutover remain
+  blocked pending reviewed mapping, verified backups, parity tests, and
+  explicit owner approval.
