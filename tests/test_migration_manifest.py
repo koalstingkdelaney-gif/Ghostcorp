@@ -53,7 +53,7 @@ def test_manifest_rejects_inventory_without_read_only_markers():
     [{"name": "divisions", "row_count": -1}],
     [{"name": "divisions", "row_count": True}],
     [{"name": "", "row_count": 1}],
-    [{"name": "bad\\nname", "row_count": 1}],
+    [{"name": "bad\nname", "row_count": 1}],
     [{"name": "divisions", "row_count": 1}, {"name": "divisions", "row_count": 1}],
 ])
 def test_manifest_rejects_invalid_counts_names_and_duplicates(tables):
