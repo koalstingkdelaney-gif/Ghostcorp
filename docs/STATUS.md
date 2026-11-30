@@ -585,3 +585,44 @@ freshly rerun or independently reverified in this update.
   claimed.
 - The initial flight PR based on an earlier main commit was closed as obsolete;
   the current PR is based on the latest main commit.
+
+
+## Synthetic migration preflight and bounded status inventory (2026-11-30)
+
+- Extended `app/sqlite_inventory.py` to report bounded aggregate counts for
+  SQLite columns named `status` or `mode`. Short enum-like strings are shown
+  with counts; nulls are counted; unusual, long, and non-text values are
+  represented by a redaction marker and SHA-256 digest. At most 64 distinct
+  values are emitted per column. No customer, task, agent, ledger, or audit
+  payloads are returned.
+- Extended `scripts/migration_manifest.py` with explicit source-column
+  policies, intentionally excluded credential/lease columns, unmapped and
+  missing expected columns, observed status enum findings, and missing source
+  foreign-key declaration checks.
+- Added fixed synthetic fixtures for division, agent/lifecycle, task, and audit
+  mapping. They exercise unknown statuses, claimed-task quarantine, malformed
+  JSON, oversized payloads, and orphan references. The manifest emits aggregate
+  counts and deterministic canonical SHA-256 checksums of the redacted
+  synthetic mappings only. It reports zero live source rows read and no row
+  payloads emitted.
+- GitHub Actions run
+  [46540388912](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46540388912)
+  completed successfully on code/test commit
+  `1a9ca7df6573e9213a73b9c8e226de5fb73ab3ca`: **211 tests passed, 1
+  non-fatal Starlette/httpx deprecation warning**; backend container build
+  passed; persistent-data `/health` smoke test passed.
+- The first inventory test run after adding status summaries failed because a
+  prior privacy assertion expected all status values to be absent. The test was
+  corrected to allow only the bounded enum-like status value and verify that
+  unusual strings remain redacted. The subsequent full run above passed.
+- Current work remains on draft PR
+  [#6](https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/6); it has not
+  been merged or deployed.
+- **LIVE HOST INVENTORY NOT RUN:** no authorized backend-host filesystem access
+  or configured database file was available. All row validation uses synthetic
+  fixtures. No production backup, independent restore, Supabase import,
+  dual-write, or cutover occurred. SQLite remains the active source of truth.
+- Next: perform the independent restore test against a disposable SQLite
+  database with a test-only age keypair, then add deterministic idempotency and
+  reconciliation checks. Real host inventory and any destination write remain
+  blocked pending access and separate explicit owner approval.
