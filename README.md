@@ -88,6 +88,7 @@ autonomous or revenue-generating until those capabilities are proven end-to-end.
 - [`docs/OWNER-API-SECURITY.md`](docs/OWNER-API-SECURITY.md): owner-admin protection for private business API routes.
 - [`docs/STARTUP-MODEL-FLEET.md`](docs/STARTUP-MODEL-FLEET.md): free/open-source model discovery, staged startup, capability routing, resource limits, and safety checks.
 - [`docs/GHOSTCORP-VIRTUAL-OPERATING-SYSTEM.md`](docs/GHOSTCORP-VIRTUAL-OPERATING-SYSTEM.md): unified VR-centered business OS specification.
+- [`docs/PILLAR-INTEGRATIONS.md`](docs/PILLAR-INTEGRATIONS.md): 30 concrete integrations across the six VR/OS pillars, with modes, permission boundaries, acceptance evidence and delivery order.
 - [`docs/EXPANSION-CATALOGUE.md`](docs/EXPANSION-CATALOGUE.md): 1,200 planned capability entries across 30 departments. Catalogue entries are not claims of implementation.
 - [`docs/DISTRIBUTED-COMPUTE.md`](docs/DISTRIBUTED-COMPUTE.md): opt-in community compute, contributor agent, sandbox, trust model, and Meshtastic boundaries.
 - [`docs/BUILD-SNAPSHOT-2026-11-27.md`](docs/BUILD-SNAPSHOT-2026-11-27.md): current verified build inventory and missing deployment prerequisites.
