@@ -118,7 +118,7 @@ class AgentWorld:
                 machine_id, division, role = agent["machine_id"], agent["division_slug"], agent["role"]
                 suffix = machine_id[-4:].upper()
                 name = f"{role.title()}-{suffix}"
-                zone = "command-center" if role == "coordinator" else "commons"
+                zone = "command-center" if role == "coordinator" else self.routine_for(role, 12)["zone"]
                 self.conn.execute(
                     """INSERT OR IGNORE INTO world_agents
                        (machine_id,division_slug,role,display_name,zone,activity,created_at,updated_at)
