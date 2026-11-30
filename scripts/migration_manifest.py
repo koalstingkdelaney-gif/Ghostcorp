@@ -6,12 +6,13 @@ to Supabase. It reports table-level counts and mapping coverage only.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
 
-# Only these source tables are in the documented core migration scope.
 CORE_TABLES = {
     "divisions": "gc_divisions",
     "machine_agents": "gc_agents",
@@ -22,10 +23,15 @@ CORE_TABLES = {
 
 
 def build_manifest(inventory: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(inventory, dict):
+        raise ValueError("inventory must be an object")
     if inventory.get("status") != "READ_ONLY_INVENTORY_COMPLETE":
         raise ValueError("input is not a completed read-only SQLite inventory")
     if inventory.get("read_only") is not True or inventory.get("writes_performed") is not False:
         raise ValueError("inventory safety markers are missing or unsafe")
+    source_fingerprint = inventory.get("database_fingerprint_sha256")
+    if not isinstance(source_fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", source_fingerprint):
+        raise ValueError("inventory source fingerprint must be a lowercase SHA-256 hex digest")
     tables = inventory.get("tables")
     if not isinstance(tables, list):
         raise ValueError("inventory tables must be a list")
@@ -34,10 +40,12 @@ def build_manifest(inventory: dict[str, Any]) -> dict[str, Any]:
     for table in tables:
         if not isinstance(table, dict) or not isinstance(table.get("name"), str):
             raise ValueError("invalid table entry")
-        count = table.get("row_count")
-        if not isinstance(count, int) or count < 0:
-            raise ValueError("invalid table row count")
         name = table["name"]
+        if not name or len(name) > 128 or any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
+            raise ValueError("table name is empty, oversized, or contains control characters")
+        count = table.get("row_count")
+        if type(count) is not int or count < 0:
+            raise ValueError("invalid table row count")
         if name in observed:
             raise ValueError("duplicate table name in inventory")
         observed[name] = count
@@ -50,11 +58,12 @@ def build_manifest(inventory: dict[str, Any]) -> dict[str, Any]:
             mapped.append({**entry, "target": CORE_TABLES[name], "status": "MAPPING_DEFINED_REQUIRES_VALIDATION"})
         else:
             unmapped.append({**entry, "status": "NO_CORE_MAPPING_QUARANTINE_FROM_IMPORT"})
-    return {
+
+    manifest = {
         "status": "DRY_RUN_MANIFEST_ONLY",
         "read_only": True,
         "writes_performed": False,
-        "source_fingerprint_sha256": inventory.get("database_fingerprint_sha256"),
+        "source_fingerprint_sha256": source_fingerprint,
         "source_table_count": len(observed),
         "source_row_total": sum(observed.values()),
         "mapped_core_tables": mapped,
@@ -68,6 +77,9 @@ def build_manifest(inventory: dict[str, Any]) -> dict[str, Any]:
             "Live-host inventory is still required for actual GhostCorp counts.",
         ],
     }
+    canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    manifest["manifest_fingerprint_sha256"] = hashlib.sha256(canonical).hexdigest()
+    return manifest
 
 
 def main() -> int:
