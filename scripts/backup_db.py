@@ -15,7 +15,11 @@ from pathlib import Path
 
 
 def integrity_check(db_path: Path) -> None:
-    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    db_path = Path(db_path)
+    if db_path.is_symlink() or not db_path.is_file():
+        raise FileNotFoundError("SQLite verification target must be an existing regular file")
+    uri = db_path.resolve(strict=True).as_uri() + "?mode=ro"
+    con = sqlite3.connect(uri, uri=True)
     try:
         result = con.execute("PRAGMA integrity_check").fetchone()[0]
         if result != "ok":
@@ -25,9 +29,16 @@ def integrity_check(db_path: Path) -> None:
 
 
 def snapshot_sqlite(source: Path, destination: Path) -> None:
-    if not source.is_file():
-        raise FileNotFoundError(f"Database not found: {source}")
-    src = sqlite3.connect(f"file:{source.resolve()}?mode=ro", uri=True)
+    source = Path(source)
+    destination = Path(destination)
+    if source.is_symlink() or not source.is_file():
+        raise FileNotFoundError("Database source must be an existing regular file")
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError("SQLite snapshot destination must not already exist")
+    if source.resolve(strict=True) == destination.resolve(strict=False):
+        raise ValueError("SQLite snapshot destination must differ from the source")
+    uri = source.resolve(strict=True).as_uri() + "?mode=ro"
+    src = sqlite3.connect(uri, uri=True)
     dst = sqlite3.connect(str(destination))
     try:
         src.backup(dst)
@@ -124,6 +135,74 @@ def create_backup(source: Path, backup_dir: Path, recipient: str, keep: int = 3)
         old.unlink(missing_ok=True)
         old.with_name(old.name + ".json").unlink(missing_ok=True)
     return output
+
+
+def restore_backup(backup_path: Path, destination: Path, identity_file: Path) -> Path:
+    """Decrypt and verify a backup into a new path without overwriting anything."""
+    age = shutil.which("age")
+    if not age:
+        raise RuntimeError("The age encryption utility is required for restore.")
+    backup_path = Path(backup_path)
+    identity_file = Path(identity_file)
+    destination = Path(destination)
+    if backup_path.is_symlink() or not backup_path.is_file():
+        raise FileNotFoundError("Encrypted backup must be an existing regular file")
+    if identity_file.is_symlink() or not identity_file.is_file():
+        raise FileNotFoundError("Age identity must be an existing regular file")
+    if not destination.name or destination.name in {".", ".."}:
+        raise ValueError("restore destination must name a new file")
+    parent = destination.parent.resolve(strict=True)
+    if not parent.is_dir():
+        raise NotADirectoryError("restore destination parent must be a directory")
+    final_path = parent / destination.name
+    if final_path.exists() or final_path.is_symlink():
+        raise FileExistsError("restore destination already exists; refusing to overwrite")
+    backup_resolved = backup_path.resolve(strict=True)
+    identity_resolved = identity_file.resolve(strict=True)
+    if final_path == backup_resolved or final_path == identity_resolved:
+        raise ValueError("restore destination must differ from backup and identity files")
+
+    temporary: Path | None = None
+    with tempfile.TemporaryDirectory(prefix="ghostcorp-restore-") as temp:
+        plaintext = Path(temp) / "restored.sqlite"
+        subprocess.run(
+            [
+                age, "-d", "-i", str(identity_resolved),
+                "-o", str(plaintext), str(backup_resolved),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        integrity_check(plaintext)
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="wb", prefix=".ghostcorp-restore-", dir=parent, delete=False
+            ) as target:
+                temporary = Path(target.name)
+                with plaintext.open("rb") as source:
+                    shutil.copyfileobj(source, target)
+                target.flush()
+                os.fsync(target.fileno())
+            os.chmod(temporary, 0o600)
+            # A hard-link publish is atomic and fails if another process has
+            # created the destination since the initial existence check.
+            os.link(temporary, final_path)
+            directory_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+
+    try:
+        integrity_check(final_path)
+    except Exception:
+        final_path.unlink(missing_ok=True)
+        raise
+    return final_path
 
 
 def main() -> int:
