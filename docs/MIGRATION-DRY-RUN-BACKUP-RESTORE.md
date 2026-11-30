@@ -32,6 +32,22 @@ or commits: table names and counts can still be operationally sensitive.
 - The manifest validates the inventory's SHA-256 format, rejects invalid or
   boolean row counts and unsafe table names, and emits a deterministic
   manifest fingerprint for comparing repeated dry-runs.
+- When column metadata is present, it compares mapped core tables against an
+  explicit source-column policy and lists unmapped, missing, and intentionally
+  excluded columns. Credential hashes and old task lease fields are explicitly
+  excluded.
+- It compares observed status/mode aggregates with the known source enums and
+  flags unknown or unclassified values for review.
+- It checks the source schema for expected division/agent/task foreign-key
+  declarations. Missing declarations are reported as review findings, not
+  repaired automatically.
+- Every manifest includes a fixed synthetic-fixture validation report. The
+  report exercises valid mappings, claimed-task quarantine, invalid statuses,
+  malformed JSON, oversized task payloads, and orphan references. It returns
+  aggregate counts and canonical SHA-256 checksums of redacted synthetic
+  mappings only. It reads zero live source rows and emits no row payloads.
+- Synthetic checksums are planner regression fingerprints, not checksums or
+  parity proofs for the live SQLite database.
 
 ## Backup and restore gate
 
@@ -67,7 +83,11 @@ a substitute for an independently exercised application restore.
 
 - The live backend host has not been accessed; real inventory counts remain
   unknown.
-- The manifest is a planning artifact, not an importer.
+- The manifest is a planning artifact, not an importer. Synthetic fixture
+  validation does not establish that live records pass mapping checks.
+- The inventory and manifest do not export live customer, agent, task, ledger,
+  or audit payloads. The only source row-value summaries are bounded,
+  redacted status/mode aggregates.
 - The backup code exists, but no production backup or off-host restore has
   been verified.
 - SQLite remains the source of truth; Supabase import and cutover remain
