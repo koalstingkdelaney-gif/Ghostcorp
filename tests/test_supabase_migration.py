@@ -121,3 +121,26 @@ def test_audit_mapping_redacts_email_bearer_and_secret_values():
     assert "topsecret" not in detail
     assert mapped["source_event_key"] == "sqlite.audit_log:9"
     assert mapped["actor_type"] == "system"
+
+
+def test_task_payload_and_result_redact_sensitive_fields_recursively():
+    mapped = plan_task({
+        "task_key": "research-005", "division_slug": "research-lab",
+        "task_type": "research", "status": "queued",
+        "payload": {
+            "email": "person@example.com",
+            "nested": {"api_key": "secret-value", "note": "Bearer abc.def"},
+            "public_query": "Find public documentation",
+        },
+        "result": {"contact": "private person", "summary": "Public result"},
+        "last_error": "password=hunter2",
+    })
+    assert mapped["payload"]["email"] == "[REDACTED]"
+    assert mapped["payload"]["nested"]["api_key"] == "[REDACTED]"
+    assert mapped["payload"]["nested"]["note"] == "Bearer [REDACTED]"
+    assert mapped["payload"]["public_query"] == "Find public documentation"
+    assert mapped["result"]["contact"] == "[REDACTED]"
+    assert mapped["last_error"] == "password=[REDACTED]"
+    assert "person@example.com" not in str(mapped)
+    assert "secret-value" not in str(mapped)
+    assert "hunter2" not in str(mapped)
