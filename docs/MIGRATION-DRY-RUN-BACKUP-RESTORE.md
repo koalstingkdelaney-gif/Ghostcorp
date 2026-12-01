@@ -124,6 +124,8 @@ Supabase migrations and covers all four core tables:
 - Agent/task foreign-key relationships.
 - Status and lifecycle enum checks, actor-type checks, text-length/pattern
   checks, and numeric range checks.
+- RLS is enabled on all four tables; browser roles have no table privileges
+  or policies; server-side service_role access is retained.
 
 destination_schema_reconciliation(descriptor) accepts only an offline
 schema-metadata descriptor. Missing tables/columns, type or nullability drift,
