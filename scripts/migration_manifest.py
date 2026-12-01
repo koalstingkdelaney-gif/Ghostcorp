@@ -506,6 +506,10 @@ _DESTINATION_SCHEMA_POLICY = {
         "unique_indexes": (),
         "foreign_keys": (),
         "enum_checks": {"status": frozenset({"active", "paused", "archived"})},
+        "text_checks": {
+            "slug": {"min": 2, "max": 40, "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$"},
+            "display_name": {"min": 1, "max": 100},
+        },
         "range_checks": {},
     },
     "gc_agents": {
@@ -528,6 +532,7 @@ _DESTINATION_SCHEMA_POLICY = {
             "status": frozenset({"provisioned", "active", "paused", "revoked"}),
             "lifecycle_state": frozenset(LIFECYCLE_STATES),
         },
+        "text_checks": {"machine_id": {"min": 3, "max": 80}, "role": {"min": 2, "max": 60}},
         "range_checks": {"lifecycle_cycle": {"min": 0}},
     },
     "gc_tasks": {
@@ -554,6 +559,7 @@ _DESTINATION_SCHEMA_POLICY = {
         "enum_checks": {
             "status": frozenset({"pending", "leased", "done", "failed", "dead_letter", "cancelled"}),
         },
+        "text_checks": {"task_key": {"min": 3, "max": 120}, "kind": {"min": 2, "max": 80}},
         "range_checks": {
             "priority": {"min": -1000, "max": 1000},
             "attempt_count": {"min": 0},
@@ -576,6 +582,12 @@ _DESTINATION_SCHEMA_POLICY = {
         "foreign_keys": (),
         "enum_checks": {
             "actor_type": frozenset({"owner", "agent", "system", "provider"}),
+        },
+        "text_checks": {
+            "actor_id": {"min": 1, "max": 120},
+            "action": {"min": 1, "max": 100},
+            "resource_type": {"min": 1, "max": 80},
+            "resource_id": {"min": 0, "max": 120},
         },
         "range_checks": {},
     },
@@ -623,6 +635,7 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
     missing_unique_indexes = []
     missing_foreign_keys = []
     missing_enum_checks = []
+    missing_text_checks = []
     missing_range_checks = []
 
     for table_name, policy in _DESTINATION_SCHEMA_POLICY.items():
@@ -744,6 +757,16 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
                     "column": _safe_identifier(column_name),
                 })
 
+        actual_text_checks = table.get("text_checks", {})
+        if not isinstance(actual_text_checks, dict):
+            raise ValueError("invalid destination text-check metadata")
+        for column_name, expected_check in policy["text_checks"].items():
+            if actual_text_checks.get(column_name) != expected_check:
+                missing_text_checks.append({
+                    "table": _safe_identifier(table_name),
+                    "column": _safe_identifier(column_name),
+                })
+
         actual_range_checks = table.get("range_checks", {})
         if not isinstance(actual_range_checks, dict):
             raise ValueError("invalid destination range-check metadata")
@@ -760,7 +783,7 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
     findings = (
         missing_tables, missing_columns, column_mismatches, unknown_columns,
         missing_unique_constraints, missing_unique_indexes, missing_foreign_keys,
-        missing_enum_checks, missing_range_checks, unknown_tables,
+        missing_enum_checks, missing_text_checks, missing_range_checks, unknown_tables,
     )
     normalized_schema = []
     for name, table in sorted(tables.items()):
@@ -805,6 +828,11 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
                 for key, value in sorted(table.get("enum_checks", {}).items())
                 if isinstance(key, str) and isinstance(value, list) and all(isinstance(entry, str) for entry in value)
             },
+            "text_checks": {
+                _safe_identifier(key): value
+                for key, value in sorted(table.get("text_checks", {}).items())
+                if isinstance(key, str) and isinstance(value, dict)
+            },
             "range_checks": {
                 _safe_identifier(key): value
                 for key, value in sorted(table.get("range_checks", {}).items())
@@ -826,6 +854,7 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
         "missing_unique_indexes": missing_unique_indexes,
         "missing_foreign_keys": missing_foreign_keys,
         "missing_enum_checks": missing_enum_checks,
+        "missing_text_checks": missing_text_checks,
         "missing_range_checks": missing_range_checks,
         "unknown_tables": unknown_tables,
     }
