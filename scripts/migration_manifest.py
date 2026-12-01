@@ -668,8 +668,11 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
                 "column": _safe_identifier(column_name),
             })
 
+        raw_unique_constraints = table.get("unique_constraints", [])
+        if not isinstance(raw_unique_constraints, list):
+            raise ValueError("invalid destination unique-constraint metadata")
         actual_unique = set()
-        for item in table.get("unique_constraints", []):
+        for item in raw_unique_constraints:
             if isinstance(item, list) and item and all(isinstance(value, str) for value in item):
                 actual_unique.add(tuple(item))
         for expected in policy["unique_constraints"]:
@@ -679,8 +682,11 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
                     "columns": [_safe_identifier(value) for value in expected],
                 })
 
+        raw_unique_indexes = table.get("unique_indexes", [])
+        if not isinstance(raw_unique_indexes, list):
+            raise ValueError("invalid destination unique-index metadata")
         actual_indexes = set()
-        for item in table.get("unique_indexes", []):
+        for item in raw_unique_indexes:
             if not isinstance(item, dict):
                 continue
             index_columns = item.get("columns")
@@ -702,8 +708,11 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
                     "predicate": expected["predicate"],
                 })
 
+        raw_foreign_keys = table.get("foreign_keys", [])
+        if not isinstance(raw_foreign_keys, list):
+            raise ValueError("invalid destination foreign-key metadata")
         actual_foreign_keys = set()
-        for item in table.get("foreign_keys", []):
+        for item in raw_foreign_keys:
             if not isinstance(item, dict):
                 continue
             source_column = item.get("column")
@@ -722,7 +731,7 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
 
         actual_enum_checks = table.get("enum_checks", {})
         if not isinstance(actual_enum_checks, dict):
-            actual_enum_checks = {}
+            raise ValueError("invalid destination enum-check metadata")
         for column_name, expected_values in policy["enum_checks"].items():
             actual_values = actual_enum_checks.get(column_name)
             if (
@@ -737,7 +746,7 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
 
         actual_range_checks = table.get("range_checks", {})
         if not isinstance(actual_range_checks, dict):
-            actual_range_checks = {}
+            raise ValueError("invalid destination range-check metadata")
         for column_name, expected_range in policy["range_checks"].items():
             if actual_range_checks.get(column_name) != expected_range:
                 missing_range_checks.append({
@@ -766,6 +775,41 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
                 }
                 for item in columns if isinstance(item, dict)
             ], key=lambda item: item["name"]),
+            "unique_constraints": sorted([
+                sorted(_safe_identifier(value) for value in item)
+                for item in table.get("unique_constraints", [])
+                if isinstance(item, list) and all(isinstance(value, str) for value in item)
+            ]),
+            "unique_indexes": sorted([
+                {
+                    "columns": sorted(_safe_identifier(value) for value in item.get("columns", [])),
+                    "predicate": " ".join(item.get("predicate", "").upper().split()),
+                }
+                for item in table.get("unique_indexes", [])
+                if isinstance(item, dict)
+                and isinstance(item.get("columns"), list)
+                and all(isinstance(value, str) for value in item.get("columns", []))
+                and isinstance(item.get("predicate", ""), str)
+            ], key=lambda item: (item["columns"], item["predicate"])),
+            "foreign_keys": sorted([
+                {
+                    "column": _safe_identifier(item.get("column", "")),
+                    "referenced_table": _safe_identifier(item.get("referenced_table", "")),
+                    "referenced_column": _safe_identifier(item.get("referenced_column", "")),
+                }
+                for item in table.get("foreign_keys", [])
+                if isinstance(item, dict)
+            ], key=lambda item: (item["column"], item["referenced_table"], item["referenced_column"])),
+            "enum_checks": {
+                _safe_identifier(key): sorted(value)
+                for key, value in sorted(table.get("enum_checks", {}).items())
+                if isinstance(key, str) and isinstance(value, list) and all(isinstance(entry, str) for entry in value)
+            },
+            "range_checks": {
+                _safe_identifier(key): value
+                for key, value in sorted(table.get("range_checks", {}).items())
+                if isinstance(key, str) and isinstance(value, dict)
+            },
         })
     schema_bytes = json.dumps(normalized_schema, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return {
