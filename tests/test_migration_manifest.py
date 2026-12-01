@@ -1,6 +1,15 @@
+import copy
+
 import pytest
 
-from scripts.migration_manifest import build_manifest, idempotency_report, validate_synthetic_fixtures
+from scripts.migration_manifest import (
+    build_manifest,
+    destination_schema_reconciliation,
+    idempotency_report,
+    reconcile_synthetic_destination,
+    synthetic_destination_fixtures,
+    validate_synthetic_fixtures,
+)
 
 
 def inventory(tables):
@@ -217,3 +226,217 @@ def test_idempotency_report_blocks_duplicate_and_missing_source_keys():
     assert result["entities"]["audit_log"]["key_fields"]["id"]["duplicate_key_rows"] == 1
     assert "research-lab" not in str(result)
     assert "gca_synthetic_001" not in str(result)
+
+
+def destination_schema_fixture():
+    def columns(spec):
+        return [
+            {"name": name, "type": kind, "nullable": nullable}
+            for name, kind, nullable in spec
+        ]
+
+    return {
+        "tables": [
+            {
+                "name": "gc_divisions",
+                "columns": columns([
+                    ("id", "uuid", False), ("slug", "text", False),
+                    ("display_name", "text", False), ("status", "text", False),
+                    ("created_at", "timestamptz", False), ("purpose", "text", False),
+                    ("source_status", "text", True),
+                ]),
+                "unique_constraints": [["slug"]],
+                "unique_indexes": [],
+                "foreign_keys": [],
+                "enum_checks": {"status": ["active", "paused", "archived"]},
+                "range_checks": {},
+            },
+            {
+                "name": "gc_agents",
+                "columns": columns([
+                    ("id", "uuid", False), ("machine_id", "text", False),
+                    ("division_id", "uuid", False), ("role", "text", False),
+                    ("token_hash", "text", True), ("status", "text", False),
+                    ("lifecycle_state", "text", False), ("last_heartbeat_at", "timestamptz", True),
+                    ("created_at", "timestamptz", False), ("source_status", "text", True),
+                    ("lifecycle_cycle", "integer", False),
+                    ("lifecycle_last_transition", "timestamptz", True),
+                    ("lifecycle_current_goal", "text", False),
+                    ("lifecycle_sleep_reason", "text", False),
+                    ("lifecycle_updated_at", "timestamptz", True),
+                ]),
+                "unique_constraints": [["machine_id"]],
+                "unique_indexes": [],
+                "foreign_keys": [
+                    {"column": "division_id", "referenced_table": "gc_divisions", "referenced_column": "id"},
+                ],
+                "enum_checks": {
+                    "status": ["provisioned", "active", "paused", "revoked"],
+                    "lifecycle_state": ["INITIALIZING", "WORKING", "SLEEPING", "DREAMING", "WAKING", "PAUSED"],
+                },
+                "range_checks": {"lifecycle_cycle": {"min": 0}},
+            },
+            {
+                "name": "gc_tasks",
+                "columns": columns([
+                    ("id", "uuid", False), ("division_id", "uuid", False),
+                    ("task_key", "text", False), ("kind", "text", False),
+                    ("payload", "jsonb", False), ("status", "text", False),
+                    ("priority", "integer", False), ("attempt_count", "integer", False),
+                    ("max_attempts", "integer", False), ("assigned_agent_id", "uuid", True),
+                    ("lease_token_hash", "text", True), ("lease_expires_at", "timestamptz", True),
+                    ("result", "jsonb", True), ("created_at", "timestamptz", False),
+                    ("updated_at", "timestamptz", False), ("completed_at", "timestamptz", True),
+                    ("required_role", "text", False), ("last_error", "text", False),
+                    ("source_status", "text", True), ("source_task_id", "bigint", True),
+                ]),
+                "unique_constraints": [["task_key"]],
+                "unique_indexes": [
+                    {"columns": ["source_task_id"], "predicate": "source_task_id IS NOT NULL"},
+                ],
+                "foreign_keys": [
+                    {"column": "division_id", "referenced_table": "gc_divisions", "referenced_column": "id"},
+                    {"column": "assigned_agent_id", "referenced_table": "gc_agents", "referenced_column": "id"},
+                ],
+                "enum_checks": {
+                    "status": ["pending", "leased", "done", "failed", "dead_letter", "cancelled"],
+                },
+                "range_checks": {
+                    "priority": {"min": -1000, "max": 1000},
+                    "attempt_count": {"min": 0},
+                    "max_attempts": {"min": 1, "max": 10},
+                },
+            },
+            {
+                "name": "gc_audit_events",
+                "columns": columns([
+                    ("id", "bigint", False), ("occurred_at", "timestamptz", False),
+                    ("actor_type", "text", False), ("actor_id", "text", False),
+                    ("action", "text", False), ("resource_type", "text", False),
+                    ("resource_id", "text", False), ("details", "jsonb", False),
+                    ("source_event_key", "text", True), ("source_table", "text", True),
+                    ("source_primary_key", "text", True),
+                ]),
+                "unique_constraints": [],
+                "unique_indexes": [
+                    {"columns": ["source_event_key"], "predicate": "source_event_key IS NOT NULL"},
+                ],
+                "foreign_keys": [],
+                "enum_checks": {"actor_type": ["owner", "agent", "system", "provider"]},
+                "range_checks": {},
+            },
+        ]
+    }
+
+
+def test_destination_schema_reconciliation_matches_the_migration_contract():
+    fixture = destination_schema_fixture()
+    first = destination_schema_reconciliation(fixture)
+    second = destination_schema_reconciliation(fixture)
+    assert first["status"] == "READY"
+    assert first["destination_contacted"] is False
+    assert first["writes_performed"] is False
+    assert first["schema_fingerprint_sha256"] == second["schema_fingerprint_sha256"]
+    assert all(not first[key] for key in (
+        "missing_tables", "missing_columns", "column_mismatches", "unknown_columns",
+        "missing_unique_constraints", "missing_unique_indexes", "missing_foreign_keys",
+        "missing_enum_checks", "missing_range_checks", "unknown_tables",
+    ))
+
+
+def test_destination_schema_reconciliation_fails_closed_on_drift():
+    fixture = destination_schema_fixture()
+    tables = {item["name"]: item for item in fixture["tables"]}
+    agents = tables["gc_agents"]
+    agents["columns"] = [item for item in agents["columns"] if item["name"] != "token_hash"]
+    next(item for item in agents["columns"] if item["name"] == "lifecycle_cycle")["nullable"] = True
+    agents["unique_constraints"] = []
+    agents["foreign_keys"] = []
+    agents["enum_checks"]["lifecycle_state"] = ["INITIALIZING", "WORKING"]
+    agents["columns"].append({"name": "unexpected_column", "type": "text", "nullable": True})
+    tasks = tables["gc_tasks"]
+    tasks["unique_indexes"] = []
+    tables["gc_audit_events"]["unique_indexes"] = []
+    fixture["tables"].append({
+        "name": "unreviewed_destination_table",
+        "columns": [], "unique_constraints": [], "unique_indexes": [],
+        "foreign_keys": [], "enum_checks": {}, "range_checks": {},
+    })
+    result = destination_schema_reconciliation(fixture)
+    assert result["status"] == "BLOCKED"
+    assert {"table": "gc_agents", "column": "token_hash"} in result["missing_columns"]
+    assert {"table": "gc_agents", "column": "lifecycle_cycle", "reason": "TYPE_OR_NULLABILITY_MISMATCH"} in result["column_mismatches"]
+    assert {"table": "gc_agents", "columns": ["machine_id"]} in result["missing_unique_constraints"]
+    assert any(item["table"] == "gc_agents" for item in result["missing_foreign_keys"])
+    assert any(item["table"] == "gc_agents" for item in result["missing_enum_checks"])
+    assert any(item["table"] == "gc_tasks" for item in result["missing_unique_indexes"])
+    assert any(item["table"] == "gc_audit_events" for item in result["missing_unique_indexes"])
+    assert {"table": "gc_agents", "column": "unexpected_column"} in result["unknown_columns"]
+    assert result["unknown_tables"] == ["unreviewed_destination_table"]
+
+
+def test_destination_schema_fingerprint_includes_constraints():
+    fixture = destination_schema_fixture()
+    first = destination_schema_reconciliation(fixture)
+    changed = copy.deepcopy(fixture)
+    changed_table = next(item for item in changed["tables"] if item["name"] == "gc_agents")
+    changed_table["foreign_keys"] = []
+    second = destination_schema_reconciliation(changed)
+    assert first["schema_fingerprint_sha256"] != second["schema_fingerprint_sha256"]
+
+
+def test_synthetic_destination_reconciliation_is_deterministic_and_payload_free():
+    first = reconcile_synthetic_destination()
+    second = reconcile_synthetic_destination()
+    assert first["status"] == "READY"
+    assert first["mode"] == "SYNTHETIC_DESTINATION_RECONCILIATION_ONLY"
+    assert first["live_source_rows_read"] == 0
+    assert first["destination_contacted"] is False
+    assert first["writes_performed"] is False
+    assert first["row_payloads_emitted"] is False
+    assert first["source_planned_counts"] == first["destination_fixture_counts"]
+    assert first["canonical_checksums_sha256"] == second["canonical_checksums_sha256"]
+    assert all(len(value) == 64 for group in first["canonical_checksums_sha256"].values() for value in group.values())
+    assert "gca_synthetic_agent_001" not in str(first)
+    assert "synthetic-only-never-export" not in str(first)
+
+
+def test_synthetic_destination_reconciliation_blocks_duplicates_orphans_credentials_and_leases():
+    fixture = synthetic_destination_fixtures()
+    tables = fixture["tables"]
+    tables["gc_divisions"].append(copy.deepcopy(tables["gc_divisions"][0]))
+    tables["gc_agents"][0]["division_id"] = "orphan-division"
+    tables["gc_agents"][0]["token_hash"] = "synthetic-secret-hash"
+    tables["gc_tasks"][0]["task_key"] = ""
+    tables["gc_tasks"][0]["division_id"] = "orphan-division"
+    tables["gc_tasks"][0]["lease_token_hash"] = "synthetic-lease-hash"
+    result = reconcile_synthetic_destination(destination_fixtures=fixture)
+    assert result["status"] == "BLOCKED"
+    assert result["destination_idempotency"]["divisions"]["slug"]["duplicate_key_rows"] == 1
+    assert result["destination_idempotency"]["tasks"]["task_key"]["missing_key_rows"] == 1
+    assert result["orphan_foreign_key_rows"]["agent_division"] == 1
+    assert result["orphan_foreign_key_rows"]["task_division"] == 1
+    assert result["credential_hash_rows"] == 1
+    assert result["active_lease_rows"] == 1
+    assert "synthetic-secret-hash" not in str(result)
+    assert "synthetic-lease-hash" not in str(result)
+
+
+def test_synthetic_destination_reconciliation_rejects_unmarked_destination_rows():
+    with pytest.raises(ValueError, match="synthetic fixtures only"):
+        reconcile_synthetic_destination(destination_fixtures={
+            "mode": "LIVE_DATABASE_ROWS",
+            "tables": synthetic_destination_fixtures()["tables"],
+        })
+
+
+def test_manifest_includes_synthetic_parity_and_never_claims_migration_ready():
+    result = build_manifest(inventory([]))
+    assert result["migration_ready"] is False
+    assert result["synthetic_destination_reconciliation"]["status"] == "READY"
+    assert result["destination_schema_reconciliation"]["status"] == "NOT_RUN"
+    assert result["destination_schema_reconciliation"]["destination_contacted"] is False
+    checked = build_manifest(inventory([]), destination_schema=destination_schema_fixture())
+    assert checked["destination_schema_reconciliation"]["status"] == "READY"
+    assert checked["migration_ready"] is False
+
