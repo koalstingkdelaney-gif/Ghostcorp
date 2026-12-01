@@ -249,6 +249,10 @@ def destination_schema_fixture():
                 "unique_indexes": [],
                 "foreign_keys": [],
                 "enum_checks": {"status": ["active", "paused", "archived"]},
+                "text_checks": {
+                    "slug": {"min": 2, "max": 40, "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$"},
+                    "display_name": {"min": 1, "max": 100},
+                },
                 "range_checks": {},
             },
             {
@@ -274,6 +278,7 @@ def destination_schema_fixture():
                     "status": ["provisioned", "active", "paused", "revoked"],
                     "lifecycle_state": ["INITIALIZING", "WORKING", "SLEEPING", "DREAMING", "WAKING", "PAUSED"],
                 },
+                "text_checks": {"machine_id": {"min": 3, "max": 80}, "role": {"min": 2, "max": 60}},
                 "range_checks": {"lifecycle_cycle": {"min": 0}},
             },
             {
@@ -301,6 +306,7 @@ def destination_schema_fixture():
                 "enum_checks": {
                     "status": ["pending", "leased", "done", "failed", "dead_letter", "cancelled"],
                 },
+                "text_checks": {"task_key": {"min": 3, "max": 120}, "kind": {"min": 2, "max": 80}},
                 "range_checks": {
                     "priority": {"min": -1000, "max": 1000},
                     "attempt_count": {"min": 0},
@@ -323,6 +329,12 @@ def destination_schema_fixture():
                 ],
                 "foreign_keys": [],
                 "enum_checks": {"actor_type": ["owner", "agent", "system", "provider"]},
+                "text_checks": {
+                    "actor_id": {"min": 1, "max": 120},
+                    "action": {"min": 1, "max": 100},
+                    "resource_type": {"min": 1, "max": 80},
+                    "resource_id": {"min": 0, "max": 120},
+                },
                 "range_checks": {},
             },
         ]
@@ -353,6 +365,7 @@ def test_destination_schema_reconciliation_fails_closed_on_drift():
     agents["unique_constraints"] = []
     agents["foreign_keys"] = []
     agents["enum_checks"]["lifecycle_state"] = ["INITIALIZING", "WORKING"]
+    agents["text_checks"]["role"] = {"min": 1, "max": 60}
     agents["columns"].append({"name": "unexpected_column", "type": "text", "nullable": True})
     tasks = tables["gc_tasks"]
     tasks["unique_indexes"] = []
@@ -369,6 +382,7 @@ def test_destination_schema_reconciliation_fails_closed_on_drift():
     assert {"table": "gc_agents", "columns": ["machine_id"]} in result["missing_unique_constraints"]
     assert any(item["table"] == "gc_agents" for item in result["missing_foreign_keys"])
     assert any(item["table"] == "gc_agents" for item in result["missing_enum_checks"])
+    assert any(item["table"] == "gc_agents" for item in result["missing_text_checks"])
     assert any(item["table"] == "gc_tasks" for item in result["missing_unique_indexes"])
     assert any(item["table"] == "gc_audit_events" for item in result["missing_unique_indexes"])
     assert {"table": "gc_agents", "column": "unexpected_column"} in result["unknown_columns"]
