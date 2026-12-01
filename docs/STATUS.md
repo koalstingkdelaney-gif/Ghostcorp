@@ -716,3 +716,36 @@ freshly rerun or independently reverified in this update.
 - No website/VR files were changed in this run. Quest 3 device testing,
   authenticated private owner operations, and production VR integration remain
   unverified.
+
+## Synthetic destination schema and parity reconciliation (2026-12-01)
+
+- Extended the existing scripts/migration_manifest.py with an offline
+  destination-schema contract mirrored from the two checked-in Supabase SQL
+  migrations. It validates required columns, types, nullability, natural-key
+  constraints, partial unique indexes, foreign keys, enum values, text bounds,
+  and numeric ranges. Unknown tables/columns and schema drift block readiness.
+- Added deterministic UUIDv5 synthetic destination fixtures and
+  reconcile_synthetic_destination() for divisions, agents, lifecycle,
+  tasks, and audit events. It compares aggregate counts and canonical
+  checksums and reports duplicate/missing keys, orphan foreign keys,
+  credential hashes, and active leases without emitting row payloads.
+- The manifest always keeps migration_ready=false. The normal CLI does not
+  contact Supabase; destination schema validation is NOT_RUN unless an
+  offline schema descriptor is explicitly supplied.
+- Implemented in code; CI verified on draft PR #6. GitHub Actions run
+  [46769871834](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46769871834)
+  passed on 7b10e201244fe83c90bf257e09ccabfdbd58ca68: 223 tests passed,
+  backend container build passed, and persistent-data /data smoke test
+  passed. One non-fatal warning remains.
+- Partially implemented: synthetic destination parity and schema-drift
+  detection are covered. A schema descriptor from the actual Supabase
+  project and a live configured-host inventory have not been verified.
+- Blocked: authorized backend-host filesystem access and verified
+  production Supabase server credentials are unavailable. No live schema
+  introspection, source row export, destination import, dual write, database
+  switch, or cutover was performed. SQLite remains the active source of truth;
+  the four Supabase core tables remain empty per the last verified inspection.
+- Next: obtain an authorized offline destination-schema descriptor and
+  run the inventory on the configured host. Only after all offline gates pass
+  should the manual owner-approval checklist be prepared. Live writes and
+  cutover still require a separate explicit owner approval in chat.
