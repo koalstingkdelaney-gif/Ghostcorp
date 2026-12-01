@@ -25,11 +25,11 @@
 - **Security checks:** test key only; no production recipient or data; no restore into the configured source path; private file permissions; remove disposable artifacts after verification.
 
 #### GC-DATA-RECON-01 — Idempotent source/destination reconciliation
-- **Status:** PARTIAL — synthetic source-key checks CI verified; destination reconciliation planned
-- **Progress:** synthetic preflight now checks duplicate/missing division slugs, agent IDs, lifecycle agent IDs, task IDs/keys, and audit IDs without returning key values.
-- **Dependencies:** approved source mapping contract; destination schema metadata; independently verified backup/restore.
-- **Acceptance:** deterministic reconciliation keys and per-table count/checksum comparisons for divisions, agents/lifecycle, tasks, and audit events; repeated dry-runs produce identical results; duplicates and orphan references are reported.
-- **Security checks:** no dual writes or imports; exclude token hashes and old leases; unknown columns/statuses are quarantined; separate owner approval required before any destination write or cutover.
+- **Status:** PARTIAL — offline destination schema contract and synthetic parity implemented; CI verified; live destination/host reconciliation blocked
+- **Progress:** the offline contract mirrors the checked-in Supabase migrations and checks required columns, types, nullability, natural-key constraints, partial unique indexes, foreign keys, enum values, text bounds, and numeric ranges. Deterministic UUIDv5 destination fixtures exercise divisions, agents, lifecycle, tasks, and audit events; aggregate counts/checksums, missing/duplicate keys, orphan references, credential hashes, and active leases are checked without emitting row payloads.
+- **Dependencies:** approved source mapping contract; checked-in destination migration DDL; independently verified synthetic backup/restore (CI verified); authorized offline destination-schema descriptor and configured backend-host inventory (not yet available).
+- **Acceptance:** repeated synthetic dry-runs produce identical canonical checksums; all five entity projections reconcile; required natural keys are unique/non-empty; foreign-key closure holds; schema descriptor matches every required column/type/nullability/index/FK/check; report contains aggregate counts and checksums only. The manifest must keep migration_ready=false.
+- **Security checks:** no live row reads, Supabase calls, dual writes, or imports in the offline planner; token hashes are never copied; task leases are cleared; unknown fields/statuses and schema drift block readiness; separate explicit owner approval is required before any live destination write, database switch, or cutover.
 
 ### P0 — Artifact quarantine completion and recovery
 
