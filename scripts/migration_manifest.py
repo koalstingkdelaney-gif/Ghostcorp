@@ -505,6 +505,10 @@ _DESTINATION_SCHEMA_POLICY = {
         "unique_constraints": (("slug",),),
         "unique_indexes": (),
         "foreign_keys": (),
+        "security": {
+            "rls_enabled": True, "browser_role_privileges": False,
+            "browser_role_policies": 0, "service_role_access": True,
+        },
         "enum_checks": {"status": frozenset({"active", "paused", "archived"})},
         "text_checks": {
             "slug": {"min": 2, "max": 40, "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$"},
@@ -528,6 +532,10 @@ _DESTINATION_SCHEMA_POLICY = {
         "unique_constraints": (("machine_id",),),
         "unique_indexes": (),
         "foreign_keys": (("division_id", "gc_divisions", "id"),),
+        "security": {
+            "rls_enabled": True, "browser_role_privileges": False,
+            "browser_role_policies": 0, "service_role_access": True,
+        },
         "enum_checks": {
             "status": frozenset({"provisioned", "active", "paused", "revoked"}),
             "lifecycle_state": frozenset(LIFECYCLE_STATES),
@@ -556,6 +564,10 @@ _DESTINATION_SCHEMA_POLICY = {
             ("division_id", "gc_divisions", "id"),
             ("assigned_agent_id", "gc_agents", "id"),
         ),
+        "security": {
+            "rls_enabled": True, "browser_role_privileges": False,
+            "browser_role_policies": 0, "service_role_access": True,
+        },
         "enum_checks": {
             "status": frozenset({"pending", "leased", "done", "failed", "dead_letter", "cancelled"}),
         },
@@ -580,6 +592,10 @@ _DESTINATION_SCHEMA_POLICY = {
             {"columns": ("source_event_key",), "predicate": "SOURCE_EVENT_KEY IS NOT NULL"},
         ),
         "foreign_keys": (),
+        "security": {
+            "rls_enabled": True, "browser_role_privileges": False,
+            "browser_role_policies": 0, "service_role_access": True,
+        },
         "enum_checks": {
             "actor_type": frozenset({"owner", "agent", "system", "provider"}),
         },
@@ -635,6 +651,7 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
     missing_unique_indexes = []
     missing_foreign_keys = []
     missing_enum_checks = []
+    security_mismatches = []
     missing_text_checks = []
     missing_range_checks = []
 
@@ -742,6 +759,16 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
                     "referenced_column": _safe_identifier(expected[2]),
                 })
 
+        actual_security = table.get("security", {})
+        if not isinstance(actual_security, dict):
+            raise ValueError("invalid destination security metadata")
+        for setting, expected_value in policy["security"].items():
+            if actual_security.get(setting) != expected_value:
+                security_mismatches.append({
+                    "table": _safe_identifier(table_name),
+                    "setting": setting,
+                })
+
         actual_enum_checks = table.get("enum_checks", {})
         if not isinstance(actual_enum_checks, dict):
             raise ValueError("invalid destination enum-check metadata")
@@ -783,7 +810,7 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
     findings = (
         missing_tables, missing_columns, column_mismatches, unknown_columns,
         missing_unique_constraints, missing_unique_indexes, missing_foreign_keys,
-        missing_enum_checks, missing_text_checks, missing_range_checks, unknown_tables,
+        missing_enum_checks, security_mismatches, missing_text_checks, missing_range_checks, unknown_tables,
     )
     normalized_schema = []
     for name, table in sorted(tables.items()):
@@ -823,6 +850,10 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
                 for item in table.get("foreign_keys", [])
                 if isinstance(item, dict)
             ], key=lambda item: (item["column"], item["referenced_table"], item["referenced_column"])),
+            "security": {
+                key: table.get("security", {}).get(key)
+                for key in sorted(_DESTINATION_SCHEMA_POLICY.get(name, {}).get("security", {}))
+            },
             "enum_checks": {
                 _safe_identifier(key): sorted(value)
                 for key, value in sorted(table.get("enum_checks", {}).items())
@@ -854,6 +885,7 @@ def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[
         "missing_unique_indexes": missing_unique_indexes,
         "missing_foreign_keys": missing_foreign_keys,
         "missing_enum_checks": missing_enum_checks,
+        "security_mismatches": security_mismatches,
         "missing_text_checks": missing_text_checks,
         "missing_range_checks": missing_range_checks,
         "unknown_tables": unknown_tables,
