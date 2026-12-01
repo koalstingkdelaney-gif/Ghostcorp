@@ -248,6 +248,10 @@ def destination_schema_fixture():
                 "unique_constraints": [["slug"]],
                 "unique_indexes": [],
                 "foreign_keys": [],
+                "security": {
+                    "rls_enabled": True, "browser_role_privileges": False,
+                    "browser_role_policies": 0, "service_role_access": True,
+                },
                 "enum_checks": {"status": ["active", "paused", "archived"]},
                 "text_checks": {
                     "slug": {"min": 2, "max": 40, "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$"},
@@ -274,6 +278,10 @@ def destination_schema_fixture():
                 "foreign_keys": [
                     {"column": "division_id", "referenced_table": "gc_divisions", "referenced_column": "id"},
                 ],
+                "security": {
+                    "rls_enabled": True, "browser_role_privileges": False,
+                    "browser_role_policies": 0, "service_role_access": True,
+                },
                 "enum_checks": {
                     "status": ["provisioned", "active", "paused", "revoked"],
                     "lifecycle_state": ["INITIALIZING", "WORKING", "SLEEPING", "DREAMING", "WAKING", "PAUSED"],
@@ -303,6 +311,10 @@ def destination_schema_fixture():
                     {"column": "division_id", "referenced_table": "gc_divisions", "referenced_column": "id"},
                     {"column": "assigned_agent_id", "referenced_table": "gc_agents", "referenced_column": "id"},
                 ],
+                "security": {
+                    "rls_enabled": True, "browser_role_privileges": False,
+                    "browser_role_policies": 0, "service_role_access": True,
+                },
                 "enum_checks": {
                     "status": ["pending", "leased", "done", "failed", "dead_letter", "cancelled"],
                 },
@@ -328,6 +340,10 @@ def destination_schema_fixture():
                     {"columns": ["source_event_key"], "predicate": "source_event_key IS NOT NULL"},
                 ],
                 "foreign_keys": [],
+                "security": {
+                    "rls_enabled": True, "browser_role_privileges": False,
+                    "browser_role_policies": 0, "service_role_access": True,
+                },
                 "enum_checks": {"actor_type": ["owner", "agent", "system", "provider"]},
                 "text_checks": {
                     "actor_id": {"min": 1, "max": 120},
@@ -364,6 +380,8 @@ def test_destination_schema_reconciliation_fails_closed_on_drift():
     next(item for item in agents["columns"] if item["name"] == "lifecycle_cycle")["nullable"] = True
     agents["unique_constraints"] = []
     agents["foreign_keys"] = []
+    agents["security"]["rls_enabled"] = False
+    agents["security"]["browser_role_privileges"] = True
     agents["enum_checks"]["lifecycle_state"] = ["INITIALIZING", "WORKING"]
     agents["text_checks"]["role"] = {"min": 1, "max": 60}
     agents["columns"].append({"name": "unexpected_column", "type": "text", "nullable": True})
@@ -381,6 +399,8 @@ def test_destination_schema_reconciliation_fails_closed_on_drift():
     assert {"table": "gc_agents", "column": "lifecycle_cycle", "reason": "TYPE_OR_NULLABILITY_MISMATCH"} in result["column_mismatches"]
     assert {"table": "gc_agents", "columns": ["machine_id"]} in result["missing_unique_constraints"]
     assert any(item["table"] == "gc_agents" for item in result["missing_foreign_keys"])
+    assert { "table": "gc_agents", "setting": "rls_enabled" } in result["security_mismatches"]
+    assert { "table": "gc_agents", "setting": "browser_role_privileges" } in result["security_mismatches"]
     assert any(item["table"] == "gc_agents" for item in result["missing_enum_checks"])
     assert any(item["table"] == "gc_agents" for item in result["missing_text_checks"])
     assert any(item["table"] == "gc_tasks" for item in result["missing_unique_indexes"])
