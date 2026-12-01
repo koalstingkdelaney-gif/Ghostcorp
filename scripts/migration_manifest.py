@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 import sys
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -486,7 +487,694 @@ def _foreign_key_gaps(tables: list[dict[str, Any]]) -> list[dict[str, str]]:
     return gaps
 
 
-def build_manifest(inventory: dict[str, Any]) -> dict[str, Any]:
+
+
+_DESTINATION_SCHEMA_CONTRACT_VERSION = "2026-11-30.2"
+_SYNTHETIC_NAMESPACE = uuid.UUID("9d4dbda2-6d8e-4a1c-92e6-4e4c37a92e4f")
+
+# This policy mirrors the two checked-in Supabase migrations. It is a local
+# contract only; it does not introspect or contact the Supabase project.
+_DESTINATION_SCHEMA_POLICY = {
+    "gc_divisions": {
+        "columns": {
+            "id": ("uuid", False), "slug": ("text", False),
+            "display_name": ("text", False), "status": ("text", False),
+            "created_at": ("timestamptz", False), "purpose": ("text", False),
+            "source_status": ("text", True),
+        },
+        "unique_constraints": (("slug",),),
+        "unique_indexes": (),
+        "foreign_keys": (),
+        "enum_checks": {"status": frozenset({"active", "paused", "archived"})},
+        "range_checks": {},
+    },
+    "gc_agents": {
+        "columns": {
+            "id": ("uuid", False), "machine_id": ("text", False),
+            "division_id": ("uuid", False), "role": ("text", False),
+            "token_hash": ("text", True), "status": ("text", False),
+            "lifecycle_state": ("text", False), "last_heartbeat_at": ("timestamptz", True),
+            "created_at": ("timestamptz", False), "source_status": ("text", True),
+            "lifecycle_cycle": ("integer", False),
+            "lifecycle_last_transition": ("timestamptz", True),
+            "lifecycle_current_goal": ("text", False),
+            "lifecycle_sleep_reason": ("text", False),
+            "lifecycle_updated_at": ("timestamptz", True),
+        },
+        "unique_constraints": (("machine_id",),),
+        "unique_indexes": (),
+        "foreign_keys": (("division_id", "gc_divisions", "id"),),
+        "enum_checks": {
+            "status": frozenset({"provisioned", "active", "paused", "revoked"}),
+            "lifecycle_state": frozenset(LIFECYCLE_STATES),
+        },
+        "range_checks": {"lifecycle_cycle": {"min": 0}},
+    },
+    "gc_tasks": {
+        "columns": {
+            "id": ("uuid", False), "division_id": ("uuid", False),
+            "task_key": ("text", False), "kind": ("text", False),
+            "payload": ("jsonb", False), "status": ("text", False),
+            "priority": ("integer", False), "attempt_count": ("integer", False),
+            "max_attempts": ("integer", False), "assigned_agent_id": ("uuid", True),
+            "lease_token_hash": ("text", True), "lease_expires_at": ("timestamptz", True),
+            "result": ("jsonb", True), "created_at": ("timestamptz", False),
+            "updated_at": ("timestamptz", False), "completed_at": ("timestamptz", True),
+            "required_role": ("text", False), "last_error": ("text", False),
+            "source_status": ("text", True), "source_task_id": ("bigint", True),
+        },
+        "unique_constraints": (("task_key",),),
+        "unique_indexes": (
+            {"columns": ("source_task_id",), "predicate": "SOURCE_TASK_ID IS NOT NULL"},
+        ),
+        "foreign_keys": (
+            ("division_id", "gc_divisions", "id"),
+            ("assigned_agent_id", "gc_agents", "id"),
+        ),
+        "enum_checks": {
+            "status": frozenset({"pending", "leased", "done", "failed", "dead_letter", "cancelled"}),
+        },
+        "range_checks": {
+            "priority": {"min": -1000, "max": 1000},
+            "attempt_count": {"min": 0},
+            "max_attempts": {"min": 1, "max": 10},
+        },
+    },
+    "gc_audit_events": {
+        "columns": {
+            "id": ("bigint", False), "occurred_at": ("timestamptz", False),
+            "actor_type": ("text", False), "actor_id": ("text", False),
+            "action": ("text", False), "resource_type": ("text", False),
+            "resource_id": ("text", False), "details": ("jsonb", False),
+            "source_event_key": ("text", True), "source_table": ("text", True),
+            "source_primary_key": ("text", True),
+        },
+        "unique_constraints": (),
+        "unique_indexes": (
+            {"columns": ("source_event_key",), "predicate": "SOURCE_EVENT_KEY IS NOT NULL"},
+        ),
+        "foreign_keys": (),
+        "enum_checks": {
+            "actor_type": frozenset({"owner", "agent", "system", "provider"}),
+        },
+        "range_checks": {},
+    },
+}
+
+
+def _schema_type(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    normalized = " ".join(value.strip().lower().split())
+    aliases = {
+        "timestamp with time zone": "timestamptz",
+        "timestamp without time zone": "timestamp",
+        "character varying": "varchar",
+        "double precision": "float8",
+    }
+    return aliases.get(normalized, normalized)
+
+
+def destination_schema_reconciliation(schema_inventory: dict[str, Any]) -> dict[str, Any]:
+    """Compare a supplied, offline schema descriptor with the checked-in SQL contract.
+
+    The descriptor is metadata only. This function performs no SQL, HTTP, or
+    Supabase access and never accepts or returns table row values.
+    """
+    if not isinstance(schema_inventory, dict) or not isinstance(schema_inventory.get("tables"), list):
+        raise ValueError("destination schema inventory must contain a tables list")
+
+    tables: dict[str, dict[str, Any]] = {}
+    for table in schema_inventory["tables"]:
+        if not isinstance(table, dict) or not isinstance(table.get("name"), str):
+            raise ValueError("invalid destination table metadata")
+        name = table["name"]
+        if not name or len(name) > 128 or any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
+            raise ValueError("invalid destination table name")
+        if name in tables:
+            raise ValueError("duplicate destination table metadata")
+        tables[name] = table
+
+    missing_tables = []
+    missing_columns = []
+    column_mismatches = []
+    unknown_columns = []
+    missing_unique_constraints = []
+    missing_unique_indexes = []
+    missing_foreign_keys = []
+    missing_enum_checks = []
+    missing_range_checks = []
+
+    for table_name, policy in _DESTINATION_SCHEMA_POLICY.items():
+        table = tables.get(table_name)
+        if table is None:
+            missing_tables.append(_safe_identifier(table_name))
+            continue
+
+        raw_columns = table.get("columns")
+        if not isinstance(raw_columns, list):
+            raw_columns = []
+        columns: dict[str, dict[str, Any]] = {}
+        for column in raw_columns:
+            if not isinstance(column, dict) or not isinstance(column.get("name"), str):
+                raise ValueError("invalid destination column metadata")
+            column_name = column["name"]
+            if not column_name or len(column_name) > 128:
+                raise ValueError("invalid destination column name")
+            if column_name in columns:
+                raise ValueError("duplicate destination column metadata")
+            columns[column_name] = column
+
+        for column_name, (expected_type, expected_nullable) in policy["columns"].items():
+            actual = columns.get(column_name)
+            if actual is None:
+                missing_columns.append({
+                    "table": _safe_identifier(table_name),
+                    "column": _safe_identifier(column_name),
+                })
+                continue
+            actual_type = _schema_type(actual.get("type"))
+            actual_nullable = actual.get("nullable")
+            if actual_type != expected_type or type(actual_nullable) is not bool or actual_nullable != expected_nullable:
+                column_mismatches.append({
+                    "table": _safe_identifier(table_name),
+                    "column": _safe_identifier(column_name),
+                    "reason": "TYPE_OR_NULLABILITY_MISMATCH",
+                })
+
+        for column_name in sorted(set(columns) - set(policy["columns"])):
+            unknown_columns.append({
+                "table": _safe_identifier(table_name),
+                "column": _safe_identifier(column_name),
+            })
+
+        actual_unique = set()
+        for item in table.get("unique_constraints", []):
+            if isinstance(item, list) and item and all(isinstance(value, str) for value in item):
+                actual_unique.add(tuple(item))
+        for expected in policy["unique_constraints"]:
+            if expected not in actual_unique:
+                missing_unique_constraints.append({
+                    "table": _safe_identifier(table_name),
+                    "columns": [_safe_identifier(value) for value in expected],
+                })
+
+        actual_indexes = set()
+        for item in table.get("unique_indexes", []):
+            if not isinstance(item, dict):
+                continue
+            index_columns = item.get("columns")
+            predicate = item.get("predicate", "")
+            if (
+                isinstance(index_columns, list)
+                and index_columns
+                and all(isinstance(value, str) for value in index_columns)
+                and isinstance(predicate, str)
+            ):
+                normalized_predicate = " ".join(predicate.upper().split())
+                actual_indexes.add((tuple(index_columns), normalized_predicate))
+        for expected in policy["unique_indexes"]:
+            key = (expected["columns"], " ".join(expected["predicate"].upper().split()))
+            if key not in actual_indexes:
+                missing_unique_indexes.append({
+                    "table": _safe_identifier(table_name),
+                    "columns": [_safe_identifier(value) for value in expected["columns"]],
+                    "predicate": expected["predicate"],
+                })
+
+        actual_foreign_keys = set()
+        for item in table.get("foreign_keys", []):
+            if not isinstance(item, dict):
+                continue
+            source_column = item.get("column")
+            parent_table = item.get("referenced_table")
+            parent_column = item.get("referenced_column")
+            if all(isinstance(value, str) for value in (source_column, parent_table, parent_column)):
+                actual_foreign_keys.add((source_column, parent_table, parent_column))
+        for expected in policy["foreign_keys"]:
+            if expected not in actual_foreign_keys:
+                missing_foreign_keys.append({
+                    "table": _safe_identifier(table_name),
+                    "column": _safe_identifier(expected[0]),
+                    "referenced_table": _safe_identifier(expected[1]),
+                    "referenced_column": _safe_identifier(expected[2]),
+                })
+
+        actual_enum_checks = table.get("enum_checks", {})
+        if not isinstance(actual_enum_checks, dict):
+            actual_enum_checks = {}
+        for column_name, expected_values in policy["enum_checks"].items():
+            actual_values = actual_enum_checks.get(column_name)
+            if (
+                not isinstance(actual_values, list)
+                or any(not isinstance(value, str) for value in actual_values)
+                or set(actual_values) != set(expected_values)
+            ):
+                missing_enum_checks.append({
+                    "table": _safe_identifier(table_name),
+                    "column": _safe_identifier(column_name),
+                })
+
+        actual_range_checks = table.get("range_checks", {})
+        if not isinstance(actual_range_checks, dict):
+            actual_range_checks = {}
+        for column_name, expected_range in policy["range_checks"].items():
+            if actual_range_checks.get(column_name) != expected_range:
+                missing_range_checks.append({
+                    "table": _safe_identifier(table_name),
+                    "column": _safe_identifier(column_name),
+                })
+
+    unknown_tables = sorted(
+        _safe_identifier(name) for name in set(tables) - set(_DESTINATION_SCHEMA_POLICY)
+    )
+    findings = (
+        missing_tables, missing_columns, column_mismatches, unknown_columns,
+        missing_unique_constraints, missing_unique_indexes, missing_foreign_keys,
+        missing_enum_checks, missing_range_checks, unknown_tables,
+    )
+    normalized_schema = []
+    for name, table in sorted(tables.items()):
+        columns = table.get("columns") if isinstance(table.get("columns"), list) else []
+        normalized_schema.append({
+            "name": _safe_identifier(name),
+            "columns": sorted([
+                {
+                    "name": _safe_identifier(item.get("name", "")),
+                    "type": _schema_type(item.get("type")) or "[UNKNOWN_TYPE]",
+                    "nullable": item.get("nullable") if type(item.get("nullable")) is bool else None,
+                }
+                for item in columns if isinstance(item, dict)
+            ], key=lambda item: item["name"]),
+        })
+    schema_bytes = json.dumps(normalized_schema, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return {
+        "status": "READY" if not any(findings) else "BLOCKED",
+        "contract_version": _DESTINATION_SCHEMA_CONTRACT_VERSION,
+        "schema_fingerprint_sha256": hashlib.sha256(schema_bytes).hexdigest(),
+        "destination_contacted": False,
+        "writes_performed": False,
+        "missing_tables": missing_tables,
+        "missing_columns": missing_columns,
+        "column_mismatches": column_mismatches,
+        "unknown_columns": unknown_columns,
+        "missing_unique_constraints": missing_unique_constraints,
+        "missing_unique_indexes": missing_unique_indexes,
+        "missing_foreign_keys": missing_foreign_keys,
+        "missing_enum_checks": missing_enum_checks,
+        "missing_range_checks": missing_range_checks,
+        "unknown_tables": unknown_tables,
+    }
+
+
+def _synthetic_id(kind: str, key: str) -> str:
+    return str(uuid.uuid5(_SYNTHETIC_NAMESPACE, f"{kind}:{key}"))
+
+
+def _plan_synthetic_rows(fixtures: dict[str, list[dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+    divisions = []
+    for row in fixtures.get("divisions", []):
+        try:
+            divisions.append(plan_division(row))
+        except MigrationMappingError:
+            continue
+    division_slugs = {
+        row["slug"] for row in divisions if isinstance(row.get("slug"), str)
+    }
+
+    lifecycle_by_agent = {
+        row.get("machine_id"): row for row in fixtures.get("agent_lifecycle", [])
+        if isinstance(row.get("machine_id"), str)
+    }
+    agents = []
+    for row in fixtures.get("machine_agents", []):
+        if row.get("division_slug") not in division_slugs:
+            continue
+        try:
+            agents.append(plan_agent(row, lifecycle_by_agent.get(row.get("machine_id"))))
+        except MigrationMappingError:
+            continue
+
+    tasks = []
+    for row in fixtures.get("agent_tasks", []):
+        if row.get("division_slug") not in division_slugs:
+            continue
+        try:
+            planned = plan_task(row, claimed_policy="quarantine")
+            if planned.get("action") != "quarantine":
+                tasks.append(planned)
+        except MigrationMappingError:
+            continue
+
+    audit_events = []
+    for row in fixtures.get("audit_log", []):
+        try:
+            audit_events.append(plan_audit_event(row))
+        except MigrationMappingError:
+            continue
+    return {
+        "divisions": divisions,
+        "agents": agents,
+        "tasks": tasks,
+        "audit_events": audit_events,
+    }
+
+
+def synthetic_destination_fixtures(
+    fixtures: dict[str, list[dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """Create deterministic destination-shaped rows from fixed synthetic source fixtures."""
+    fixtures = _synthetic_fixtures() if fixtures is None else fixtures
+    validate_synthetic_fixtures(fixtures)
+    planned = _plan_synthetic_rows(fixtures)
+    division_ids = {
+        row["slug"]: _synthetic_id("division", row["slug"])
+        for row in planned["divisions"]
+    }
+    agent_ids = {
+        row["machine_id"]: _synthetic_id("agent", row["machine_id"])
+        for row in planned["agents"]
+    }
+
+    destination = {
+        "gc_divisions": [
+            {
+                "id": division_ids[row["slug"]],
+                "slug": row["slug"],
+                "display_name": row["display_name"],
+                "purpose": row["purpose"],
+                "status": row["status"],
+                "source_status": row["source_status"],
+                "created_at": row["created_at"],
+            }
+            for row in planned["divisions"]
+        ],
+        "gc_agents": [
+            {
+                "id": agent_ids[row["machine_id"]],
+                "machine_id": row["machine_id"],
+                "division_id": division_ids[row["division_slug"]],
+                "role": row["role"],
+                "token_hash": None,
+                "status": row["status"],
+                "source_status": row["source_status"],
+                "lifecycle_state": row["lifecycle_state"],
+                "lifecycle_cycle": row["lifecycle_cycle"],
+                "lifecycle_last_transition": row["lifecycle_last_transition"],
+                "lifecycle_current_goal": row["lifecycle_current_goal"],
+                "lifecycle_sleep_reason": row["lifecycle_sleep_reason"],
+                "lifecycle_updated_at": row["lifecycle_updated_at"],
+                "created_at": row["created_at"],
+                "last_heartbeat_at": None,
+            }
+            for row in planned["agents"]
+        ],
+        "gc_tasks": [
+            {
+                "id": _synthetic_id("task", str(row["task_key"])),
+                "division_id": division_ids[row["division_slug"]],
+                "task_key": row["task_key"],
+                "kind": row["kind"],
+                "payload": row["payload"],
+                "status": row["status"],
+                "priority": row["priority"],
+                "attempt_count": row["attempt_count"],
+                "max_attempts": row["max_attempts"],
+                "assigned_agent_id": None,
+                "lease_token_hash": None,
+                "lease_expires_at": None,
+                "result": row["result"],
+                "created_at": row["created_at"],
+                "updated_at": row["updated_at"],
+                "completed_at": None,
+                "required_role": row["required_role"],
+                "last_error": row["last_error"],
+                "source_status": row["source_status"],
+                "source_task_id": row["source_task_id"],
+            }
+            for row in planned["tasks"]
+        ],
+        "gc_audit_events": [
+            {
+                "id": index + 1,
+                "occurred_at": row["occurred_at"],
+                "actor_type": row["actor_type"],
+                "actor_id": row["actor_id"],
+                "action": row["action"],
+                "resource_type": row["resource_type"],
+                "resource_id": row["resource_id"],
+                "details": row["details"],
+                "source_event_key": row["source_event_key"],
+                "source_table": row["source_table"],
+                "source_primary_key": row["source_primary_key"],
+            }
+            for index, row in enumerate(planned["audit_events"])
+        ],
+    }
+    return {
+        "mode": "SYNTHETIC_DESTINATION_FIXTURES_ONLY",
+        "tables": destination,
+    }
+
+
+def _destination_key_counts(rows: list[dict[str, Any]], field: str, kind: str) -> dict[str, int]:
+    values = []
+    missing = 0
+    for row in rows:
+        value = row.get(field)
+        valid = (
+            isinstance(value, str) and bool(value.strip())
+            if kind == "text"
+            else type(value) is int and value > 0
+        )
+        if not valid:
+            missing += 1
+        else:
+            values.append(value)
+    counts: dict[Any, int] = {}
+    for value in values:
+        counts[value] = counts.get(value, 0) + 1
+    return {
+        "missing_key_rows": missing,
+        "duplicate_key_rows": sum(count - 1 for count in counts.values() if count > 1),
+        "unique_key_count": len(counts),
+    }
+
+
+def reconcile_synthetic_destination(
+    fixtures: dict[str, list[dict[str, Any]]] | None = None,
+    destination_fixtures: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Compare pure source plans with synthetic destination-shaped fixtures only."""
+    fixtures = _synthetic_fixtures() if fixtures is None else fixtures
+    validate_synthetic_fixtures(fixtures)
+    planned = _plan_synthetic_rows(fixtures)
+    destination_fixtures = (
+        synthetic_destination_fixtures(fixtures)
+        if destination_fixtures is None else destination_fixtures
+    )
+    if (
+        not isinstance(destination_fixtures, dict)
+        or destination_fixtures.get("mode") != "SYNTHETIC_DESTINATION_FIXTURES_ONLY"
+        or not isinstance(destination_fixtures.get("tables"), dict)
+    ):
+        raise ValueError("destination input must be marked as synthetic fixtures only")
+    destination = destination_fixtures["tables"]
+    expected_tables = {"gc_divisions", "gc_agents", "gc_tasks", "gc_audit_events"}
+    if set(destination) != expected_tables:
+        raise ValueError("synthetic destination tables do not match the core schema")
+    if any(
+        not isinstance(destination[name], list)
+        or any(not isinstance(row, dict) for row in destination[name])
+        for name in expected_tables
+    ):
+        raise ValueError("synthetic destination rows must be objects in lists")
+
+    divisions = destination["gc_divisions"]
+    agents = destination["gc_agents"]
+    tasks = destination["gc_tasks"]
+    audit_events = destination["gc_audit_events"]
+    division_ids = {
+        row.get("id") for row in divisions if isinstance(row.get("id"), str)
+    }
+    division_slug_by_id = {
+        row.get("id"): row.get("slug") for row in divisions
+        if isinstance(row.get("id"), str) and isinstance(row.get("slug"), str)
+    }
+    agent_ids = {
+        row.get("id") for row in agents if isinstance(row.get("id"), str)
+    }
+
+    expected = {
+        "divisions": planned["divisions"],
+        "agents": planned["agents"],
+        "lifecycle": [
+            {
+                "machine_id": row["machine_id"],
+                "lifecycle_state": row["lifecycle_state"],
+                "lifecycle_cycle": row["lifecycle_cycle"],
+                "lifecycle_last_transition": row["lifecycle_last_transition"],
+                "lifecycle_current_goal": row["lifecycle_current_goal"],
+                "lifecycle_sleep_reason": row["lifecycle_sleep_reason"],
+                "lifecycle_updated_at": row["lifecycle_updated_at"],
+            }
+            for row in planned["agents"]
+        ],
+        "tasks": planned["tasks"],
+        "audit_events": planned["audit_events"],
+    }
+
+    actual = {
+        "divisions": [
+            {key: row.get(key) for key in (
+                "slug", "display_name", "purpose", "status", "source_status", "created_at"
+            )}
+            for row in divisions
+        ],
+        "agents": [
+            {
+                "machine_id": row.get("machine_id"),
+                "division_slug": division_slug_by_id.get(row.get("division_id"), "[UNRESOLVED_DIVISION]"),
+                "role": row.get("role"),
+                "status": row.get("status"),
+                "source_status": row.get("source_status"),
+                "lifecycle_state": row.get("lifecycle_state"),
+                "lifecycle_cycle": row.get("lifecycle_cycle"),
+                "lifecycle_last_transition": row.get("lifecycle_last_transition"),
+                "lifecycle_current_goal": row.get("lifecycle_current_goal"),
+                "lifecycle_sleep_reason": row.get("lifecycle_sleep_reason"),
+                "lifecycle_updated_at": row.get("lifecycle_updated_at"),
+                "created_at": row.get("created_at"),
+            }
+            for row in agents
+        ],
+        "lifecycle": [
+            {
+                "machine_id": row.get("machine_id"),
+                "lifecycle_state": row.get("lifecycle_state"),
+                "lifecycle_cycle": row.get("lifecycle_cycle"),
+                "lifecycle_last_transition": row.get("lifecycle_last_transition"),
+                "lifecycle_current_goal": row.get("lifecycle_current_goal"),
+                "lifecycle_sleep_reason": row.get("lifecycle_sleep_reason"),
+                "lifecycle_updated_at": row.get("lifecycle_updated_at"),
+            }
+            for row in agents
+        ],
+        "tasks": [
+            {
+                "task_key": row.get("task_key"),
+                "division_slug": division_slug_by_id.get(row.get("division_id"), "[UNRESOLVED_DIVISION]"),
+                "required_role": row.get("required_role"),
+                "kind": row.get("kind"),
+                "payload": row.get("payload"),
+                "status": row.get("status"),
+                "source_status": row.get("source_status"),
+                "source_task_id": row.get("source_task_id"),
+                "priority": row.get("priority"),
+                "attempt_count": row.get("attempt_count"),
+                "max_attempts": row.get("max_attempts"),
+                "assigned_agent_id": row.get("assigned_agent_id"),
+                "lease_token_hash": row.get("lease_token_hash"),
+                "lease_expires_at": row.get("lease_expires_at"),
+                "result": row.get("result"),
+                "last_error": row.get("last_error"),
+                "created_at": row.get("created_at"),
+                "updated_at": row.get("updated_at"),
+            }
+            for row in tasks
+        ],
+        "audit_events": [
+            {
+                "occurred_at": row.get("occurred_at"),
+                "actor_type": row.get("actor_type"),
+                "actor_id": row.get("actor_id"),
+                "action": row.get("action"),
+                "resource_type": row.get("resource_type"),
+                "resource_id": row.get("resource_id"),
+                "details": row.get("details"),
+                "source_event_key": row.get("source_event_key"),
+                "source_table": row.get("source_table"),
+                "source_primary_key": row.get("source_primary_key"),
+            }
+            for row in audit_events
+        ],
+    }
+
+    source_counts = {name: len(rows) for name, rows in expected.items()}
+    destination_counts = {
+        "divisions": len(divisions), "agents": len(agents),
+        "lifecycle": len(agents), "tasks": len(tasks), "audit_events": len(audit_events),
+    }
+    source_checksums = {name: _canonical_checksum(rows) for name, rows in expected.items()}
+    destination_checksums = {name: _canonical_checksum(rows) for name, rows in actual.items()}
+
+    key_findings = {
+        "divisions": {"slug": _destination_key_counts(divisions, "slug", "text")},
+        "agents": {"machine_id": _destination_key_counts(agents, "machine_id", "text")},
+        "lifecycle": {"machine_id": _destination_key_counts(agents, "machine_id", "text")},
+        "tasks": {
+            "task_key": _destination_key_counts(tasks, "task_key", "text"),
+            "source_task_id": _destination_key_counts(tasks, "source_task_id", "integer"),
+        },
+        "audit_events": {
+            "source_event_key": _destination_key_counts(audit_events, "source_event_key", "text"),
+        },
+    }
+    orphan_rows = {
+        "agent_division": sum(1 for row in agents if row.get("division_id") not in division_ids),
+        "task_division": sum(1 for row in tasks if row.get("division_id") not in division_ids),
+        "task_agent": sum(
+            1 for row in tasks
+            if row.get("assigned_agent_id") is not None and row.get("assigned_agent_id") not in agent_ids
+        ),
+    }
+    credential_rows = sum(1 for row in agents if row.get("token_hash") not in (None, ""))
+    active_lease_rows = sum(
+        1 for row in tasks
+        if row.get("assigned_agent_id") is not None
+        or row.get("lease_token_hash") not in (None, "")
+        or row.get("lease_expires_at") is not None
+    )
+    source_keys_ready = idempotency_report(fixtures)["status"] == "READY"
+    parity = (
+        source_keys_ready
+        and source_counts == destination_counts
+        and source_checksums == destination_checksums
+        and all(
+            finding["missing_key_rows"] == 0 and finding["duplicate_key_rows"] == 0
+            for entity in key_findings.values() for finding in entity.values()
+        )
+        and all(value == 0 for value in orphan_rows.values())
+        and credential_rows == 0
+        and active_lease_rows == 0
+    )
+    return {
+        "status": "READY" if parity else "BLOCKED",
+        "mode": "SYNTHETIC_DESTINATION_RECONCILIATION_ONLY",
+        "live_source_rows_read": 0,
+        "destination_contacted": False,
+        "writes_performed": False,
+        "row_payloads_emitted": False,
+        "source_key_validation": "READY" if source_keys_ready else "BLOCKED",
+        "source_planned_counts": source_counts,
+        "destination_fixture_counts": destination_counts,
+        "count_deltas": {
+            name: destination_counts[name] - source_counts[name] for name in source_counts
+        },
+        "canonical_checksums_sha256": {
+            "source": source_checksums,
+            "destination_fixture": destination_checksums,
+        },
+        "destination_idempotency": key_findings,
+        "orphan_foreign_key_rows": orphan_rows,
+        "credential_hash_rows": credential_rows,
+        "active_lease_rows": active_lease_rows,
+    }
+
+
+def build_manifest(
+    inventory: dict[str, Any], *, destination_schema: dict[str, Any] | None = None
+) -> dict[str, Any]:
     if not isinstance(inventory, dict):
         raise ValueError("inventory must be an object")
     if inventory.get("status") != "READ_ONLY_INVENTORY_COMPLETE":
@@ -523,8 +1211,22 @@ def build_manifest(inventory: dict[str, Any]) -> dict[str, Any]:
         else:
             unmapped.append({**entry, "status": "NO_CORE_MAPPING_QUARANTINE_FROM_IMPORT"})
 
+    synthetic_destination = reconcile_synthetic_destination()
+    destination_schema_result = (
+        destination_schema_reconciliation(destination_schema)
+        if destination_schema is not None
+        else {
+            "status": "NOT_RUN",
+            "contract_version": _DESTINATION_SCHEMA_CONTRACT_VERSION,
+            "destination_contacted": False,
+            "reason": "No offline destination schema descriptor was supplied.",
+        }
+    )
     manifest = {
         "status": "DRY_RUN_MANIFEST_ONLY",
+        "migration_ready": False,
+        "synthetic_destination_reconciliation": synthetic_destination,
+        "destination_schema_reconciliation": destination_schema_result,
         "read_only": True,
         "writes_performed": False,
         "source_fingerprint_sha256": source_fingerprint,
@@ -545,6 +1247,8 @@ def build_manifest(inventory: dict[str, Any]) -> dict[str, Any]:
             "Missing source foreign-key declarations and unmapped fields require review before any import.",
             "Unmapped tables and columns remain excluded from import.",
             "A live-host inventory and separately approved isolated restore are still required.",
+            "Synthetic destination parity is not a live Supabase comparison or an import authorization.",
+            "Destination schema reconciliation remains NOT_RUN unless an offline schema descriptor is supplied.",
         ],
     }
     canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
