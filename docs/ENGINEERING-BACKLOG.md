@@ -2,6 +2,21 @@
 
 **Purpose:** a reviewable, dependency-aware engineering queue that expands the existing 1,200-item capability catalogue toward the 50,000-idea ambition without duplicate filler. Each record is an atomic deliverable with a testable acceptance condition and explicit security check. Catalogue ideas remain PLANNED until implementation, tests and deployment evidence exist.
 
+
+## Repository-first execution protocol
+
+This protocol applies to every GhostCorp engineering task and every agent handoff.
+
+1. **Inspect before editing.** Read the latest default-branch state, active feature branches and pull requests, relevant source files, architecture docs, tests, CI workflows, deployment notes, and current status records in both the backend and website/VR repositories.
+2. **Search before creating.** Search both repositories for an existing implementation, route, component, schema, integration, migration, or test before adding a new one. Identify the current source of truth and any cross-repository contract.
+3. **Extend, don't replace.** Prefer the smallest compatible change to the existing implementation. Do not create a duplicate service, replacement app, parallel data model, or new repository when an existing component can be safely extended.
+4. **Correct discovered defects.** When inspection reveals a concrete bug, stale test, security gap, broken contract, duplicate implementation, or inaccurate status, fix it in the existing architecture when the scope is clear. Do not weaken a test to hide a product defect; update a test only when its old expectation is demonstrably stale and the intended contract is documented.
+5. **Work in reviewable increments.** Make focused changes on a feature branch, preserve unrelated user work, and open/update a pull request. Do not force-push, overwrite unrelated changes, merge, or deploy consequential changes without the required authorization.
+6. **Verify the exact head.** Run the narrowest relevant tests, then the affected CI workflows. Re-check the branch head after writes because concurrent updates can race. Report the exact commit SHA and link to the run; distinguish code, CI, deployment, and hardware verification.
+7. **Keep status honest.** Update existing docs and backlog entries to distinguish IMPLEMENTED, PARTIAL, PLANNED, BLOCKED, and VERIFIED-DEPLOYED. A passing unit test or static-site deployment is not proof of a live backend, working OAuth, social account, payment flow, or Quest hardware behavior.
+
+The two primary repositories are `koalstingkdelaney-gif/Ghostcorp` (backend and business APIs) and `koalstingkdelaney-gif/ghostcorpnet-site` (website, VR client, and shared site backend). Check both before assigning ownership of a change. Keep their existing boundaries and documented API contracts intact.
+
 ## Priority order
 
 ### P0 — Artifact quarantine completion and recovery
