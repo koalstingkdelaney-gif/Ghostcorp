@@ -110,3 +110,53 @@ a substitute for an independently exercised application restore.
 - SQLite remains the source of truth; Supabase import and cutover remain
   blocked pending reviewed mapping, verified backups, parity tests, and
   explicit owner approval.
+
+## Destination schema contract and synthetic parity (2026-12-01)
+
+The migration manifest now has a destination-side offline contract. The
+contract in scripts/migration_manifest.py mirrors the two checked-in
+Supabase migrations and covers all four core tables:
+
+- Every required column, PostgreSQL type, and nullability setting, including
+  nullable gc_agents.token_hash and nullable source-idempotency fields.
+- Primary natural-key uniqueness and the partial unique indexes on
+  gc_tasks.source_task_id and gc_audit_events.source_event_key.
+- Agent/task foreign-key relationships.
+- Status and lifecycle enum checks, actor-type checks, text-length/pattern
+  checks, and numeric range checks.
+
+destination_schema_reconciliation(descriptor) accepts only an offline
+schema-metadata descriptor. Missing tables/columns, type or nullability drift,
+missing constraints, and unknown destination tables/columns produce
+BLOCKED. It does not open a database, call Supabase, or read table rows.
+
+synthetic_destination_fixtures() creates deterministic UUIDv5 destination-
+shaped rows from the existing pure source planners. The synthetic fixture is
+then reconciled by reconcile_synthetic_destination() across divisions,
+agents, lifecycle fields, tasks, and audit events. It reports only aggregate
+counts, count deltas, and canonical SHA-256 checksums. It also checks missing
+or duplicate natural keys, orphaned foreign keys, credential hashes, and
+active lease fields. The fixture is explicitly marked synthetic; unmarked
+destination rows are rejected.
+
+build_manifest() includes the synthetic parity result. Its optional
+destination_schema argument can validate a supplied offline descriptor.
+The normal CLI does not fetch a live schema, so it reports destination schema
+validation as NOT_RUN when no descriptor is supplied. migration_ready
+remains false in every case: passing synthetic checks is not an import
+authorization or proof of live parity.
+
+## Verification for the destination reconciliation increment
+
+GitHub Actions run
+[46769871834](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46769871834)
+passed on test commit 7b10e201244fe83c90bf257e09ccabfdbd58ca68:
+
+- **223 tests passed**, with one non-fatal warning.
+- Backend container build passed.
+- Persistent-data /data container smoke test passed.
+
+No live SQLite rows were read, no Supabase request was made, no destination
+row was written, and no production database or deployment setting changed.
+The actual backend-host inventory and live destination-schema comparison
+remain blocked until authorized host/provider access is available.
