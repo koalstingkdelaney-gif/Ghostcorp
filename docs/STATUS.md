@@ -692,3 +692,27 @@ freshly rerun or independently reverified in this update.
 - Next: add destination-schema contract checks and table-by-table count/checksum
   reconciliation using synthetic destination fixtures, then prepare a manual
   approval checklist. No live data migration or database switch is authorized.
+
+
+## Website/VR CI cross-check (2026-11-30)
+
+- Latest inspected website/VR main commit: `488cb79999dc44dde0452ecd82e2769e4ac284e3`.
+- Main-branch VR static smoke run
+  [46537786866](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/actions/runs/46537786866)
+  failed because the checker still requires obsolete owner-session/private
+  snapshot markers (`/auth/me`, `OWNER_SESSION_REQUIRED`, and the old
+  backend agent snapshot contract), while the current public VR bridge consumes
+  the sanitized public live-feed contract.
+- The separate GitHub Pages build/deployment workflow
+  [46537786332](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/actions/runs/46537786332)
+  succeeded. This automation run made no website changes and did not trigger a
+  deployment.
+- Existing draft PR
+  [#11](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/pull/11)
+  contains the flight controls and updated smoke assertions; its recorded VR
+  smoke run [46467070249](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/actions/runs/46467070249)
+  passed on its branch. That PR is based on an older main commit and must be
+  refreshed and reverified before it can resolve the current main check.
+- No website/VR files were changed in this run. Quest 3 device testing,
+  authenticated private owner operations, and production VR integration remain
+  unverified.
