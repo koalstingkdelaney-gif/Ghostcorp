@@ -2,6 +2,20 @@
 
 **Purpose:** a reviewable, dependency-aware engineering queue that expands the existing 1,200-item capability catalogue toward the 50,000-idea ambition without duplicate filler. Each record is an atomic deliverable with a testable acceptance condition and explicit security check. Catalogue ideas remain PLANNED until implementation, tests and deployment evidence exist.
 
+## Repository-first execution protocol
+
+This protocol applies to every GhostCorp engineering task and every agent handoff.
+
+1. **Inspect before editing.** Read the latest default-branch state, active feature branches and pull requests, relevant source files, architecture docs, tests, CI workflows, deployment notes, and current status records in both the backend and website/VR repositories.
+2. **Search before creating.** Search both repositories for an existing implementation, route, component, schema, integration, migration, or test before adding a new one. Identify the current source of truth and any cross-repository contract.
+3. **Extend, don't replace.** Prefer the smallest compatible change to the existing implementation. Do not create a duplicate service, replacement app, parallel data model, or new repository when an existing component can be safely extended.
+4. **Correct discovered defects.** When inspection reveals a concrete bug, stale test, security gap, broken contract, duplicate implementation, or inaccurate status, fix it in the existing architecture when the scope is clear. Do not weaken a test to hide a product defect; update a test only when its old expectation is demonstrably stale and the intended contract is documented.
+5. **Work in reviewable increments.** Make focused changes on a feature branch, preserve unrelated user work, and open/update a pull request. Do not force-push, overwrite unrelated changes, merge, or deploy consequential changes without the required authorization.
+6. **Verify the exact head.** Run the narrowest relevant tests, then the affected CI workflows. Re-check the branch head after writes because concurrent updates can race. Report the exact commit SHA and link to the run; distinguish code, CI, deployment, and hardware verification.
+7. **Keep status honest.** Update existing docs and backlog entries to distinguish IMPLEMENTED, PARTIAL, PLANNED, BLOCKED, and VERIFIED-DEPLOYED. A passing unit test or static-site deployment is not proof of a live backend, working OAuth, social account, payment flow, or Quest hardware behavior.
+
+The two primary repositories are `koalstingkdelaney-gif/Ghostcorp` (backend and business APIs) and `koalstingkdelaney-gif/ghostcorpnet-site` (website, VR client, and shared site backend). Check both before assigning ownership of a change. Keep their existing boundaries and documented API contracts intact.
+
 ## Priority order
 
 ### P0 — Supabase migration safety
@@ -26,7 +40,7 @@
 
 #### GC-DATA-RECON-01 — Idempotent source/destination reconciliation
 - **Status:** PARTIAL — offline destination schema contract and synthetic parity implemented; CI verified; live destination/host reconciliation blocked
-- **Progress:** the offline contract mirrors the checked-in Supabase migrations and checks required columns, types, nullability, natural-key constraints, partial unique indexes, foreign keys, enum values, text bounds, and numeric ranges. Deterministic UUIDv5 destination fixtures exercise divisions, agents, lifecycle, tasks, and audit events; aggregate counts/checksums, missing/duplicate keys, orphan references, credential hashes, and active leases are checked without emitting row payloads.
+- **Progress:** the offline contract mirrors the checked-in Supabase migrations and checks required columns, types, nullability, natural-key constraints, partial unique indexes, foreign keys, enum values, text bounds, numeric ranges, RLS enablement, no browser-role access/policies, and service_role-only access. Deterministic UUIDv5 destination fixtures exercise divisions, agents, lifecycle, tasks, and audit events; aggregate counts/checksums, missing/duplicate keys, orphan references, credential hashes, and active leases are checked without emitting row payloads.
 - **Dependencies:** approved source mapping contract; checked-in destination migration DDL; independently verified synthetic backup/restore (CI verified); authorized offline destination-schema descriptor and configured backend-host inventory (not yet available).
 - **Acceptance:** repeated synthetic dry-runs produce identical canonical checksums; all five entity projections reconcile; required natural keys are unique/non-empty; foreign-key closure holds; schema descriptor matches every required column/type/nullability/index/FK/check; report contains aggregate counts and checksums only. The manifest must keep migration_ready=false.
 - **Security checks:** no live row reads, Supabase calls, dual writes, or imports in the offline planner; token hashes are never copied; task leases are cleared; unknown fields/statuses and schema drift block readiness; separate explicit owner approval is required before any live destination write, database switch, or cutover.
