@@ -723,7 +723,8 @@ freshly rerun or independently reverified in this update.
   destination-schema contract mirrored from the two checked-in Supabase SQL
   migrations. It validates required columns, types, nullability, natural-key
   constraints, partial unique indexes, foreign keys, enum values, text bounds,
-  and numeric ranges. Unknown tables/columns and schema drift block readiness.
+  numeric ranges, RLS enablement, zero browser-role privileges/policies, and
+  service_role-only server access. Unknown tables/columns and schema drift block readiness.
 - Added deterministic UUIDv5 synthetic destination fixtures and
   reconcile_synthetic_destination() for divisions, agents, lifecycle,
   tasks, and audit events. It compares aggregate counts and canonical
@@ -749,3 +750,24 @@ freshly rerun or independently reverified in this update.
   run the inventory on the configured host. Only after all offline gates pass
   should the manual owner-approval checklist be prepared. Live writes and
   cutover still require a separate explicit owner approval in chat.
+
+## Public website identity cleanup (2026-11-30)
+
+- Updated the existing `ghostcorpnet-site/index.html` homepage metadata to use the GhostCorpNet organization name consistently in the document title, Open Graph site name, and Schema.org organization name.
+- Removed the personal LinkedIn profile URL from the public organization `sameAs` metadata.
+- Removed a third-party Cloudflare Worker page-view beacon whose hostname contained a personal-name-derived slug. This also disables that specific page-view beacon; no replacement analytics endpoint was configured because no GhostCorp-branded endpoint was verified.
+- GitHub accepted the website commit. The updated homepage was fetched again and verified to contain none of the removed Worker slug or personal LinkedIn URL.
+- Remaining identity exposure: the GitHub repository owner URL still uses the existing personal-account login. Moving repositories to a GhostCorp organization requires an organization destination and owner-controlled transfer; no transfer or repository rename has been performed.
+- This is a website identity/privacy cleanup, not completion of the full GhostCorp platform. Production backend hosting, live integrations, Quest 3 validation, and end-to-end business automation remain subject to the existing blocked/not-verified status above.
+
+
+
+## Current verification and cross-project reconciliation (2026-11-30)
+
+- Retrieved the latest scheduled GitHub Actions run for this backend: run [46473155258](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46473155258), commit `f4f14d1512d31c562f41e7b1236bafb836b0f236`, completed successfully on 2026-11-30. The workflow's test step, backend container build, and persistent-data `/health` smoke test all passed. This verifies the repository build and test environment, not a production host deployment.
+- Reconciled the separate public VR repository `ghostcorpnet-site`: the existing `/vr/` experience includes a Three.js headquarters scene, immersive WebXR entry, controller rays, left-stick locomotion, right-stick snap turns, teleport interaction, department navigation, a local developer workbench, and a browser task-submission UI. The page also loads `vr/world-connection.js` for live-data polling.
+- Updated `vr/README.md` in `ghostcorpnet-site` (commit `b571f3e65920c3932b961e03e6f1f64c9f280811`) to correct its stale "live feed offline" section and document the current snapshot/fallback behavior, task-inbox limits, private Command Center gate, and Quest 3 validation gaps.
+- The checked-in `vr/live-data.json` snapshot generated at 2026-11-30 17:46 UTC reports 24,629 leads, 23 leads today, 203 of 298 ideas built, 1,190 outreach events sent, and 1,374 micro-drafts. These are publisher-supplied counters from the snapshot, not independently reconciled customer or accounting records. The same snapshot reports two orders and $0 gross verified revenue as of 2026-11-29.
+- The VR Worker `/vr-task` endpoint accepts and stores bounded task submissions in KV; it does not execute them or prove that a bot replied. A private fleet consumer remains necessary.
+- **Still not verified deployed:** the FastAPI business backend, private owner session bridge from VR, persistent autonomous worker fleet, production database cutover, real Quest 3 device performance, native Quest package, fiat/crypto settlement, and owner payout workflow.
+- **Next implementation gates:** (1) connect the deployed owner-authenticated backend to the VR Action Center; (2) add a private, durable consumer for the Worker VR task inbox with idempotent handoff to the existing governed queue; (3) run a real Quest 3 test matrix; (4) finish the synthetic migration manifest and backup/restore checks before any separately approved data migration. Keep paid spend at $0 and retain approval gates for external actions and money movement.
