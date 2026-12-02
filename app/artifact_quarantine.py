@@ -359,7 +359,7 @@ class ArtifactQuarantine:
         for row in rows:
             item = dict(row)
             item["risk_flags"] = json.loads(item["risk_flags"])
-            item["review_required"] = True
+            item["review_required"] = item["status"] == "QUARANTINED"
             item["automatic_release"] = False
             result.append(item)
         return result
