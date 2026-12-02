@@ -89,6 +89,7 @@ class ArtifactQuarantine:
         self._lock = threading.RLock()
         self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=10)
         self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.execute("PRAGMA busy_timeout=10000")
         self.conn.execute("""CREATE TABLE IF NOT EXISTS quarantined_artifacts (
             artifact_id TEXT PRIMARY KEY,
@@ -414,11 +415,11 @@ class ArtifactQuarantine:
                     (artifact_id, artifact["sha256"], artifact["status"],
                      decision, actor.strip(), now),
                 )
-                self.conn.execute(
+                updated = self.conn.execute(
                     "UPDATE quarantined_artifacts SET status=? WHERE artifact_id=? AND status='QUARANTINED'",
                     (decision, artifact_id),
                 )
-                if self.conn.total_changes < 1:
+                if updated.rowcount != 1:
                     raise ArtifactPolicyError("artifact review state changed concurrently")
                 self.conn.commit()
                 return {
