@@ -103,6 +103,30 @@ class ArtifactQuarantine:
             status TEXT NOT NULL,
             created_at INTEGER NOT NULL
         )""")
+        self.conn.executescript("""
+        CREATE TABLE IF NOT EXISTS artifact_review_decisions (
+            decision_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            artifact_id TEXT NOT NULL UNIQUE,
+            artifact_sha256 TEXT NOT NULL,
+            previous_status TEXT NOT NULL,
+            decision TEXT NOT NULL CHECK(
+                decision IN ('REJECTED', 'APPROVED_FOR_MANUAL_EXPORT')
+            ),
+            actor TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            FOREIGN KEY (artifact_id) REFERENCES quarantined_artifacts(artifact_id)
+        );
+        CREATE TRIGGER IF NOT EXISTS artifact_review_decisions_no_update
+        BEFORE UPDATE ON artifact_review_decisions
+        BEGIN
+            SELECT RAISE(ABORT, 'artifact review decisions are immutable');
+        END;
+        CREATE TRIGGER IF NOT EXISTS artifact_review_decisions_no_delete
+        BEFORE DELETE ON artifact_review_decisions
+        BEGIN
+            SELECT RAISE(ABORT, 'artifact review decisions are immutable');
+        END;
+        """)
         self.conn.commit()
 
     @staticmethod
@@ -338,3 +362,89 @@ class ArtifactQuarantine:
             item["automatic_release"] = False
             result.append(item)
         return result
+
+
+    def decide(self, artifact_id, decision, actor="owner_admin"):
+        """Record one immutable owner decision; never release or export a file."""
+        if decision not in {"REJECTED", "APPROVED_FOR_MANUAL_EXPORT"}:
+            raise ArtifactPolicyError("unsupported artifact review decision")
+        if not isinstance(actor, str) or not actor.strip() or len(actor) > 120:
+            raise ArtifactPolicyError("invalid review actor")
+        if not isinstance(artifact_id, str) or not re.fullmatch(r"gca_[a-f0-9]{32}", artifact_id):
+            raise ArtifactPolicyError("invalid artifact identity")
+
+        with self._lock:
+            self.conn.execute("BEGIN IMMEDIATE")
+            try:
+                existing = self.conn.execute(
+                    "SELECT * FROM artifact_review_decisions WHERE artifact_id=?",
+                    (artifact_id,),
+                ).fetchone()
+                if existing:
+                    if existing["decision"] != decision:
+                        raise ArtifactPolicyError("terminal review decision cannot be changed")
+                    self.conn.rollback()
+                    return {
+                        "artifact_id": artifact_id,
+                        "decision": existing["decision"],
+                        "previous_status": existing["previous_status"],
+                        "status": existing["decision"],
+                        "artifact_sha256": existing["artifact_sha256"],
+                        "actor": existing["actor"],
+                        "created_at": existing["created_at"],
+                        "idempotent": True,
+                        "automatic_release": False,
+                        "export_performed": False,
+                    }
+
+                artifact = self.conn.execute(
+                    "SELECT sha256,status FROM quarantined_artifacts WHERE artifact_id=?",
+                    (artifact_id,),
+                ).fetchone()
+                if not artifact:
+                    raise LookupError("quarantined artifact not found")
+                if artifact["status"] != "QUARANTINED":
+                    raise ArtifactPolicyError("artifact is not awaiting its first review decision")
+
+                now = int(self.clock())
+                self.conn.execute(
+                    """INSERT INTO artifact_review_decisions
+                       (artifact_id,artifact_sha256,previous_status,decision,actor,created_at)
+                       VALUES(?,?,?,?,?,?)""",
+                    (artifact_id, artifact["sha256"], artifact["status"],
+                     decision, actor.strip(), now),
+                )
+                self.conn.execute(
+                    "UPDATE quarantined_artifacts SET status=? WHERE artifact_id=? AND status='QUARANTINED'",
+                    (decision, artifact_id),
+                )
+                if self.conn.total_changes < 1:
+                    raise ArtifactPolicyError("artifact review state changed concurrently")
+                self.conn.commit()
+                return {
+                    "artifact_id": artifact_id,
+                    "decision": decision,
+                    "previous_status": artifact["status"],
+                    "status": decision,
+                    "artifact_sha256": artifact["sha256"],
+                    "actor": actor.strip(),
+                    "created_at": now,
+                    "idempotent": False,
+                    "automatic_release": False,
+                    "export_performed": False,
+                }
+            except Exception:
+                self.conn.rollback()
+                raise
+
+    def decision_history(self, artifact_id):
+        """Return decision metadata only; never expose stored paths or file bytes."""
+        if not isinstance(artifact_id, str) or not re.fullmatch(r"gca_[a-f0-9]{32}", artifact_id):
+            raise ArtifactPolicyError("invalid artifact identity")
+        with self._lock:
+            rows = self.conn.execute(
+                """SELECT artifact_id,artifact_sha256,previous_status,decision,actor,created_at
+                   FROM artifact_review_decisions WHERE artifact_id=? ORDER BY decision_id""",
+                (artifact_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
