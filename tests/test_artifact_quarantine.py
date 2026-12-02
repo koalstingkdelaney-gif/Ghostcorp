@@ -236,7 +236,7 @@ def test_decision_ledger_rows_are_immutable(tmp_path):
             (artifact["artifact_id"],),
         )
     quarantine.conn.rollback()
-    with pytest.raises(Exception, match="immutable"):
+    with pytest.raises(sqlite3.IntegrityError, match="immutable"):
         quarantine.conn.execute(
             "DELETE FROM artifact_review_decisions WHERE artifact_id=?",
             (artifact["artifact_id"],),
