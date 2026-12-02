@@ -172,3 +172,79 @@ def test_inspector_classifies_real_binary_signatures(payload, suffix, expected):
     from app.artifact_quarantine import _inspect_bytes
 
     assert _inspect_bytes(payload, "sample" + suffix)["detected_type"] == expected
+
+
+def _quarantine_review_fixture(tmp_path):
+    _, workspace, quarantine, root, _ = setup_quarantine(tmp_path)
+    artifact = root / workspace["workspace_id"] / "review.txt"
+    artifact.write_text("synthetic review fixture", encoding="utf-8")
+    result = quarantine.quarantine(workspace["workspace_id"], "review.txt")
+    return quarantine, result
+
+
+@pytest.mark.parametrize("decision", ["REJECTED", "APPROVED_FOR_MANUAL_EXPORT"])
+def test_owner_review_decision_is_recorded_once_without_releasing_artifact(tmp_path, decision):
+    quarantine, artifact = _quarantine_review_fixture(tmp_path)
+
+    result = quarantine.decide(artifact["artifact_id"], decision, actor="owner_admin")
+
+    assert result["decision"] == decision
+    assert result["previous_status"] == "QUARANTINED"
+    assert result["status"] == decision
+    assert result["artifact_sha256"] == artifact["sha256"]
+    assert result["idempotent"] is False
+    assert result["automatic_release"] is False
+    assert result["export_performed"] is False
+    assert quarantine.list()[0]["status"] == decision
+    history = quarantine.decision_history(artifact["artifact_id"])
+    assert len(history) == 1
+    assert history[0]["artifact_sha256"] == artifact["sha256"]
+    assert "stored_name" not in history[0]
+    assert "artifact_name" not in history[0]
+
+
+def test_repeated_same_decision_is_idempotent_and_does_not_append_history(tmp_path):
+    quarantine, artifact = _quarantine_review_fixture(tmp_path)
+
+    first = quarantine.decide(artifact["artifact_id"], "REJECTED")
+    second = quarantine.decide(artifact["artifact_id"], "REJECTED")
+
+    assert first["idempotent"] is False
+    assert second["idempotent"] is True
+    assert first["created_at"] == second["created_at"]
+    assert len(quarantine.decision_history(artifact["artifact_id"])) == 1
+
+
+def test_terminal_artifact_decision_cannot_be_changed(tmp_path):
+    quarantine, artifact = _quarantine_review_fixture(tmp_path)
+    quarantine.decide(artifact["artifact_id"], "REJECTED")
+
+    with pytest.raises(ArtifactPolicyError, match="cannot be changed"):
+        quarantine.decide(artifact["artifact_id"], "APPROVED_FOR_MANUAL_EXPORT")
+
+
+def test_decision_ledger_rows_are_immutable(tmp_path):
+    quarantine, artifact = _quarantine_review_fixture(tmp_path)
+    quarantine.decide(artifact["artifact_id"], "REJECTED")
+
+    with pytest.raises(Exception, match="immutable"):
+        quarantine.conn.execute(
+            "UPDATE artifact_review_decisions SET actor='tampered' WHERE artifact_id=?",
+            (artifact["artifact_id"],),
+        )
+    quarantine.conn.rollback()
+    with pytest.raises(Exception, match="immutable"):
+        quarantine.conn.execute(
+            "DELETE FROM artifact_review_decisions WHERE artifact_id=?",
+            (artifact["artifact_id"],),
+        )
+    quarantine.conn.rollback()
+
+
+def test_decision_rejects_unknown_artifact_and_invalid_decision(tmp_path):
+    quarantine = ArtifactQuarantine(str(tmp_path / "empty.db"))
+
+    with pytest.raises(ArtifactPolicyError, match="unsupported"):
+        quarantine.decide("gca_" + "a" * 32, "PUBLISHED")
+    with pytest.raises(LookupError, match="not found"):
+        quarantine.decide("gca_" + "a" * 32, "REJECTED")
