@@ -197,6 +197,8 @@ def test_owner_review_decision_is_recorded_once_without_releasing_artifact(tmp_p
     assert result["automatic_release"] is False
     assert result["export_performed"] is False
     assert quarantine.list()[0]["status"] == decision
+    assert quarantine.list()[0]["review_required"] is False
+    assert quarantine.list()[0]["automatic_release"] is False
     history = quarantine.decision_history(artifact["artifact_id"])
     assert len(history) == 1
     assert history[0]["artifact_sha256"] == artifact["sha256"]
