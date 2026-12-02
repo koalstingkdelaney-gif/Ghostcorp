@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import stat
 
 import pytest
@@ -227,7 +228,7 @@ def test_decision_ledger_rows_are_immutable(tmp_path):
     quarantine, artifact = _quarantine_review_fixture(tmp_path)
     quarantine.decide(artifact["artifact_id"], "REJECTED")
 
-    with pytest.raises(Exception, match="immutable"):
+    with pytest.raises(sqlite3.IntegrityError, match="immutable"):
         quarantine.conn.execute(
             "UPDATE artifact_review_decisions SET actor='tampered' WHERE artifact_id=?",
             (artifact["artifact_id"],),
