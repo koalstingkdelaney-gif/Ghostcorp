@@ -39,5 +39,5 @@ into the immutable decision record.
 
 Unit tests cover both decision outcomes, idempotency, terminal-state
 immutability, hash preservation, invalid decisions and unknown artifacts.
-CI must pass before this work is treated as verified. No malware scanner,
+GitHub Actions run [46869600156](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46869600156) passed on code commit `25a475a9afa9957738eff60679b8aa20090565bc`: 202 tests passed (one non-fatal Starlette/httpx deprecation warning), backend container build passed, and persistent-data `/health` smoke test passed. This verifies CI code/build behavior only, not production deployment or real artifact scanning. No malware scanner,
 automatic release, automatic export, or deletion workflow is added here.
