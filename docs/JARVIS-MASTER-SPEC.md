@@ -581,3 +581,63 @@ GhostCorp may collect limited metadata to operate accounts, personalize device e
 3. Every metadata field has a documented purpose, source, sensitivity class, retention period, access policy, and deletion behavior.
 4. Default analytics are pseudonymous and aggregate; identifiable access is exceptional, permissioned, and audited.
 5. Privacy controls and notices accurately reflect actual collection behavior. No feature is marked implemented until code, tests, and deployed configuration are verified.
+
+
+## 13. Tenant vaults, agent wallets, and memory custody
+
+### Vault architecture
+Each tenant receives a logically and cryptographically isolated Vault. The founding GhostCorp owner Vault is private and owner-controlled. A Vault is a set of separated services and key domains, not a single shared database or an unrestricted AI-accessible folder.
+
+The Vault contains distinct compartments:
+1. **Memory Vault:** tenant-owned agent memories, working context, approved knowledge, embeddings, version history, retention rules, export and deletion controls. Memory access is scoped by tenant, agent, project and purpose.
+2. **Secrets Vault:** API credentials, service tokens, signing credentials and integration secrets. Secrets are encrypted, never returned in logs or ordinary prompts, and exposed to workloads only through short-lived, narrowly scoped grants.
+3. **Wallet Vault:** wallet metadata, public addresses, chain/network identifiers, key custody references, policy configuration and transaction history. Private keys and seed phrases are never stored in plaintext, Git, ordinary agent memory, logs or analytics.
+4. **Treasury and Ledger Vault:** append-only accounting records for deposits, withdrawals, transfers, fees, refunds, allocations, pending settlements and reconciliations. Every entry has asset, network, amount, timestamp, source, destination, status and provenance. Simulated, pending, provider-confirmed and settled balances are distinct.
+5. **Business Records Vault:** contracts, invoices, customer and supplier records, tax documents and operational records, each with its own access and retention policy.
+6. **Audit Vault:** tamper-evident records of access, policy decisions, wallet creation, signing requests, approvals, key rotation, exports and administrative changes. Audit access is separately permissioned.
+
+### Tenant and owner isolation
+- Vaults are tenant-isolated at the API, database, object-storage, encryption-key, vector-search, cache, queue, backup, analytics and audit layers.
+- Tenant members can administer their own Vault only within their role grants. They cannot discover or access the founding owner's Vault, dashboards, keys, memories, ledgers or private agents.
+- The founding owner has owner-level control of the GhostCorp Vault. Owner privileges do not grant access to other tenants' private Vaults without an explicit lawful support or consent workflow.
+- Support staff and AI agents receive no standing blanket access. Break-glass access, if implemented, must be narrowly scoped, time-limited, justified, notified and audited.
+- Backups preserve tenant separation and encryption. Restore tests must prove that one tenant's restore cannot expose another tenant's records.
+
+### Private wallet creation and custody
+- Support generation of self-custody wallets for supported chains and networks where lawful and technically available. A wallet can be private in the sense of tenant-controlled keys and restricted disclosure; public blockchains still expose transaction data and addresses to observers.
+- Prefer established, audited wallet/key-management libraries and supported hardware-backed or managed key custody where available. Use per-tenant keys, envelope encryption, rotation, recovery design and documented threat models.
+- The system must clearly distinguish a self-custody wallet, a custodial account, a smart-contract wallet, an exchange account and an internal ledger balance. Never call an internal balance a blockchain wallet.
+- Never place seed phrases or private keys in prompts, agent memory, logs, source control, browser storage or ordinary application databases. Provide encrypted backup/recovery with user-controlled recovery material and clear loss-of-key warnings.
+- Wallet generation does not inherently require personal identity verification on every network. Do not require personal KYC merely to create a locally controlled keypair where not legally required. However, do not bypass identity checks, sanctions screening, licensing, or provider terms where they apply.
+- AI agents may create wallet proposals and, under a tenant's explicit policy, generate scoped wallets through approved signing infrastructure. Key creation and signing must be isolated from general agent execution environments.
+- Agents must never receive unrestricted raw private keys. Prefer policy-enforced signing services that validate chain, asset, destination, amount, contract, fee ceiling, nonce, rate limits and allowlists before signing.
+- High-risk actions (external transfers, contract approvals, bridge operations, key export, recovery changes, treasury sweeps and policy changes) require human approval by default. Low-risk actions may be automated only within explicit per-agent and per-wallet limits.
+- Include transaction simulation where available, chain/network validation, replay protection, destination screening where legally required, spending caps, velocity limits, emergency pause, revocation and key-rotation procedures.
+- No automatic movement of customer funds, owner funds or tenant treasury assets outside the configured authorization policy. No agent may expand its own permissions or approve its own privileged transfer.
+
+### AI-available financial and business tools
+- Maintain a provider-neutral integration catalogue. Each integration records whether it is API-accessible, agent-compatible, free or paid, available by region, custodial or non-custodial, identity requirements, supported assets/networks, limits, fees, uptime, terms, licensing and last verification date.
+- Prefer documented APIs, open standards, self-hostable tools and providers that explicitly permit automated business or agent use. A website being publicly accessible does not mean its terms permit bots or automated transactions.
+- Separate tools into read-only research, wallet creation, quote/estimation, transaction preparation, signing, broadcast, fiat on/off-ramp, custody and accounting categories. Grant each agent only the categories it needs.
+- Use public chain data and non-custodial wallet functionality where available without KYC, while clearly stating that public-chain activity is not anonymous. Do not claim privacy or anonymity that the underlying chain does not provide.
+- Fiat payment processors, exchanges, custodians, banking services and regulated ramps may require business verification, beneficial-owner information, sanctions checks or other compliance steps. If a provider requires these, mark it blocked pending legitimate onboarding; never fabricate identities, use another person's identity, evade controls or misrepresent the business.
+- If a provider is not genuinely agent-accessible, lacks a documented API, prohibits automation, or requires unavailable credentials, label it unsupported or owner-action-required. Do not simulate a successful connection.
+- Free-first policy: no paid service, transaction, subscription, API usage or network fee may incur owner spending without explicit budget authorization. On-chain transactions may have unavoidable network fees even when wallet software is free.
+
+### Permissions and operational model
+- Define granular grants such as memory.read, memory.write, secrets.use:<integration>, wallet.create, wallet.view, transaction.prepare, transaction.sign:<policy>, transaction.broadcast, ledger.read, ledger.propose, and vault.admin.
+- Grants are scoped by tenant, agent, wallet, asset, chain, amount, destination, time window and purpose. Default deny; short-lived grants; immediate revocation.
+- Separate proposer, approver and signer roles. An agent must not approve its own transaction or change the policy governing its own authority.
+- Public demo spaces may expose only owner-approved wallet addresses or sanitized activity summaries. Never expose seed phrases, private keys, balances, transaction details, memory contents or controls by default.
+- Provide a human-readable activity feed showing which agent requested what action, under which policy, what was approved or denied, and the resulting transaction identifier when broadcast.
+- Support tenant export, backup, recovery, retention and deletion. Legal financial-record retention obligations may limit deletion and must be explained.
+
+### Acceptance criteria
+1. Automated cross-tenant tests prove that tenant A cannot read, infer, search, export or restore tenant B's Vault data, keys, wallet metadata, memories or ledgers.
+2. Secret scanning and runtime tests prove that seed phrases, private keys and service secrets never enter source control, prompts, ordinary memory, logs or analytics.
+3. Wallet creation, signing and broadcasting are separate capabilities with independently testable policy gates.
+4. Tests reject unauthorized destinations, chains, assets, amounts, fees, expired grants, replayed requests and self-approved privileged transfers.
+5. Ledger balances reconcile against supported chain/provider observations and clearly label unconfirmed or simulated amounts.
+6. The integration catalogue records verified agent-accessibility, identity requirements, terms, costs and last-checked dates. Unsupported providers are not represented as connected.
+7. Recovery, key rotation, emergency pause, tenant export and restore procedures are tested before production custody or funds are enabled.
+8. No production financial capability is marked implemented until security review, integration tests, operational monitoring and deployment verification are complete.
