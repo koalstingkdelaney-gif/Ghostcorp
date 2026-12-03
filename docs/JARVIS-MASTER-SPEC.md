@@ -310,3 +310,35 @@ These capabilities are integrated layers of the Earth digital twin and existing 
 - No facial recognition, person tracking, home-occupant identification, private camera access, security bypass, target recommendations or automated military decision support.
 - Public and private GhostCorp layers remain segregated. Agent access to research data is read-only by default; publication and external distribution require policy checks and owner approval.
 - Test zoom-dependent styling, classification accuracy, stale-source handling, privacy suppression, attribution, access control and removal workflows before release.
+
+
+## 8C. Satellite observation and Earth-from-orbit VR mode
+
+Satellite observation is a first-class view mode inside the existing Earth digital twin and Quest 3 experience. It must reuse the same geospatial layers, identity controls, provenance framework and streaming architecture rather than creating a separate satellite application.
+
+### Owner experience
+- Provide an immersive Earth-from-orbit mode with smooth transitions between planetary, orbital-observation, regional and street-level views.
+- Let the owner select available satellite-derived imagery and data layers by provider, sensor/product, region, observation date, resolution and update status.
+- Support side-by-side or time-slider comparison of available historical observations, including cloud/coverage indicators and acquisition timestamps.
+- Where reliable public metadata permits, show contextual information about the selected Earth-observation mission and sensor. Distinguish a satellite's published mission/orbit information from a live camera feed.
+- Provide a clear visual indication when imagery is a recent observation, an older archive image, a composite/mosaic, a forecast, or a simulation. Never present a processed composite as a live continuous view.
+- Keep controls usable with Quest controllers and hand interaction, with equivalent mobile/desktop controls and graceful lower-resolution fallbacks.
+
+### Data and access
+- Prioritize public, documented Earth-observation sources and services, including NASA GIBS/Earthdata, USGS Landsat, Copernicus Sentinel data services, NOAA satellite products and other sources whose access and reuse terms have been reviewed.
+- Use provider-approved APIs, tiles, catalogs and download services. Record license, attribution, spatial coverage, sensor/product, resolution, acquisition time, publication time, processing level, cloud cover where supplied, latency, update cadence and confidence.
+- Treat "near real time" as provider-defined and display the actual product latency. Many satellite products are snapshots or processed passes, not continuous video.
+- Do not imply access to restricted commercial, military, intelligence or government downlinks. Do not bypass credentials, subscriptions, encryption, geoblocks, quotas or provider controls.
+- Do not publish sensitive satellite tasking, collection plans, target monitoring, precise operational schedules or other non-public mission information. Any public orbital visualization must be limited to safe, already-public mission context and reviewed before release.
+- Cache and stream only within provider terms and approved storage/bandwidth limits. Preserve source attribution and provide a source link where allowed.
+
+### Technical and safety requirements
+- Implement a provider-neutral satellite catalog and imagery adapter that feeds versioned geospatial tiles into the Earth digital twin.
+- Use progressive texture loading, spatial tiling, level-of-detail, caching and adaptive resolution to meet Quest 3 and mobile performance budgets.
+- Store observation metadata separately from rendered textures so the UI can expose provenance and stale-data warnings.
+- Keep satellite imagery separate from public camera feeds, aerial imagery, modeled terrain and simulated views; label each source type explicitly.
+- Apply privacy and sensitive-site rules from the Earth digital twin. Do not use satellite imagery to identify people, infer private household routines, or produce targeting, intrusion or vulnerability guidance.
+- Tests must cover provider outages, delayed imagery, cloud-obscured scenes, mismatched timestamps, attribution, quota handling, stale-cache indicators, privacy filtering and low-bandwidth headset behavior.
+
+### Delivery milestone
+Add satellite catalog and one approved public imagery provider to the Earth digital twin's globe foundation; demonstrate a sourced, timestamped satellite layer in the existing Quest 3-compatible VR client before expanding to additional providers or claiming live satellite access.
