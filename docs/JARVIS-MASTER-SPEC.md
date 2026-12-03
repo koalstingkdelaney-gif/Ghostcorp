@@ -137,6 +137,61 @@ The virtual world is a first-class client and owner-facing control plane, not th
 - Quest performance, controller support, local model capability and headset compatibility must be tested on actual hardware.
 - A browser tab on a headset cannot be represented as a reliable 24/7 public server. Always-on customer services require a separately approved persistent host.
 
+## 8A. Earth digital twin — persistent evolving real-world planet
+
+The GhostCorp VR universe must include a geographically faithful, persistent digital twin of Earth. This is a core world system, not a separate map product or a decorative globe. It must integrate with the existing Three.js/WebXR experience and Jarvis services rather than creating a disconnected replacement.
+
+### Geographic foundation
+- Represent the whole globe using geospatial coordinates and a consistent geodetic reference system.
+- Stream terrain, bathymetry, coastlines, land cover, satellite/aerial imagery, roads, place names, building footprints and available 3D building geometry as independently versioned layers.
+- Use level-of-detail, spatial tiling, caching and progressive loading so Quest 3 and mobile clients render only nearby detail while retaining planetary scale.
+- Preserve a clear distinction between measured geometry, mapped geometry, inferred geometry and procedural visual fill. Never label estimated or generated detail as an exact real-world replica.
+- Support globe-scale navigation down to street-level exploration where source data and device performance permit.
+
+### Data source and provenance framework
+- Evaluate CesiumJS/3D Tiles and compatible terrain/imagery providers for global streaming; verify pricing, quotas, attribution and commercial-use terms before production use.
+- Evaluate OpenStreetMap for roads, places and building footprints, with required ODbL attribution and share-alike obligations assessed for derived databases.
+- Evaluate NASA GIBS/Earthdata, USGS, NOAA, Copernicus/Sentinel and other authoritative public datasets for imagery, weather, hazards, land cover, oceans and environmental observations.
+- Each ingested dataset must record provider, license, attribution, coverage, resolution, observation time, publication time, update cadence, processing version, confidence and expiration/staleness.
+- Respect API quotas, provider terms, privacy rules, takedown requests and data residency requirements. No scraping or access-control circumvention.
+
+### Evolving-world update engine
+- Run scheduled and event-driven ingestion jobs with bounded retries, idempotency, checksums, schema validation and quarantine for malformed or suspicious data.
+- Publish changes as versioned geospatial tiles and time-stamped events; retain historical snapshots and provenance so the world can be replayed and compared across dates.
+- Update fast-changing layers (weather, selected hazards and satellite observations) at the cadence of their actual source products; update slower layers (buildings, roads, land cover and elevation) when verified source revisions arrive.
+- Provide temporal controls: current available observations, historical playback, before/after comparison and clearly labeled forecast/simulation layers.
+- Show data freshness and uncertainty in the UI. Never claim live or real-time updates when source feeds are delayed or unavailable.
+- Preserve stable object identifiers where source systems provide them; reconcile edits, removals and conflicting sources through explicit versioning rather than destructive overwrites.
+
+### Simulation and realism
+- Add physically plausible day/night, sun position, seasons, cloud/weather visualization, water and environmental simulations as separate layers.
+- Distinguish observed conditions, official forecasts, historical reconstructions and Jarvis-generated hypothetical simulations.
+- Ecosystem, vegetation, erosion, flood, fire and urban-growth simulations must expose model assumptions and uncertainty and must not overwrite observed Earth data.
+- No simulated people, traffic, wildlife or events may be presented as verified live observations.
+
+### Privacy, safety and access
+- Reproduce public geography and appropriately licensed public-facing structures; do not infer or expose private interiors, household routines, personal identities or sensitive facility details.
+- Owner-only GhostCorp facilities and business overlays must be separate, encrypted, access-controlled layers and must never be embedded in public Earth tiles.
+- Public visitors may explore approved public layers and spaces but cannot discover or enter private business locations, data, agent controls or treasury systems.
+- Respect sensitive-site generalization, provider restrictions, local laws and privacy requests.
+
+### Quest 3 and performance
+- Treat the headset as a streaming client, not the authoritative database or 24/7 server.
+- Use spatial streaming, frustum/visibility culling, adaptive resolution, occlusion, asset caching and graceful fallback to lower detail.
+- Keep a mobile/desktop map mode for administration and data inspection.
+- Verify WebXR performance and controller/navigation behavior on the actual Quest 3; do not claim headset compatibility based solely on desktop tests.
+
+### Earth digital twin delivery milestones
+1. Globe foundation: coordinate system, globe navigation, terrain/imagery source adapter, attribution and provenance.
+2. Local high-detail pilot: a bounded test region with roads, buildings and terrain; validate source accuracy and Quest performance.
+3. Global coverage: progressive world-scale terrain, imagery, labels, roads and available building footprints/3D structures.
+4. Living layers: weather, day/night, satellite observations, environmental and hazard layers with explicit timestamps.
+5. Temporal Earth: historical snapshots, change detection, playback and comparison.
+6. Simulation layer: separately labeled climate/ecosystem/urban scenarios with uncertainty.
+7. Persistent integration: Jarvis world services, agent activities, owner-only GhostCorp overlays, public-space boundaries and operational monitoring.
+
+Definition of done for each layer: source and license approved, geographic accuracy assessed, freshness displayed, update pipeline tested, performance budget met on target devices, privacy boundaries tested, and rollback to a previous dataset version demonstrated.
+
 ## 9. Revenue and growth
 
 Build a lawful idea-to-product pipeline: research real customer problems, score opportunities, create requirements, prototype, test, review licenses, prepare pricing and launch only after owner approval. Measure actual conversion, costs, retention, support burden and net revenue. Reinvestment is limited by realized available funds and explicit treasury policy. Do not promise passive income or guaranteed profit.
@@ -184,9 +239,12 @@ Before implementation, inspect current main branches, latest CI, open pull reque
 - Quest/desktop capability detection, model cache and actual inference test.
 - Explicit network/privacy modes and model failover rules.
 
-### Phase 6 — GhostCorp OS and VR integration
+### Phase 6 — GhostCorp OS, VR and Earth digital twin
 - Shared identity and APIs.
 - Private command center, agent roster, approvals and operational dashboards.
+- Integrate the Earth digital twin as the persistent geographic foundation of the existing VR universe.
+- Deliver globe foundation, then a measured local high-detail pilot, then progressive global layers and versioned updates.
+- Add weather/environment observations, temporal history and clearly separated simulations.
 - Persistent world state and native VR controls.
 - Quest hardware tests and graceful degraded modes.
 
