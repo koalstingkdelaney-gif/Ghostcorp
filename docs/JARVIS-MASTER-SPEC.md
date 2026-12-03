@@ -1,0 +1,217 @@
+# Jarvis — Master System Specification
+
+**Status:** canonical target specification; implementation must be tracked separately.
+**Purpose:** define Jarvis as GhostCorp's first-party, model-independent AI operating system and governed autonomous workforce.
+
+## 1. Product definition
+
+Jarvis is not a chat wrapper. It is the orchestration, memory, execution, governance and operator interface for GhostCorp. It must coordinate the existing GhostCorp backend, website, VR environment, business workflows and future operating-system modules through stable, documented APIs. Build on the existing repositories; do not create duplicate replacement products.
+
+Jarvis must be useful in stages: a reliable owner-controlled assistant first, then supervised tools, bounded autonomous workers, and finally a federated agent network. No stage may be represented as deployed until its code, tests, configuration and runtime evidence exist.
+
+## 2. Owner goals and hard constraints
+
+- Free-first operation. Default personal/paid-provider spend cap is USD $0 until revenue or explicit owner authorization.
+- No assumed owner computer, dedicated server, physical hardware, paid API credits or always-on host. Existing hosted resources, GitHub, Wi-Fi-connected devices and Quest 3 are the starting constraints.
+- Model-provider independence: support local/open-weight models and optional external providers behind interchangeable adapters. No silent cloud fallback in local-only mode.
+- Private business operations are owner-only. Public games/community spaces must not expose business data, private agent controls, customer records, financial records or secrets.
+- Third-party compute is opt-in only. Every host/contributor must explicitly consent, see resource limits and data handling, receive a revocable scoped identity, and be removable without disrupting GhostCorp's core.
+- Do not bypass identity verification, account ownership, provider onboarding, payment authorization, contracts, rate limits or third-party consent.
+- Never place credentials, private keys, tokens, customer personal data or payment-card data in Git.
+- No agent may silently spend, contact customers, publish, sign terms, change payout details, move money or deploy production changes.
+- Report planned, implemented, tested, configured, deployed and verified-live states distinctly. Never claim sentience, 24/7 uptime, revenue or external connections without evidence.
+
+## 3. System architecture
+
+### 3.1 Control plane
+- Owner authentication and session management.
+- Policy engine and capability registry.
+- Mission planner, task scheduler and durable queue.
+- Agent registry, roles, lifecycle and workload governance.
+- Approval inbox, global pause/kill switch and audit journal.
+- Health, readiness, resource and deployment status.
+
+### 3.2 Intelligence plane
+- Provider-neutral model gateway and model registry.
+- Task-to-model routing by capability, privacy class, latency, quality and cost.
+- Local inference adapter with explicit local-only enforcement.
+- Optional remote-provider adapters, disabled unless configured and approved.
+- Prompt/context construction, structured outputs, tool-call validation and independent result checks.
+- Evaluation harness, regression sets and quality/cost telemetry.
+
+### 3.3 Memory and knowledge plane
+- Owner preferences and durable instructions.
+- Business knowledge and operating records.
+- Repository/code/architecture knowledge.
+- Research sources with provenance, timestamps, licenses and confidence.
+- Per-agent private working memory and shared, explicitly publishable knowledge.
+- Persistent world state and event history.
+- Searchable vector plus relational/document storage, with retention, export, deletion, backup and restore controls.
+- Memory writes must be attributable, scoped, versioned and auditable. Secrets and sensitive customer/financial data must not be embedded in general-purpose model context.
+
+### 3.4 Execution plane
+- Typed tools with JSON schemas, input validation and output limits.
+- Agent-specific isolated workspaces.
+- Artifact quarantine, inspection, scanning and owner review.
+- Sandboxed code execution with resource, filesystem and network restrictions.
+- Durable jobs with leases, retries, idempotency and dead-letter handling.
+- Signed workload manifests, per-agent quotas and revocation.
+- Human approval gates for irreversible or high-impact operations.
+
+### 3.5 Interfaces
+- Private web command center on ghostcorpnet.com.
+- Native immersive VR client for Quest 3, plus desktop/mobile fallback.
+- Developer workbench, task console, agent roster, memory explorer, approvals, model fleet and operations dashboards.
+- Voice interface as an optional client capability, not a privileged security boundary.
+- Consistent APIs and identity across web, VR and future clients.
+
+## 4. Agent workforce
+
+Initial departments:
+1. Executive/strategy
+2. Research/intelligence
+3. Engineering/QA
+4. Security/privacy
+5. Infrastructure/reliability
+6. Product/design/creative
+7. Sales/CRM
+8. Marketing/content
+9. Customer support/community
+10. Commerce/operations
+11. Finance/treasury
+12. Legal/compliance operations
+13. VR/world operations
+14. Data/analytics
+15. Learning/documentation
+
+Every agent has a stable ID, declared role, owner, goals, permitted tools, data scope, model policy, memory namespace, resource quota, lifecycle state, audit identity and revocation path. Agents can collaborate through explicit task handoffs and scoped artifacts, not unrestricted shared access.
+
+Agent lifecycle states include INITIALIZING, WORKING, SLEEPING, DREAMING, PAUSED and REVOKED. Dream/simulation outputs are untrusted proposals. They enter review and cannot self-approve production changes.
+
+Large populations must use persistent agent profiles and a scheduler that time-slices a bounded number of model instances. Do not imply that millions of agents each run an independent model or that software agents are conscious.
+
+## 5. Model strategy
+
+- Start with one small, useful model that fits the available runtime; benchmark before adding models.
+- Maintain a model catalogue with exact revision, license, source, hash, format, capabilities, context size, hardware requirements, download size and status.
+- Distinguish discovered, approved, downloaded, loaded, tested and ready models.
+- Verify hashes and licenses before use.
+- Route private workloads only to approved local or explicitly authorized providers.
+- Keep local-only mode network-isolated from inference providers.
+- Use provider adapters so models can be replaced without rewriting agents or tools.
+- Cache/download only within owner-approved storage and bandwidth policy.
+- No promise of unlimited free model usage. Respect provider terms, quotas and attribution.
+
+## 6. Security and governance
+
+- Deny by default; least privilege; short-lived scoped credentials.
+- Separate owner, agent, contributor, customer and public identities.
+- Strong owner authentication; CSRF/origin protections for browser sessions.
+- Secrets manager or private runtime environment only.
+- Tenant/division and agent-level data isolation.
+- Signed artifacts and workload manifests; content hashes and provenance.
+- SSRF defenses, safe URL validation, dependency/license review and malware scanning.
+- Sandboxed execution with no default secrets, host filesystem or outbound network.
+- Approval gates for spend, publication, outreach, legal acceptance, payout changes, financial movement and production deployment.
+- Append-only audit events, tamper-evident records where feasible, and emergency global pause.
+- Contributor compute: explicit enrollment, transparent CPU/GPU/storage/network/time caps, no access to private business data, revocation and safe uninstall.
+
+## 7. GhostCorp business and treasury capabilities
+
+Jarvis may research, draft, analyze, reconcile and prepare business actions. External side effects remain governed:
+- Customer payments may use supported fiat methods and optional crypto rails without requiring customers to own crypto wallets.
+- Any fiat-to-crypto conversion, treasury allocation, custody, exchange, refunds and owner USD distributions require compliant, provider-supported integrations and owner-approved configuration.
+- Owner identity cannot be bypassed where law or provider rules require verification.
+- The ledger must distinguish simulations, pending events, provider-confirmed events and settled funds.
+- No private keys or custody secrets in model prompts or repository files.
+- Marketing, calls, SMS and email remain disabled until consent, compliance, provider configuration and explicit activation are verified.
+
+## 8. VR and virtual operating environment
+
+The virtual world is a first-class client and owner-facing control plane, not the only server. It includes the futuristic corporate headquarters, spaceship departments, connected business city, development/research sandbox, dream realm and isolated public social/game spaces.
+
+- Persistent world/agent state lives in a durable backend or explicitly scoped local store.
+- VR is a native WebXR/Quest experience with desktop/mobile fallbacks.
+- Owner-only business zones require verified owner sessions and server-side authorization; hiding a portal is not security.
+- Public spaces are isolated from private business systems.
+- Quest performance, controller support, local model capability and headset compatibility must be tested on actual hardware.
+- A browser tab on a headset cannot be represented as a reliable 24/7 public server. Always-on customer services require a separately approved persistent host.
+
+## 9. Revenue and growth
+
+Build a lawful idea-to-product pipeline: research real customer problems, score opportunities, create requirements, prototype, test, review licenses, prepare pricing and launch only after owner approval. Measure actual conversion, costs, retention, support burden and net revenue. Reinvestment is limited by realized available funds and explicit treasury policy. Do not promise passive income or guaranteed profit.
+
+## 10. Existing foundation to reuse
+
+The backend repository already contains foundations documented in README and docs/STATUS.md: FastAPI service, SQLite persistence/audit, $0 spend governor, durable agent queue, division/machine-agent registry, local model gateway adapter, agent-world profiles/lifecycle, workspaces, workload governance, artifact quarantine, simulated ledger, customer/product workflows and tests. The website repository contains a Three.js/WebXR environment and developer workbench. These are foundations, not proof that a complete Jarvis runtime is deployed.
+
+Before implementation, inspect current main branches, latest CI, open pull requests and current status documents in both repositories. Preserve working architecture and migrate only through tested, reviewable changes.
+
+## 11. Delivery roadmap
+
+### Phase 0 — Inventory and safety baseline
+- Reconcile current backend and website code, docs, tests, CI, deployments and blockers.
+- Produce one canonical capability registry with status and evidence.
+- Threat-model owner, agent, contributor, public and customer boundaries.
+- Confirm no secrets or unsafe defaults are introduced.
+
+### Phase 1 — Jarvis kernel
+- Create a clean internal package for policy, typed tool registry, planner, task state machine, model router, memory interfaces and audit events.
+- Define stable API contracts and schemas.
+- Connect the kernel to the existing durable queue and lifecycle registry.
+- Add deterministic unit/integration tests and replayable task traces.
+
+### Phase 2 — Useful owner assistant
+- Owner-authenticated chat/command interface.
+- Project/repository context retrieval with citations/provenance.
+- Read-only research and diagnostics tools.
+- Draft-only code changes, reports and task plans.
+- User-visible task status, pause and cancellation.
+
+### Phase 3 — Supervised engineering agent
+- Isolated workspaces and artifact quarantine.
+- Sandboxed tests/builds with bounded resources.
+- Branch-based changes and pull requests; no automatic production merge.
+- CI verification and rollback evidence.
+
+### Phase 4 — Governed multi-agent workforce
+- Department agents, scoped memories, task handoffs and scheduler.
+- Quotas, lease recovery, retries, dead letters and evaluation.
+- Owner approval queue and auditable external-action adapters.
+
+### Phase 5 — Model independence and local runtime
+- Model catalogue, local inference proof and provider adapters.
+- Quest/desktop capability detection, model cache and actual inference test.
+- Explicit network/privacy modes and model failover rules.
+
+### Phase 6 — GhostCorp OS and VR integration
+- Shared identity and APIs.
+- Private command center, agent roster, approvals and operational dashboards.
+- Persistent world state and native VR controls.
+- Quest hardware tests and graceful degraded modes.
+
+### Phase 7 — Business operations and federated compute
+- Customer, commerce, finance and treasury adapters under provider/legal gates.
+- Opt-in contributor portal and signed, isolated node workloads.
+- External nodes limited to non-sensitive jobs; no private business data or secrets.
+- Measured availability, cost and resilience before scaling.
+
+### Phase 8 — Continuous improvement
+- Research/licensing intake, benchmark suite, release pipeline, backups, restore drills, incident response and capability catalogue expansion.
+- Each new idea must integrate into the existing platform where appropriate, not spawn a disconnected duplicate.
+
+## 12. Definition of done
+
+A capability is not complete until:
+1. Requirements and threat model are documented.
+2. Code is integrated into the existing architecture.
+3. Unit, integration and security tests are added and run.
+4. CI evidence is recorded.
+5. Permissions, audit events, limits and failure behavior are tested.
+6. Documentation and status are updated.
+7. Deployment is verified separately from code completion.
+8. Owner-facing behavior is observable and reversible.
+
+## 13. First engineering milestone
+
+Deliver the Jarvis kernel as a small, testable internal package integrated with the existing FastAPI backend and durable queue. The first vertical slice must accept an owner-authenticated mission, validate policy and tool permissions, create a durable task, route to a configured model adapter (or return a truthful unavailable state), record an audit trail, and expose task status/cancellation. Default to read-only tools and $0 spend. No external side effects in this milestone.
