@@ -273,3 +273,40 @@ A capability is not complete until:
 ## 13. First engineering milestone
 
 Deliver the Jarvis kernel as a small, testable internal package integrated with the existing FastAPI backend and durable queue. The first vertical slice must accept an owner-authenticated mission, validate policy and tool permissions, create a durable task, route to a configured model adapter (or return a truthful unavailable state), record an audit trail, and expose task status/cancellation. Default to read-only tools and $0 spend. No external side effects in this milestone.
+
+
+## 8B. Public observation, facility overlays and country capability intelligence
+
+These capabilities are integrated layers of the Earth digital twin and existing GhostCorp VR client. They must not become a private-camera surveillance network, a targeting database or a source of operational military intelligence.
+
+### Public camera directory
+- Provide a searchable, globally extensible directory of public, lawfully accessible camera feeds: municipal traffic cameras, public webcams, weather cameras, environmental monitoring and other feeds intentionally published for public viewing.
+- Use official APIs, documented embed endpoints or provider-approved links. Do not bypass authentication, paywalls, rate limits, access controls, geoblocks or technical restrictions; do not discover or expose unsecured private CCTV.
+- Store source owner, original URL, geographic precision, permitted use, license/terms, live-versus-delayed status, last successful check, update cadence and attribution.
+- Respect takedown requests, retention rules, privacy law and provider terms. Do not record, archive or redistribute footage unless the source explicitly permits it.
+- Mark feeds unavailable or stale when checks fail. Never label a feed live without a current verified signal. Where a feed could expose private residences or identifiable people, omit it or use a privacy-preserving official view.
+- Camera pins appear only at useful zoom levels and must not reveal sensitive camera positions or coverage angles.
+
+### Subtle global facility and property styling
+- At planetary and regional zoom, keep outlines hidden or extremely faint to avoid clutter. Increase visibility progressively at neighborhood and property zoom levels.
+- Use a restrained green outline for ordinary mapped civilian buildings, public-facing community facilities and ordinary urban areas; use a restrained red outline for publicly documented government facilities. Include a legend and accessible non-color labels so meaning is not color-only.
+- Classify from reliable public records and licensed geospatial datasets. Every feature stores source, classification rationale, last-verified date and confidence. Uncertain classifications remain uncolored or explicitly marked unknown.
+- Do not infer ownership, occupancy, household identity, private activity or sensitive function from imagery. Do not expose private interiors or household routines.
+- Sensitive military, intelligence, nuclear, emergency-response and critical-infrastructure sites require safety review and source-policy review. Do not publish precise security perimeters, entrances, guard positions, camera coverage, access routes, vulnerabilities or other details that could facilitate intrusion or attack. Where appropriate, generalize or suppress the location at property zoom.
+- Publicly accessible government offices may be represented as ordinary public-facing facilities; a government label must not imply that a location is a military target or reveal non-public operations.
+
+### Country-level defense and military capability research
+- Maintain country profiles based on attributable, lawfully accessible sources: official defense budgets and white papers, parliamentary records, procurement announcements, manufacturer releases, reputable journalism, academic research, arms-transfer records and established research institutes.
+- Cover strategic, non-operational categories such as land, air, naval, cyber policy at a high level, space capabilities, logistics, industrial capacity, personnel estimates where publicly reported, broad equipment classes, modernization programs and defense expenditure.
+- For equipment and weapons programs, report only public, strategic-level facts: broad category, public designation where appropriate, country, program status (announced, funded, ordered, delivered, retired or uncertain), public reporting date and source confidence. Do not provide site-specific inventories, real-time readiness, deployment locations, targeting data, operational schedules, exploitable weaknesses, or tactical instructions.
+- Separate confirmed facts, official claims, independent estimates, allegations and analysis. Whistleblower reporting may be considered only when lawfully published by a credible source and independently corroborated; do not ingest stolen private datasets, classified material, credentials or unlawfully obtained operational documents. Do not reproduce sensitive details merely because they have leaked.
+- Every claim must retain citations, publication date, source type, confidence, competing accounts and an explicit unknown/withheld state. Absence of public evidence must never be represented as proof that a capability does not exist.
+- Any country comparison must be a transparent, multidimensional assessment rather than a simplistic absolute ranking. Publish the methodology, weighting, data gaps, uncertainty ranges and sensitivity analysis. Keep economic capacity, defense spending, industrial base, personnel, broad force structure, technology, logistics and sustainment as separate dimensions; do not equate spending or equipment counts with combat effectiveness.
+- Show historical snapshots and trend changes, not unsupported claims of current battlefield strength. Refresh only when source data changes and display each dataset's as-of date.
+- Require editorial review for high-impact claims, corrections workflow, source archive and audit trail. Commercial use of third-party datasets requires license review; for example, SIPRI states that commercial use of its arms-transfer data requires authorization.
+
+### Safety and governance gates
+- Treat this system as public-interest research and geographic context, not an operational command-and-control or targeting tool.
+- No facial recognition, person tracking, home-occupant identification, private camera access, security bypass, target recommendations or automated military decision support.
+- Public and private GhostCorp layers remain segregated. Agent access to research data is read-only by default; publication and external distribution require policy checks and owner approval.
+- Test zoom-dependent styling, classification accuracy, stale-source handling, privacy suppression, attribution, access control and removal workflows before release.
