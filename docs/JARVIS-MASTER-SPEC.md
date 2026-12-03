@@ -463,3 +463,46 @@ GhostCorp is one shared persistent world platform. Members join the existing wor
 - Verify tenant creation, owner recovery, role changes, invitation revocation, agent revocation, data export/deletion and audit trails.
 - Run performance and compatibility tests for phone, desktop and Quest; test degraded 2D mode and low bandwidth.
 - Launch with a small number of isolated tenants and bounded quotas, then scale based on measured security, reliability, support and infrastructure costs. Do not represent a multi-tenant feature as production-ready until isolation tests and deployment evidence pass.
+
+
+## 8F. Adaptive immersive rendering and network-aware device optimization
+
+The shared universe must prioritize the most immersive experience each member's device can reliably deliver. The platform automatically detects supported capabilities and continuously adapts presentation quality to maintain stable frame pacing, responsive interaction and reliable connectivity. VR is the flagship experience where supported; 2D/mobile clients remain fully useful entry points.
+
+### Device and capability detection
+- Detect the client class and actual supported capabilities at runtime: headset/VR versus desktop, tablet or phone; browser and WebXR support; graphics API/features; GPU tier where safely exposed; CPU/memory constraints where available; display resolution and refresh rate; controller/hand-tracking support; audio capabilities; available storage and relevant codec support.
+- Use feature detection and measured performance rather than trusting user-agent strings or assuming a device model guarantees a capability.
+- Explain optional permissions and request only what is necessary. Do not fingerprint users or collect persistent hardware identifiers. Store only coarse capability profiles needed for performance and compatibility.
+- Provide an in-world diagnostics panel showing detected device class, active quality tier, frame-rate target, current render resolution, network quality estimate, selected streaming mode and any active fallback.
+
+### Network quality measurement and adaptation
+- Measure application-level connection quality using safe, privacy-preserving telemetry: round-trip latency, jitter, packet loss where observable, throughput estimates, connection stability and recent asset/API request performance.
+- Do not assume Wi-Fi signal strength or access to router RSSI is available to a browser. Use device-provided signal information only where the operating system explicitly exposes it with permission; otherwise report measured network performance, not invented Wi-Fi bars.
+- Distinguish local Wi-Fi signal quality from internet path performance and server-side congestion when the data supports that distinction.
+- Continuously adapt texture/mesh streaming, asset prefetch distance, level-of-detail, shadow/reflection quality, draw distance, crowd density, audio bitrate, video resolution, update frequency and optional effects to measured conditions.
+- Use hysteresis and smoothing to avoid rapid quality oscillation. Prioritize interaction latency, stable frame pacing and safety-critical UI over visual effects.
+- Cache permitted assets locally and progressively load scenes; support low-bandwidth mode, reconnect recovery and graceful offline/limited-connectivity behavior.
+- Never silently change privacy, account, business-security or simulation-integrity settings as part of performance optimization.
+
+### Rendering quality and immersion tiers
+- Define hardware-agnostic quality tiers such as Adaptive, Performance, Balanced and Visual, with per-feature controls and an accessible manual override.
+- The default Adaptive mode selects the highest sustainable quality for the current device, scene complexity and network conditions, and automatically backs off before interaction becomes unstable.
+- In VR, preserve the headset's supported refresh/frame pacing target, low motion-to-photon latency and comfort. Reduce nonessential scene complexity before compromising head tracking or input responsiveness.
+- Use foveation only when supported by the runtime and permitted by the platform; never assume eye tracking is available or enabled.
+- Use occlusion culling, frustum culling, instancing, level-of-detail, spatial partitioning, asynchronous asset loading and bounded active-agent simulation to keep large cities usable.
+- Scale population visuals by distance and available compute. Nearby interactions remain responsive; distant inhabitants may be represented by lightweight animation or aggregate simulation rather than full independent model inference.
+- Keep world simulation and authoritative state on approved backend services. A headset is a client, not a server or trusted authority.
+
+### Adaptive streaming and session continuity
+- Stream geospatial tiles, building assets, interiors, avatars and audio according to current view, movement direction, user permissions, cache state and network budget.
+- Use resumable requests, bounded retries, integrity checks and cache versioning. Avoid downloading an entire planet or city before the user can enter the world.
+- Preserve session state across quality changes, brief disconnects and transitions between VR and 2D clients.
+- Ensure the same tenant authorization and privacy rules apply across all devices and fallback modes.
+
+### Testing and acceptance
+- Maintain a real device/browser compatibility matrix including Quest 3 and representative Android/iOS phones, tablets and desktop browsers.
+- Test at multiple bandwidth, latency, jitter, packet-loss and disconnection profiles, plus low-memory and thermally constrained devices.
+- Measure frame-time percentiles, dropped frames, interaction latency, time-to-first-scene, asset load failures, reconnect time and battery/thermal impact where measurable.
+- Verify that Adaptive mode improves or preserves interaction stability under load, avoids oscillation, and recovers visual quality when conditions improve.
+- Test manual override, reduced-motion/accessibility options, privacy-safe telemetry, no-device-fingerprinting behavior and secure fallback.
+- Do not claim peak performance on every device; publish tested support tiers and measured results. Roll out adaptive optimization only after automated tests and actual target-device validation.
