@@ -355,3 +355,60 @@ Add satellite catalog and one approved public imagery provider to the Earth digi
 - Do not enable facility-level target scoring, attack planning, surveillance tasking or recommendations to approach, enter or disrupt a site.
 - Provide a clear distinction between public facility facts and GhostCorp's own simulation layers; simulated or AI-generated summaries must never appear as verified facility activity.
 - Profile ingestion must use lawful public sources, respect source terms and takedown/correction requests, preserve citations and audit history, and require review before publishing high-impact claims.
+
+
+## 8D. Global business atlas, geospatial news, walkable cities and inhabited-world simulation
+
+These are integrated capabilities of the same Earth digital twin and persistent GhostCorp VR universe. They must extend the existing website, backend, world data model and WebXR client rather than create disconnected products.
+
+### Global business and place atlas
+- Build a globally extensible directory of businesses and public-facing places from lawful, licensed, attributable sources such as official business registries, open geospatial datasets, business-owner submissions and approved provider APIs.
+- Each place record may include verified public name, category, public address/location, public-facing description, published services, website/contact links, source, last-verified date, opening hours where reliably sourced, and confidence.
+- Distinguish registered entities, operating storefronts, public facilities, online-only businesses, closed businesses and unverified listings. Do not imply that a directory is exhaustive or current where source coverage is incomplete.
+- Respect source licenses, API terms, privacy, corrections and removal requests. Do not scrape restricted directories or expose private home addresses, personal phone numbers or non-public business records.
+- Render business markers and labels by zoom level to avoid global clutter. At street/property scale, link each listing to the correct building footprint only when the geospatial match is sufficiently reliable; otherwise show an approximate or unplaced status.
+- Allow owners and authorized representatives to submit corrections and claim public business profiles through verified workflows. Do not allow agents or users to alter official facts without provenance and review.
+
+### Geospatial news and media layer
+- Support news feeds from lawful public feeds, publisher APIs and licensed providers, with publisher attribution, article URL, publication/update time, and correction/removal handling.
+- Geocode two separate concepts: (1) the publisher's newsroom/headquarters or bureau location, and (2) the real-world event location described by an article. Never pin a story to a publisher's building merely because that organization reported it.
+- Event locations must include a geocoding confidence and source basis. Use city/neighborhood-level placement when the precise location is unknown, disputed, sensitive or unsafe; do not fabricate street-level precision.
+- News pins may appear above the relevant building or area at appropriate zoom levels, with a city-level feed view and a clear link to the source article. Multiple reports about one event should be clustered and deduplicated without erasing differing accounts.
+- Distinguish verified reporting, publisher claims, opinion, live blog updates, official statements and unverified breaking reports. Show timestamps and stale-feed indicators; do not present old reports as live.
+- Avoid exposing victims' private residences, shelters, schools, medical locations or other sensitive locations. Apply heightened review to conflict, crime, disasters and reports involving vulnerable people.
+
+### Walkable and interactive city environments
+- Support continuous navigation from globe to region, neighborhood, street and building scale, with walking locomotion and accessible alternatives in the Quest 3 and desktop/mobile clients.
+- Use licensed building footprints, available 3D geometry, street networks, terrain and public-space datasets. Preserve provenance and distinguish measured geometry, mapped geometry, inferred geometry and procedural visual reconstruction.
+- Make public streets, parks, plazas and other public spaces explorable where data and rights permit. Support contextual interactions such as place information, public services, business listings, public art and approved community content.
+- Buildings may be entered only where there is a lawful public-access basis, licensed/authorized interior content, or a clearly labeled procedural interior that does not claim to reproduce the real private interior.
+- Do not reconstruct private homes, private rooms, restricted government interiors or secure commercial spaces from inference, leaked data or surveillance. For inaccessible structures, use an exterior-only view, a generic clearly labeled interior, or an explicit unavailable state.
+- Support business-owner and public-institution contributions with verification, moderation, licensing and revocation workflows. Interior submissions must not expose private people, security controls or confidential information.
+- Provide a meaningful fallback when a building has no interior data; never generate a fictional interior and present it as a factual replica.
+
+### Inhabitants, players and AI population
+- Create a scalable inhabited-world simulation using a bounded pool of active AI agents, persistent agent profiles, schedules and event-driven simulation. Do not attempt to run a separate always-on model for every real-world resident.
+- Population representation is synthetic and aggregate by default. Do not track or infer the real-time location, identity, home, routine or behavior of actual residents.
+- AI inhabitants must be visibly labeled as AI and have stable, scoped identities, declared roles, permissions, memory boundaries, resource quotas and revocation. They may work, socialize, travel or perform simulated activities only within policy and the simulation rules.
+- Human participants are actual consenting players with account controls, privacy settings, moderation, reporting and the ability to leave or hide their presence. Never fabricate a player's identity, clone a private person, or imply a synthetic character is a real resident.
+- The world may offer explicit population modes: AI simulation, consenting player presence, and mixed mode. Visual cues and profile labels must make the distinction clear.
+- A real building's occupancy must never be inferred from synthetic agents or game activity. Simulated activity is not evidence of real-world people or events.
+- Public areas and private GhostCorp business zones remain strictly separated. Public inhabitants and players cannot access owner-only offices, customer records, treasury, agent controls or private operations.
+
+### Multiverse and branching realities
+- Build a multiverse framework as a first-class world-system architecture, connected to the same navigation and identity layer but isolated by universe and simulation branch.
+- The baseline Earth digital twin is the evidence-backed reference universe. Alternate universes are explicitly labeled fictional, hypothetical, historical reconstruction, speculative simulation or user-created world.
+- Support independent universe IDs, branch/version lineage, world rules, time scales, physics/environment profiles, maps, populations, assets, event histories and permissions.
+- Allow portals and transitions between universes with explicit context about whether the destination is a separate simulation, a historical scenario, a creative world or a forked timeline. Never blend fictional changes into the factual Earth layer.
+- Support branching and merging of compatible simulation state with conflict handling, snapshots, rollback and provenance. Merging must never overwrite the reference Earth or silently merge private data between universes.
+- Permit user-created worlds, AI-proposed world branches and collaborative universes under moderation, safety rules, licensing checks and owner-defined resource limits.
+- Scale universes through instancing, spatial partitioning, level-of-detail, time-sliced agents and demand-based compute. Avoid claims of infinite universes, infinite compute or unlimited simultaneous inhabitants.
+- The creative design can be cosmically expansive, but simulation rules, data provenance, resource budgets and privacy boundaries remain explicit and testable.
+
+### Acceptance tests and staged rollout
+- Verify business-place provenance, duplicate resolution, stale listings, correction workflows and geographic match confidence.
+- Verify news publisher/event location separation, source links, geocoding uncertainty, stale-feed handling and sensitive-location suppression.
+- Test globe-to-street navigation, Quest locomotion, building entry permissions, fallback interiors and performance under low bandwidth.
+- Test AI/player identity labels, consent, privacy boundaries, agent quotas, public/private world isolation and population scaling.
+- Test universe isolation, branch lineage, time controls, rollback, portal permissions and prevention of fictional data contaminating the reference Earth.
+- Roll out in stages: one measured pilot city; verified businesses and news locations; public-space walking; a small set of authorized interiors; a bounded AI population; then isolated multiverse prototypes. Expand only after source quality, safety and Quest performance are demonstrated.
