@@ -412,3 +412,54 @@ These are integrated capabilities of the same Earth digital twin and persistent 
 - Test AI/player identity labels, consent, privacy boundaries, agent quotas, public/private world isolation and population scaling.
 - Test universe isolation, branch lineage, time controls, rollback, portal permissions and prevention of fictional data contaminating the reference Earth.
 - Roll out in stages: one measured pilot city; verified businesses and news locations; public-space walking; a small set of authorized interiors; a bounded AI population; then isolated multiverse prototypes. Expand only after source quality, safety and Quest performance are demonstrated.
+
+
+## 8E. Shared persistent universe, member-owned businesses and universal access
+
+GhostCorp is one shared persistent world platform. Members join the existing world and create their own independent business environments inside it; they do not need to create or host a separate VR universe. The platform must support multiple independent owners and tenants while preserving strict isolation.
+
+### Shared world and member onboarding
+- Provide a public onboarding path for people to join the shared GhostCorp universe from supported devices, subject to age, safety, service availability and account requirements.
+- A new member receives a personal workspace and business tenant within the shared universe. They can create a business, configure its public presence, build private offices/departments, add products/services, configure their own AI agents and invite collaborators.
+- Members can explore public areas, public business storefronts and approved demonstrations without being granted access to another member's private systems.
+- Existing world infrastructure, common public spaces, shared geography, public directories and public community features are reused. Members do not create duplicate planets or separate VR worlds merely to operate a business.
+- Offer a guided setup flow with clear steps, defaults and free-tier limits; do not promise free unlimited hosting, inference, storage or bandwidth.
+
+### Visible but non-usable owner bots
+- GhostCorp owner bots may appear in designated public demonstration or shared work areas with visible AI identification and clear descriptions of their public-facing roles.
+- Other members may observe approved public activity and read explicitly public status summaries, but cannot message, command, assign work to, impersonate, reconfigure, inspect private memory, access private tools, or consume the quotas/resources of owner bots.
+- Observation must be an explicit read-only capability enforced by backend authorization, not merely a disabled UI button. Private prompts, memory, customer data, internal plans, financial information, credentials and sensitive operational traces remain hidden.
+- The owner controls which agents, activities, status fields and demonstrations are public. Default to minimal disclosure and allow immediate revocation.
+- Member-owned agents are separate identities under that member's tenant and cannot inherit the owner's bot permissions, credentials, memory or tools.
+
+### Tenant-owned business and agent operations
+- Each member business receives a tenant ID, owner identity, isolated database/data namespace, file storage scope, secrets scope, agent registry, memory namespace, audit trail, quotas, billing/treasury configuration and approval policies.
+- Every request and background job must be authorized against tenant, user, role, resource and action. Enforce tenant isolation in the API, database queries, object storage, search/vector retrieval, caches, logs, queues, analytics, exports and backups.
+- Members can create and manage their own business profiles, storefronts, departments, virtual offices, products/services, staff/collaborators, agents, workflows and dashboards within their entitlements.
+- Member agents use only their owner's approved tools, data and compute budget. No cross-tenant memory, shared secrets, agent control or customer-data access.
+- Support member roles such as owner, administrator, staff, accountant, agent operator, collaborator and public visitor with least-privilege permissions and revocable invitations.
+- Each tenant can choose whether to expose a public storefront, public office, hiring/community area or public agent demonstration. Private operations remain private by default.
+- Provide per-tenant usage quotas, resource metering, spend caps, rate limits, abuse prevention, audit history, backups, export and deletion controls. Paid services or third-party provider costs require transparent disclosure and user authorization.
+- Business creation, payment processing, tax, identity verification and financial services must follow applicable law and provider requirements. Do not promise anonymity or bypass KYC, age, sanctions, tax, or contractual obligations.
+
+### Shared city and world ownership model
+- The shared Earth/city layer remains a common geographic foundation. A member's business is represented as an authorized tenant-owned overlay or leased virtual space anchored to a verified real-world location only with appropriate rights and permission.
+- Members may also create virtual-only properties and businesses in designated GhostCorp districts without claiming they exist in the physical world.
+- Prevent address squatting, impersonation, unauthorized property claims and misleading representations of real businesses through verification, moderation, dispute and takedown workflows.
+- A member's private rooms, records, agent workspaces and business controls must not be visible to neighboring tenants, public visitors or other businesses.
+- Shared public services such as directory search, public events and marketplace discovery expose only data explicitly published by the tenant.
+
+### Cross-device access and accessibility
+- Design for progressive access from modern phones, tablets, desktop/laptop browsers and supported VR headsets, including Meta Quest WebXR where compatible.
+- Provide a lightweight 2D interface for low-power devices and networks; progressively enhance to 3D city navigation and immersive VR where supported.
+- Use responsive controls, keyboard/touch/gamepad/VR input, accessibility options, localization and low-bandwidth modes.
+- Device capability detection must select a supported experience rather than blocking users who do not own a VR headset. Clearly document unsupported browsers, hardware requirements and feature differences.
+- The platform must not claim universal compatibility; maintain a tested device/browser matrix and graceful fallback for unsupported features.
+
+### Multi-tenant security and acceptance criteria
+- Threat-model cross-tenant access, insecure direct object references, cache leakage, vector-search leakage, queue/job confusion, shared storage, analytics, logs, backups, exports and agent tool execution.
+- Add automated tests proving Tenant A cannot read, modify, command, impersonate or spend Tenant B's resources, even by guessing identifiers or invoking APIs directly.
+- Add tests proving a public visitor can observe only approved owner-bot demonstrations and cannot interact with the owner's bots or retrieve private agent context.
+- Verify tenant creation, owner recovery, role changes, invitation revocation, agent revocation, data export/deletion and audit trails.
+- Run performance and compatibility tests for phone, desktop and Quest; test degraded 2D mode and low bandwidth.
+- Launch with a small number of isolated tenants and bounded quotas, then scale based on measured security, reliability, support and infrastructure costs. Do not represent a multi-tenant feature as production-ready until isolation tests and deployment evidence pass.
