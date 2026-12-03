@@ -506,3 +506,48 @@ The shared universe must prioritize the most immersive experience each member's 
 - Verify that Adaptive mode improves or preserves interaction stability under load, avoids oscillation, and recovers visual quality when conditions improve.
 - Test manual override, reduced-motion/accessibility options, privacy-safe telemetry, no-device-fingerprinting behavior and secure fallback.
 - Do not claim peak performance on every device; publish tested support tiers and measured results. Roll out adaptive optimization only after automated tests and actual target-device validation.
+
+
+## 8G. Privacy-preserving member metadata and identity context graph
+
+GhostCorp may collect limited metadata to operate accounts, personalize device experiences, secure sessions, support member-owned businesses and improve reliability. It must not create covert dossiers, infer sensitive traits or monitor people outside the platform.
+
+### Data minimization and purpose limitation
+- Every metadata field must have a documented purpose, lawful basis, source, sensitivity classification, retention period, access policy and deletion/export behavior before collection.
+- Collect only information necessary for a clearly stated feature. Prefer user-provided settings, coarse device capability signals and aggregated telemetry over precise identifiers or behavioral histories.
+- Explain collection in plain language at onboarding and at the point a new optional category is enabled. Provide granular opt-in controls where consent is the basis; refusing optional analytics must not block core account access.
+- Do not buy, scrape, enrich or combine brokered personal dossiers, leaked records, private messages, off-platform browsing histories or unrelated external datasets to profile members.
+- Do not infer or store sensitive traits such as health conditions, race/ethnicity, religion, sexual orientation, political beliefs, precise home/work routines or financial vulnerability for personalization, ranking, advertising or agent decisions.
+- Do not use facial recognition, biometric identification, emotion recognition, gait recognition, cross-device fingerprinting or covert location tracking. VR presence and movement data must remain session-scoped and minimized.
+
+### Permitted member metadata
+- Account and security: internal account identifier, user-selected display name/avatar, account creation and status, authentication events, active sessions, security alerts and recovery settings.
+- Preferences: user-selected language, accessibility options, content preferences, privacy settings, notification settings and chosen VR comfort controls.
+- Device compatibility: coarse device class, browser/runtime capabilities, graphics feature support, input capabilities and user-selected quality mode. Avoid persistent hardware serials and unique device fingerprints.
+- Performance telemetry: coarse latency, jitter, throughput estimate, rendering tier, frame-time aggregates, error counts and connection stability, retained only as long as needed for diagnostics and reliability.
+- Business membership: tenant IDs, business roles, invitations, authorized collaborators, public business profile fields and audit records of actions within that tenant.
+- Social participation: memberships, follows, friend connections, messages and presence only as explicitly enabled by the user, with controls to hide, block, mute, export and delete as appropriate.
+- Agent ownership: member-owned agent IDs, declared roles, permissions, resource quotas, task status and auditable actions. Private prompts and memory are not exposed to other members.
+- Public profile information: only fields deliberately published by the member, with preview and visibility controls.
+
+### Consent, access and lifecycle
+- Provide a privacy dashboard showing categories collected, purposes, retention periods, connected devices/sessions, authorized apps and agent access.
+- Allow members to inspect, correct, export and delete personal metadata, subject to clearly explained legal/security retention exceptions.
+- Provide account/session revocation, device sign-out, agent permission revocation and tenant collaborator removal.
+- Use role-based and tenant-scoped access controls. Staff and agents see only the minimum metadata needed for their assigned function; log administrative access.
+- Encrypt data in transit and at rest, separate identity data from public world content, apply least-privilege access, and avoid placing personal metadata in public geospatial tiles or model training contexts.
+- Use aggregated or de-identified metrics for platform analytics where feasible. Set minimum aggregation thresholds to reduce re-identification risk.
+- Establish incident response, breach notification, retention enforcement, deletion verification and periodic privacy/security reviews.
+
+### Agent use restrictions
+- Agents may use member metadata only for the member-authorized task and within the member's tenant. They may not infer sensitive traits, secretly score people, target people based on vulnerabilities, or share personal data across tenants.
+- Personalization should be transparent, explainable and controllable. Provide a reset option and a way to disable personalization.
+- Do not use metadata to make consequential decisions about employment, credit, housing, healthcare, insurance, education, legal status or access to essential services.
+- Public demonstrations and AI population simulations must use synthetic identities, not copies or inferred profiles of real people.
+
+### Acceptance criteria
+- Maintain a metadata inventory and field-level data dictionary with purpose, source, sensitivity, retention, access and deletion rules.
+- Test consent withdrawal, export, correction, deletion, tenant isolation, agent access scopes and administrative audit trails.
+- Test that sensitive traits and unauthorized external data are not collected or inferred.
+- Verify that performance telemetry is coarse, privacy-preserving and not used for cross-site/device tracking.
+- Do not launch a metadata category until its privacy review, user controls and retention/deletion implementation are verified.
