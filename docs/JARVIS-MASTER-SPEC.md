@@ -342,3 +342,16 @@ Satellite observation is a first-class view mode inside the existing Earth digit
 
 ### Delivery milestone
 Add satellite catalog and one approved public imagery provider to the Earth digital twin's globe foundation; demonstrate a sourced, timestamped satellite layer in the existing Quest 3-compatible VR client before expanding to additional providers or claiming live satellite access.
+
+
+### Government facility public-information profiles
+
+- Selecting a government facility in the Earth digital twin opens a structured public-information profile, not an operational dossier.
+- Profile fields may include official facility name, publicly documented agency/department, broad public purpose or statutory mission, publicly described services, official public contact or visitor information where appropriate, and the public source URLs supporting each field.
+- Summarize activities only from official public releases, published reports, public procurement/program records, legislative documents and reputable independently corroborated reporting. Distinguish an agency-wide mission from activities confirmed at that specific site; never infer that an agency-wide program is conducted at every facility.
+- Each fact carries source publisher, publication date, retrieval/verification date, confidence, and status labels such as official statement, independently corroborated reporting, disputed claim or unknown. Show corrections and conflicting accounts rather than silently resolving them.
+- If public sources do not establish what a particular facility does, say "not publicly confirmed" rather than guessing. Do not treat rumors, leaked classified/private records or unverified social posts as fact.
+- For sensitive government, military, intelligence, nuclear, emergency-response or critical-infrastructure locations, limit descriptions to broad publicly acknowledged mission and public-facing services. Exclude non-public operations, unit or asset inventories, deployment/readiness, schedules, personnel identities, security procedures, entrances, restricted access routes, vulnerabilities and precise operational boundaries.
+- Do not enable facility-level target scoring, attack planning, surveillance tasking or recommendations to approach, enter or disrupt a site.
+- Provide a clear distinction between public facility facts and GhostCorp's own simulation layers; simulated or AI-generated summaries must never appear as verified facility activity.
+- Profile ingestion must use lawful public sources, respect source terms and takedown/correction requests, preserve citations and audit history, and require review before publishing high-impact claims.
