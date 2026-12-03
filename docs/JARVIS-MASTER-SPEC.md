@@ -551,3 +551,33 @@ GhostCorp may collect limited metadata to operate accounts, personalize device e
 - Test that sensitive traits and unauthorized external data are not collected or inferred.
 - Verify that performance telemetry is coarse, privacy-preserving and not used for cross-site/device tracking.
 - Do not launch a metadata category until its privacy review, user controls and retention/deletion implementation are verified.
+
+
+## 12. Owner dashboard isolation and privacy-governed metadata
+
+### Owner-only dashboards and control surfaces
+- All GhostCorp founder/owner dashboards, command centers, analytics, treasury views, agent controls, server and infrastructure panels, customer records, audit consoles, backups, and operational logs are private to the owner identity by default.
+- Authorization is enforced server-side on every API, query, export, websocket, search, cache, file, and background-job path. Hiding navigation or relying on client-side route guards is not an access-control mechanism.
+- Other tenants and members may access only their own tenant dashboards and data according to explicit role grants. Cross-tenant reads, writes, discovery, aggregation, and inference are denied by default.
+- Public demonstrations may expose only owner-approved, sanitized status summaries or preselected agent activity. They must never expose private prompts, memory, tools, credentials, customer data, financial information, internal plans, control actions, or detailed audit records.
+- Owner bots remain owner-controlled. Tenant members cannot message, assign work to, invoke, inspect, or consume the resources of owner bots unless the owner explicitly publishes a separately scoped capability.
+- Support least-privilege roles, short-lived sessions, explicit grants, revocation, access review, immutable security audit events, and owner-visible access notifications for privileged actions.
+- Test direct-object-reference attacks, guessed identifiers, tenant-ID substitution, websocket authorization, search/vector retrieval, exports, background jobs, caches, storage URLs, backups, analytics, and log access. Tests must prove that a tenant cannot read another tenant's or the owner's private records.
+
+### Privacy-governed metadata collection
+- Collect only metadata necessary for stated platform purposes: account/session security, abuse prevention, reliability, product analytics, billing records where required, and user-requested features.
+- Prefer pseudonymous identifiers and aggregate reporting. Keep identity mapping separate from analytics datasets and restrict re-identification to explicitly authorized security or account-support workflows.
+- Permitted baseline fields may include tenant-scoped account IDs, role/permission changes, authentication and session timestamps, security events, coarse device/browser capability classes, application performance, coarse connection quality, feature interactions, consent state, and service usage needed for quotas.
+- Do not collect by default: passwords or authentication secrets in telemetry, private message contents, keystrokes, clipboard contents, unrelated browsing history, precise continuous location, biometric identifiers, sensitive personal traits, or inferred sensitive characteristics. Do not build covert personal dossiers or track people outside GhostCorp.
+- Explain each collection purpose, field category, retention period, sharing scope, and available controls in a clear privacy notice. Obtain consent where required and provide appropriate opt-out, access, correction, export, and deletion mechanisms subject to legal retention duties.
+- Apply data minimization, purpose limitation, encryption in transit and at rest, role-based access, tenant isolation, retention/deletion schedules, audit logging, and incident response. Do not retain raw event-level data indefinitely.
+- Agents and analytics services receive aggregated or minimized metadata by default. Access to identifiable records requires a documented purpose, narrow scope, explicit permission, and audit trail. Metadata must not silently expand an agent's permissions or be used for consequential profiling or automated eligibility decisions.
+- Do not use metadata to infer or classify protected or sensitive traits, determine a person's home/routine, or expose a person's real-world movements. Public-world presence must be opt-in and represented with the minimum precision needed for the feature.
+- Define separate schemas and retention policies for security logs, product analytics, billing/audit records, and public presence. Never combine them into a universal people-tracking profile.
+
+### Acceptance criteria
+1. Automated authorization tests demonstrate owner dashboard isolation across all listed access paths and tenant boundaries.
+2. A member account cannot discover the existence or contents of owner-only dashboard resources through UI, API errors, search, exports, caches, or analytics.
+3. Every metadata field has a documented purpose, source, sensitivity class, retention period, access policy, and deletion behavior.
+4. Default analytics are pseudonymous and aggregate; identifiable access is exceptional, permissioned, and audited.
+5. Privacy controls and notices accurately reflect actual collection behavior. No feature is marked implemented until code, tests, and deployed configuration are verified.
