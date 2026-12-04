@@ -52,6 +52,18 @@ Cloudflare Workers can still provide the narrow same-origin proxy after a separa
 - [ ] Webhook signature verification, idempotency, refunds, and reconciliation are tested before checkout is enabled.
 - [ ] Quest 3 browser, WebXR session, controllers, performance, and reconnect behavior are physically tested.
 
+## Cloudflare platform evidence checked 2026-12-04
+
+Cloudflare's current documentation confirms that FastAPI is supported on Python Workers and documents querying D1 from Python Workers. Therefore, a Cloudflare-native FastAPI deployment is technically plausible, but it still requires a deliberate port of the application's persistence layer to Worker bindings and a compatibility review of dependencies, transactions, filesystem use, startup behavior, and background work.
+
+Relevant official documentation:
+- FastAPI on Python Workers: https://developers.cloudflare.com/workers/languages/python/packages/fastapi/
+- Query D1 from Python Workers: https://developers.cloudflare.com/d1/examples/query-d1-from-python-workers/
+- Workers platform limits: https://developers.cloudflare.com/workers/platform/limits/
+- D1 free-plan limits: https://developers.cloudflare.com/d1/reference/faq/
+
+The documented Workers Free limit is 10 ms CPU time per invocation and 100,000 requests per day. D1 Free includes prototyping/experimenting with daily read/write and storage limits; reaching a daily limit blocks queries until the quota resets or the plan changes. This makes Cloudflare attractive for a carefully bounded API, but it is not unlimited compute or an unrestricted always-on AI worker host. Keep heavy jobs in a separately provisioned, durable worker runtime with strict spend controls.
+
 ## Current truthful status
 
 As of this document, no production backend host, persistent production volume, Cloudflare Worker route, production database, owner OAuth configuration, or Quest 3 end-to-end session has been verified. The existing Worker source is committed but not deployed. No customer-facing payment flow or autonomous worker fleet is claimed live.
