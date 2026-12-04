@@ -523,3 +523,16 @@ freshly rerun or independently reverified in this update.
 - The VR Worker `/vr-task` endpoint accepts and stores bounded task submissions in KV; it does not execute them or prove that a bot replied. A private fleet consumer remains necessary.
 - **Still not verified deployed:** the FastAPI business backend, private owner session bridge from VR, persistent autonomous worker fleet, production database cutover, real Quest 3 device performance, native Quest package, fiat/crypto settlement, and owner payout workflow.
 - **Next implementation gates:** (1) connect the deployed owner-authenticated backend to the VR Action Center; (2) add a private, durable consumer for the Worker VR task inbox with idempotent handoff to the existing governed queue; (3) run a real Quest 3 test matrix; (4) finish the synthetic migration manifest and backup/restore checks before any separately approved data migration. Keep paid spend at $0 and retain approval gates for external actions and money movement.
+
+
+## Synthetic Supabase migration rehearsal (2026-12-02)
+
+- Added a synthetic-only manifest using the existing fail-closed row mappers in `app/supabase_migration.py`.
+- The rehearsal covers valid division, machine-agent, task and audit-event mappings; it explicitly requeues a claimed synthetic task without carrying over lease hashes.
+- Negative fixtures count unknown status, missing foreign-key reference, malformed JSON and oversized payload rejection.
+- Canonical SHA-256 checksums are calculated over mapped synthetic fixtures. The returned report contains aggregate counts and checksums, not fixture payloads or credential values.
+- The command does not open SQLite, contact Supabase, export production records, or write to a database. `migration_ready` remains false.
+- Draft PR: https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/8
+- **Verified in CI:** GitHub Actions run [46869072872](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46869072872) completed successfully on code commit `7933795f56d855ad1e648509e0bde2ccd0ffe2ff`: 200 tests passed (one non-fatal Starlette/httpx deprecation warning), backend container build passed, and persistent-data `/health` smoke test passed. The subsequent PR-head commit `59c0acd6148bc985d46f3ac5de5a61deb62b4bdc` changes only this status documentation; the executable code and tests are identical to the CI-tested commit.
+- **Live inventory still NOT RUN:** the actual configured backend-host SQLite file has not been accessed. No production records have been read, copied, exported, or migrated.
+- Next: confirm CI, then verify encrypted backup/isolated restore. Only after those gates should a separate, owner-approved live dry-run plan be prepared. No import, dual-write, cutover, or credential rotation is authorized by this work.
