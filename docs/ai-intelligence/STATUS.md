@@ -27,3 +27,5 @@ Overall: **IN PROGRESS**. Current milestone: 1/2. This is a partial foundation, 
 - Opt-in device presence and owner-only heartbeat recency are implemented and locally tested using the existing contributor registry. This is not a hosting cluster, peer-to-peer network, or failover, and no real contributor devices or hosts were provisioned. See `docs/DEVICE-MESH.md`.
 
 - Scoped, expiring credentials and two scheduler adapters can trigger the existing advisory coordinator, with an upper bound of 30 active credentials and local concurrency tests. No provider accounts, scheduled tasks, servers, multi-host database, uptime guarantee or hosting cluster was provisioned. See `docs/SCHEDULED-TRIGGERS.md`.
+
+- A local-only optional Meshtastic serial test adapter and a stateless consent-based browser-advice API are implemented. Neither is deployed or connected to the public System Hub; no radio, over-the-air test, native device optimizer or automatic improvement is claimed. See `docs/MESHTASTIC-AND-OPTIMIZER.md`.

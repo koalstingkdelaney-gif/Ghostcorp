@@ -1,0 +1,2 @@
+# Optional, local radio pilot only. Review GPL-3.0-only licensing before distribution.
+meshtastic==2.7.11

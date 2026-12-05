@@ -1666,3 +1666,7 @@ from .collection_triggers import TriggerCredentials, build_collection_trigger_ro
 collection_trigger_credentials = TriggerCredentials(ai_registry)
 app.include_router(build_collection_trigger_router(collection_trigger_credentials, advisory_scheduler,
                                                    require_federation_admin, guard_mutation, ai_registry_actor))
+
+from .system_optimizer import build_optimizer_router
+
+app.include_router(build_optimizer_router())
