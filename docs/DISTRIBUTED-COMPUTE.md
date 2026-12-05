@@ -81,3 +81,7 @@ The existing backend already has a division registry, machine identities, a dura
 ## Local presence follow-up
 
 An optional manually started presence agent and owner-only heartbeat-recency view now reuse the contributor registry. They do not provide a peer-to-peer mesh, hosting, task execution or failover. The public contributor terms page is still absent; do not recruit third-party devices yet. See `docs/DEVICE-MESH.md` for consent, setup and verification boundaries.
+
+## Radio pilot follow-up
+
+A manually operated, default-off serial Meshtastic test adapter is available locally. It supports only two fixed signals and unauthenticated listening, with no automatic forwarding or background bridge. It needs owned, authorized radio hardware and a real pilot; see `docs/MESHTASTIC-AND-OPTIMIZER.md`.

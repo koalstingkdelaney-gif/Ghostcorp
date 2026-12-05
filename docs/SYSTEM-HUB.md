@@ -52,3 +52,7 @@ A native desktop auto-updater is not included in this phase. Native installers r
 | Process termination / disk cleanup | Not available |
 | PWA automatic updates | Supported service-worker flow; deployment verification pending |
 | Native desktop updates | Planned |
+
+## Advice endpoint follow-up
+
+A consent-required, stateless API for suggestions from browser-supplied connectivity, browser storage and latency observations exists locally. It does not optimize or inspect the device and the website has not been wired to it. See `docs/MESHTASTIC-AND-OPTIMIZER.md` for privacy, limitations and testing.
