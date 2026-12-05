@@ -14,6 +14,9 @@ from typing import Annotated
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 Text = Annotated[str, StringConstraints(min_length=1, max_length=200, strip_whitespace=True)]
@@ -38,14 +41,14 @@ class ProviderInput(StrictInput):
 class ModelInput(StrictInput):
     canonical_name: Text
     display_name: Text
-    provider_id: str | None = Field(default=None, max_length=36)
+    provider_id: str | None = Field(default=None, min_length=1, max_length=36)
     model_family: str | None = Field(default=None, max_length=200)
     model_version: str | None = Field(default=None, max_length=200)
     capabilities: list[Tag] = Field(default_factory=list, max_length=30)
     input_modalities: list[Tag] = Field(default_factory=list, max_length=20)
     output_modalities: list[Tag] = Field(default_factory=list, max_length=20)
     license_id: str | None = Field(default=None, max_length=200)
-    source_name: str | None = Field(default=None, min_length=1, max_length=200)
+    source_name: Text | None = None
     source_url: str | None = Field(default=None, max_length=2048)
 
     @field_validator("source_url")
@@ -57,10 +60,17 @@ class ModelInput(StrictInput):
 def validate_url(value):
     if value is None:
         return value
-    parsed = urlsplit(value)
-    if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
-            or parsed.query or parsed.fragment or any(c.isspace() for c in value)):
-        raise ValueError("URL must be HTTPS without credentials, query, or fragment")
+    try:
+        parsed = urlsplit(value)
+        # Accessing port validates malformed and out-of-range ports.
+        _ = parsed.port
+        valid = (value.startswith("https://") and parsed.hostname and not parsed.username
+                 and not parsed.password and not parsed.query and not parsed.fragment
+                 and not any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in value))
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ValueError("URL must be HTTPS without credentials, query, fragment, or control characters")
     return value
 
 
@@ -99,6 +109,25 @@ INSERT OR IGNORE INTO ai_registry_schema(version) VALUES (1);
 """
 
 
+class DuplicateCatalogEntry(Exception):
+    """A provider name or canonical model name already exists."""
+
+
+class PrivateValidationRoute(APIRoute):
+    """Avoid echoing submitted secrets or other private input in 422 responses."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def private_handler(request):
+            try:
+                return await handler(request)
+            except RequestValidationError:
+                return JSONResponse(status_code=422, content={"detail": "Invalid request"})
+
+        return private_handler
+
+
 class AIRegistry:
     def __init__(self, path: str):
         # Shared in-memory database is useful for tests; production needs a
@@ -125,8 +154,14 @@ class AIRegistry:
     def create_provider(self, data: ProviderInput, actor: str):
         ident, correlation = str(uuid.uuid4()), str(uuid.uuid4())
         with self.connection() as conn:
-            conn.execute("INSERT INTO ai_providers(id,name,provider_type,official_url) VALUES (?,?,?,?)",
-                         (ident, data.name, data.provider_type, data.official_url))
+            try:
+                conn.execute("INSERT INTO ai_providers(id,name,provider_type,official_url) VALUES (?,?,?,?)",
+                             (ident, data.name, data.provider_type, data.official_url))
+            except sqlite3.IntegrityError as exc:
+                if (exc.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE
+                        and "ai_providers.name" in str(exc)):
+                    raise DuplicateCatalogEntry from exc
+                raise
             self._audit(conn, actor, "provider.created", ident, correlation)
             return dict(conn.execute("SELECT * FROM ai_providers WHERE id=?", (ident,)).fetchone())
 
@@ -137,12 +172,18 @@ class AIRegistry:
         with self.connection() as conn:
             if data.provider_id and not conn.execute("SELECT 1 FROM ai_providers WHERE id=?", (data.provider_id,)).fetchone():
                 raise LookupError("provider not found")
-            conn.execute("""INSERT INTO ai_models(id,provider_id,canonical_name,display_name,model_family,
-                         model_version,capabilities,input_modalities,output_modalities,license_id)
-                         VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                         (ident, data.provider_id, data.canonical_name, data.display_name, data.model_family,
-                          data.model_version, json.dumps(data.capabilities), json.dumps(data.input_modalities),
-                          json.dumps(data.output_modalities), data.license_id))
+            try:
+                conn.execute("""INSERT INTO ai_models(id,provider_id,canonical_name,display_name,model_family,
+                             model_version,capabilities,input_modalities,output_modalities,license_id)
+                             VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                             (ident, data.provider_id, data.canonical_name, data.display_name, data.model_family,
+                              data.model_version, json.dumps(data.capabilities), json.dumps(data.input_modalities),
+                              json.dumps(data.output_modalities), data.license_id))
+            except sqlite3.IntegrityError as exc:
+                if (exc.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE
+                        and "ai_models.canonical_name" in str(exc)):
+                    raise DuplicateCatalogEntry from exc
+                raise
             if data.source_url:
                 conn.execute("INSERT INTO ai_model_sources(id,model_id,source_name,source_url) VALUES (?,?,?,?)",
                              (str(uuid.uuid4()), ident, data.source_name, data.source_url))
@@ -204,14 +245,14 @@ class AIRegistry:
 
 def build_router(registry, owner_gate, pause_gate, actor_for_request):
     router = APIRouter(prefix="/api/v1/ai", tags=["AI intelligence"],
-                       dependencies=[Depends(owner_gate)])
+                       dependencies=[Depends(owner_gate)], route_class=PrivateValidationRoute)
 
     @router.post("/providers", status_code=201)
     def create_provider(payload: ProviderInput, request: Request):
         pause_gate()
         try:
             return registry.create_provider(payload, actor_for_request(request))
-        except sqlite3.IntegrityError:
+        except DuplicateCatalogEntry:
             raise HTTPException(409, "provider already exists")
 
     @router.get("/providers")
@@ -234,7 +275,7 @@ def build_router(registry, owner_gate, pause_gate, actor_for_request):
             raise HTTPException(404, str(exc))
         except ValueError as exc:
             raise HTTPException(422, str(exc))
-        except sqlite3.IntegrityError:
+        except DuplicateCatalogEntry:
             raise HTTPException(409, "model already exists")
 
     @router.get("/models")

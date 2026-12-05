@@ -3,3 +3,7 @@
 ## 2026-12-05 — initial foundation
 
 Inspected backend `5db9905`, site `2a51e99`, GitHub PRs/workflows and selected official research. Added `app/ai_intelligence.py`, mounted its router in `app/main.py`, tests in `tests/test_ai_intelligence.py`, and this directory. Why: create a small auditable owner-only persistent catalog without implying discovery, model access or production approval. Local canonical test command: `.venv/bin/python -m pytest -q` — 207 passed, one warning; baseline 201 passed. No live source tests or deployments. Base commit above; current work's commit can be identified from `git log` containing this file, avoiding an impossible self-referential commit hash. Outstanding work: see STATUS and NEXT_STEPS.
+
+## 2026-12-05 — security and contributor follow-up
+
+Added AI-specific validation response redaction, explicit duplicate handling, URL and input validation, audit-failure rollback tests, and explicit Pydantic 2 requirement. Updated README, CONTRIBUTING.md, SECURITY.md, threat model and responsible discovery guidance. `.venv/bin/python -m pytest -q`: 215 passed, one upstream deprecation warning. No Docker, live service, security penetration test or deployment verification. Audit crawler DNS rebinding risk remains open; do not claim comprehensive SSRF protection.

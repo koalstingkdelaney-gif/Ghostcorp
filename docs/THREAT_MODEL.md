@@ -7,7 +7,11 @@ Prospect contact data, proposals, audit evidence, provider credentials
 ## Threats and controls
 - **SSRF via audit URLs** → scheme allowlist, DNS resolution checked against
   private/loopback/link-local/multicast/reserved ranges, redirects followed
-  manually with re-validation, size/timeout/content caps. Tested.
+  manually with re-validation, size/timeout/content caps. **Residual risk**:
+  validation and connection perform separate DNS lookups; rebinding or proxy
+  behavior can bypass validation. Restrict network egress; do not expose the
+  audit to untrusted users until connection-time IP enforcement is implemented
+  and tested, including TLS, redirects and proxy behavior.
 - **Spam / unlawful outreach** → this service sends nothing. Proposals are
   drafts; calling/SMS modules refuse by default and require documented
   consent even when enabled. Suppression (opt-out) list is imported first
@@ -18,8 +22,7 @@ Prospect contact data, proposals, audit evidence, provider credentials
   stores; `.env.example` carries placeholders; `.gitignore` excludes `.env`
   and databases.
 - **Duplicate / replayed work** → idempotency keys on jobs; unique email on
-  leads; audit log on every mutation.
-- **Kill switch** → `AGENCY_PAUSED=1` makes all mutating API endpoints
-  return 503; per-feature flags for calling/SMS/payments.
+  leads; audit coverage varies by operation; verify it per endpoint.
+- **Kill switch** → `AGENCY_PAUSED=1` blocks mutations that explicitly invoke the pause guard; per-feature flags for calling/SMS/payments.
 - **Data minimization** → only public business contact data already collected
   by the existing pipeline is imported, with source and collection time.
