@@ -1517,3 +1517,89 @@ def supabase_migration_preflight():
             "migration_ready": False,
             "note": "The remote count check failed; provider details were suppressed.",
         }
+
+
+// GhostCorp System Hub: consent-based installation inventory and update telemetry.
+from .system_hub import SystemHub
+system_hub = SystemHub(settings.db_path)
+
+
+class SystemHubRegisterIn(BaseModel):
+    display_name: str = Field(default="My device", max_length=80)
+    platform: str = Field(min_length=2, max_length=20)
+    app_version: str = Field(min_length=1, max_length=40)
+    channel: str = Field(default="stable", pattern=r"^(stable|beta)$")
+    consent: bool
+
+
+class SystemHubHeartbeatIn(BaseModel):
+    installation_id: str = Field(min_length=8, max_length=50)
+    state: str = Field(pattern=r"^(active|idle)$")
+    app_version: str = Field(min_length=1, max_length=40)
+
+
+@app.get("/api/system-hub/status")
+def system_hub_status():
+    return {
+        "service": "GhostCorp System Hub",
+        "available": True,
+        "mode": "web_first_install_registry",
+        "browser_optimizer": True,
+        "native_hardware_controls": False,
+        "automatic_web_updates": "service_worker",
+        "desktop_companion": "planned",
+        "telemetry": "explicit_opt_in",
+    }
+
+
+@app.post("/api/system-hub/installations/register")
+def system_hub_register(payload: SystemHubRegisterIn):
+    guard_mutation()
+    try:
+        result = system_hub.register(
+            display_name=payload.display_name, platform=payload.platform,
+            app_version=payload.app_version, channel=payload.channel,
+            consent=payload.consent,
+        )
+        store.log("system_hub", "installation_registered", result["installation_id"])
+        return result
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/system-hub/installations/heartbeat")
+def system_hub_heartbeat(payload: SystemHubHeartbeatIn,
+                         x_installation_token: str = Header(default="")):
+    try:
+        return system_hub.heartbeat(
+            payload.installation_id, x_installation_token,
+            state=payload.state, app_version=payload.app_version,
+        )
+    except PermissionError as exc:
+        raise HTTPException(401, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.delete("/api/system-hub/installations/me")
+def system_hub_remove_self(installation_id: str,
+                           x_installation_token: str = Header(default="")):
+    if not system_hub.remove_self(installation_id, x_installation_token):
+        raise HTTPException(401, "installation credential is invalid or revoked")
+    return {"removed": True}
+
+
+@app.get("/api/system-hub/installations",
+         dependencies=[Depends(require_federation_admin)])
+def system_hub_list_installations(limit: int = 200):
+    return system_hub.list_installations(limit)
+
+
+@app.post("/api/system-hub/installations/{installation_id}/revoke",
+          dependencies=[Depends(require_federation_admin)])
+def system_hub_revoke_installation(installation_id: str):
+    guard_mutation()
+    if not system_hub.revoke(installation_id):
+        raise HTTPException(404, "active installation not found")
+    store.log("federation_admin", "system_hub_installation_revoked", installation_id)
+    return {"revoked": True, "installation_id": installation_id}
