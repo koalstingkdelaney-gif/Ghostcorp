@@ -1,18 +1,17 @@
-"""Safe website audit (brief sections 2.2 and 5).
+"""Bounded website audit with connection-time DNS pinning.
 
-SSRF defenses: only http/https; DNS is resolved first and every resulting IP
-is checked — loopback, private, link-local, multicast, and reserved ranges
-are refused; redirects are followed manually with re-validation at each hop;
-response size, timeout, and content type are capped. robots.txt is honored
-for our user agent.
+Only public addresses are allowed. Each redirect is re-resolved and checked,
+then the socket connects to the validated numeric IP. HTTPS verifies the
+original hostname. The transport intentionally ignores environment proxies.
+Network-level egress controls remain necessary as defense in depth.
 """
+import http.client
 import ipaddress
 import re
 import socket
+import ssl
 import time
-import urllib.error
-import urllib.request
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 UA = "GhostCorpAgencyAudit/0.1 (+https://koalstingkdelaney-gif.github.io/kestrelattice/)"
 MAX_BYTES = 512_000
@@ -24,60 +23,63 @@ class UnsafeURL(Exception):
     pass
 
 
-BENCH_TRANSLATION_NET = ipaddress.ip_network("198.18.0.0/15")
-
-
-def _trust_proxy_dns_bench() -> bool:
-    # Some sandboxed VMs sit behind an egress proxy whose DNS translates
-    # every public hostname into the 198.18.0.0/15 benchmarking range.
-    # Trusting that translation is an explicit, default-OFF operator choice
-    # for such an environment only — never enable it on a normal host,
-    # and it never applies to any other non-public range.
-    import os
-    return os.environ.get("AGENCY_TRUST_PROXY_DNS_BENCH", "0") == "1"
+def _checked_destination(url: str):
+    if not isinstance(url, str) or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in url):
+        raise UnsafeURL("URL contains invalid characters")
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname
+        port = parsed.port if parsed.port is not None else (443 if parsed.scheme == "https" else 80)
+        if (parsed.scheme not in ("http", "https") or not host or parsed.username is not None
+                or parsed.password is not None or not 1 <= port <= 65535):
+            raise UnsafeURL("URL must use HTTP(S) with a valid host and no credentials")
+        # HTTP Host and TLS SNI use the validated ASCII name, not a resolved IP.
+        host = host.encode("idna").decode("ascii")
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except (ValueError, UnicodeError, OSError) as exc:
+        raise UnsafeURL("URL or DNS resolution is invalid") from exc
+    addresses = []
+    for info in infos:
+        try:
+            address = ipaddress.ip_address(info[4][0])
+        except ValueError as exc:
+            raise UnsafeURL("DNS returned an invalid address") from exc
+        if not address.is_global or address.is_multicast or address.is_unspecified or address.is_reserved:
+            raise UnsafeURL("host resolves to a non-public IP")
+        if str(address) not in addresses:
+            addresses.append(str(address))
+    if not addresses:
+        raise UnsafeURL("DNS returned no addresses")
+    return parsed, host, port, addresses[0]
 
 
 def validate_public_url(url: str) -> str:
-    parsed = urlparse(url)
-    if parsed.scheme not in ("http", "https"):
-        raise UnsafeURL(f"scheme not allowed: {parsed.scheme!r}")
-    host = parsed.hostname
-    if not host:
-        raise UnsafeURL("missing host")
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except socket.gaierror as e:
-        raise UnsafeURL(f"DNS resolution failed for {host}: {e}")
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if _trust_proxy_dns_bench() and ip in BENCH_TRANSLATION_NET:
-            continue
-        if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast
-                or ip.is_reserved or ip.is_unspecified):
-            raise UnsafeURL(f"host {host} resolves to non-public IP {ip}")
+    _checked_destination(url)
     return url
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, host, port, address):
+        super().__init__(host, port, timeout=TIMEOUT_S)
+        self._address = address
+
+    def connect(self):
+        # Numeric IP prevents a second hostname lookup at connection time.
+        self.sock = socket.create_connection((self._address, self.port), self.timeout)
 
 
-def _fetch(url: str, opener) -> tuple[int, dict, bytes]:
-    validate_public_url(url)
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    try:
-        with opener.open(req, timeout=TIMEOUT_S) as resp:
-            body = resp.read(MAX_BYTES + 1)
-            return resp.status, dict(resp.headers), body[:MAX_BYTES]
-    except urllib.error.HTTPError as e:
-        if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
-            raise _Redirect(e.headers["Location"])
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, host, port, address):
+        super().__init__(host, port, timeout=TIMEOUT_S, context=ssl.create_default_context())
+        self._address = address
+
+    def connect(self):
+        sock = socket.create_connection((self._address, self.port), self.timeout)
         try:
-            body = e.read(MAX_BYTES + 1)
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
         except Exception:
-            body = b""
-        return e.code, dict(e.headers or {}), body[:MAX_BYTES]
+            sock.close()
+            raise
 
 
 class _Redirect(Exception):
@@ -85,15 +87,35 @@ class _Redirect(Exception):
         self.location = location
 
 
+def _fetch(url: str) -> tuple[int, dict, bytes]:
+    parsed, host, port, address = _checked_destination(url)
+    conn_cls = _PinnedHTTPSConnection if parsed.scheme == "https" else _PinnedHTTPConnection
+    conn = conn_cls(host, port, address)
+    target = parsed.path or "/"
+    if parsed.params:
+        target += ";" + parsed.params
+    if parsed.query:
+        target += "?" + parsed.query
+    try:
+        conn.request("GET", target, headers={"User-Agent": UA, "Accept-Encoding": "identity"})
+        response = conn.getresponse()
+        headers = dict(response.getheaders())
+        if response.getheader("Content-Type") is not None:
+            headers["Content-Type"] = response.getheader("Content-Type")
+        if response.status in (301, 302, 303, 307, 308) and response.getheader("Location"):
+            raise _Redirect(response.getheader("Location"))
+        return response.status, headers, response.read(MAX_BYTES + 1)[:MAX_BYTES]
+    finally:
+        conn.close()
+
+
 def fetch_public(url: str) -> tuple[int, dict, bytes]:
-    opener = urllib.request.build_opener(_NoRedirect)
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         try:
-            return _fetch(current, opener)
-        except _Redirect as r:
-            from urllib.parse import urljoin
-            current = urljoin(current, r.location)
+            return _fetch(current)
+        except _Redirect as redirect:
+            current = urljoin(current, redirect.location)
     raise UnsafeURL("too many redirects")
 
 

@@ -7,10 +7,11 @@
 - Stop: terminate the process. SQLite state persists in `data/agency.db`.
 
 ## Environment note
-On hosts behind a DNS-translating egress proxy (this fleet's VM), set
-`AGENCY_TRUST_PROXY_DNS_BENCH=1` or the audit crawler will refuse every
-URL (its SSRF guard blocks the proxy's 198.18.0.0/15 translations).
-Leave it unset on any normal host.
+The audit pins a checked public address and does not use environment HTTP(S)
+proxies. DNS translating public sites to non-public benchmark ranges (including
+198.18.0.0/15) is rejected; the old `AGENCY_TRUST_PROXY_DNS_BENCH` exception
+is no longer supported. Deploy with independently restricted egress. The audit
+may be unavailable on proxy-only networks; never disable validation to restore it.
 
 ## Daily flow (as operated with the existing company)
 1. `scripts/import_existing_leads.py` — pull new prospects + opt-outs from

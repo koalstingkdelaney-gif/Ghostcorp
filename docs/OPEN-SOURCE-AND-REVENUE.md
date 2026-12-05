@@ -34,7 +34,7 @@ is not proof the purchaser is the requesting customer: the owner must verify
 the correct match separately. Provider refunds, reconciliation, taxes,
 consumer rights and fulfillment also require operational review.
 
-Before taking money: fix the known audit-crawler DNS-rebinding weakness and
+Before taking money: independently review the audit transport and
 use outbound network controls; verify deployment and backups; confirm product
 terms and actual payment configuration; obtain customer approval; and test a
 real authorized end-to-end workflow. Existing historical duplicate payment

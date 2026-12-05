@@ -12,10 +12,12 @@ Overall: **IN PROGRESS**. Current milestone: 1/2. This is a partial foundation, 
 - Last verified deployment: **unknown / none in this session**. No deployed or production-verified labels assigned.
 - Next task: implement and test a bounded, durable, idempotent official-source discovery worker only after confirming source terms and access; then independently verify against an authorized reachable source. Preserve pending/unapproved states.
 
-- Follow-up: sanitized AI-route validation errors, narrowed duplicate error handling, added rollback and malformed-input regression tests. Website audit DNS-rebinding risk remains open; see `docs/THREAT_MODEL.md`. No deployment verification.
+- Follow-up: sanitized AI-route validation errors, narrowed duplicate error handling, added rollback and malformed-input regression tests. Website audit destination pinning has since been added; network egress controls and independent review remain necessary; see `docs/THREAT_MODEL.md`. No deployment verification.
 
 - Service workflow now blocks reuse of the same sale reference across requests, with a transactional concurrency test. This is not purchaser identity verification; see `docs/OPEN-SOURCE-AND-REVENUE.md`. Ruff F821/F822/F823 check passed locally.
 
 - Consent-based service inquiry draft preparation and owner-only regional queue tested locally; no messages sent, customers acquired, payment connection or deployment verified. See `docs/NATIONAL-CUSTOMER-OPERATIONS.md`.
 
 - Public GitHub advisory refresh verified with 25 records in a temporary local database; owner-only security catalog and opt-in one-shot command tested. No 24/7 scheduling, third-party testing, VR changes or live customer signup. See `docs/SECURITY-INTELLIGENCE-AND-CLOUD.md`.
+
+- Bounty case draft preparation and audit transport destination pinning are implemented locally; see `docs/BOUNTY-CASES.md`. No active bounty discovery, automated fix building, email, site VR change or deployment.
