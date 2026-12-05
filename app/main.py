@@ -1519,7 +1519,7 @@ def supabase_migration_preflight():
         }
 
 
-// GhostCorp System Hub: consent-based installation inventory and update telemetry.
+# GhostCorp System Hub: consent-based installation inventory and update telemetry.
 from .system_hub import SystemHub
 system_hub = SystemHub(settings.db_path)
 
