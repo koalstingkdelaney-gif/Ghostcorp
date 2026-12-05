@@ -21,3 +21,7 @@ Add only sources with documented access and reuse rights, clear rate limits, att
 ## Verification and limits
 
 Local tests cover disabled defaults, durable schedule and deduplication, concurrent leases, crash recovery, disabling during fetch, expired-lease fencing, rate limits, atomic rollback, owner access/CSRF and the pause switch. A single live request on 2026-12-05 succeeded and stored 25 advisory records in a temporary local database. No production worker, service manager, Supabase integration, signup, alerting, hosted failover, live sustained test or third-party target scan was performed.
+
+## Remote scheduled triggers
+
+A separate opt-in, narrow bearer-token endpoint allows independently scheduled clients to ask this single coordinator to check its durable schedule. The source remains disabled by default; no remote scheduler or hosting was deployed. See `docs/SCHEDULED-TRIGGERS.md`.

@@ -1,0 +1,39 @@
+# Example only: not a workflow while stored here. Requires owner review and approval.
+name: GhostCorp collection trigger
+on:
+  schedule:
+    - cron: '13 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ghostcorp-collection-trigger
+  cancel-in-progress: false
+jobs:
+  trigger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Write scoped credential to a private temporary file
+        env:
+          GHOSTCORP_TRIGGER_TOKEN: ${{ secrets.GHOSTCORP_TRIGGER_TOKEN }}
+          GHOSTCORP_NODE_TOKEN_FILE: ${{ runner.temp }}/ghostcorp-trigger-token
+        run: |
+          umask 077
+          python -c 'import os; from pathlib import Path; p=Path(os.environ["GHOSTCORP_NODE_TOKEN_FILE"]); p.write_text(os.environ["GHOSTCORP_TRIGGER_TOKEN"], encoding="ascii"); p.chmod(0o600)'
+      - name: Trigger coordinator
+        env:
+          GHOSTCORP_TRIGGER_ENABLED: '1'
+          GHOSTCORP_NODE_COORDINATOR: ${{ vars.GHOSTCORP_COORDINATOR_ORIGIN }}
+          GHOSTCORP_NODE_TOKEN_FILE: ${{ runner.temp }}/ghostcorp-trigger-token
+        run: python -m scripts.trigger_collection
+      - name: Remove temporary credential
+        if: always()
+        env:
+          GHOSTCORP_NODE_TOKEN_FILE: ${{ runner.temp }}/ghostcorp-trigger-token
+        run: rm -f "$GHOSTCORP_NODE_TOKEN_FILE"

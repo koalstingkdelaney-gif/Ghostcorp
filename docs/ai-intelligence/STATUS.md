@@ -25,3 +25,5 @@ Overall: **IN PROGRESS**. Current milestone: 1/2. This is a partial foundation, 
 - A default-off durable advisory collector worker now has source enable/disable, lease fencing and rate-limit backoff. One live scheduled iteration stored 25 advisory summaries in a temporary SQLite DB. This is not a global crawler, active-bounty finder, signup system, Supabase sync, provisioned 24/7 service, or production deployment. See `docs/AUTOMATED-COLLECTION.md`.
 
 - Opt-in device presence and owner-only heartbeat recency are implemented and locally tested using the existing contributor registry. This is not a hosting cluster, peer-to-peer network, or failover, and no real contributor devices or hosts were provisioned. See `docs/DEVICE-MESH.md`.
+
+- Scoped, expiring credentials and two scheduler adapters can trigger the existing advisory coordinator, with an upper bound of 30 active credentials and local concurrency tests. No provider accounts, scheduled tasks, servers, multi-host database, uptime guarantee or hosting cluster was provisioned. See `docs/SCHEDULED-TRIGGERS.md`.
