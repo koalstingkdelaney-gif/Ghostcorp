@@ -114,3 +114,13 @@ with a provisioned machine token and local Ollama model. It has bounded task
 and runtime limits, HTTPS enforcement for remote API calls, backoff, and
 graceful shutdown. It is not deployed or running; it cannot execute model
 inference without a host that actually runs Ollama and a compatible model.
+
+## Account inspection update (2026-12-05)
+
+The connected Supabase account now lists an active healthy GhostCorp project;
+DB and REST health checks succeeded and two foundation migrations are listed.
+This supersedes the earlier historical note that no project existed. It does
+not establish that this SQLite application is deployed or connected to that
+project, or that customer records have been migrated. The Vercel personal
+project listing was empty; team scopes were not checked. No hosting, database,
+secrets or payment configuration was changed in this inspection.

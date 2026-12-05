@@ -6,7 +6,7 @@ Overall: **IN PROGRESS**. Current milestone: 1/2. This is a partial foundation, 
 - **PARTIALLY IMPLEMENTED**: registry schema/API (no update, approval, RBAC, multi-tenancy, source refresh, version history, credential management, request-size or rate limits, failed-attempt audit, correlation propagation or production migration runner). Version marker + additive `CREATE TABLE IF NOT EXISTS` are not a general migration system.
 - **NOT STARTED**: source adapters/jobs, benchmark runs, Jarvis routing, policies, cost reconciliation, monitoring, site dashboard, VR controls/events, autonomous operations, production deployment and verification.
 - **BLOCKED**: Arena automated website ingestion by published terms absent permission. Hugging Face live verification by sandbox network policy. Production activation by missing deployment/security verification and relevant owner approvals; no claim that connected apps are backend-configured.
-- Successful tests: pre-change 201 passed; initial foundation 207 passed; security-regression pass 215 passed; service-workflow and tooling pass 219 passed locally on Python 3.11.2. One Starlette/httpx deprecation warning. Test providers are mock/manual, not live. Docker/production/Quest not tested.
+- Successful tests: pre-change 201 passed; initial foundation 207 passed; security-regression pass 215 passed; service-workflow and tooling pass 219 passed; intake follow-up 224 passed locally on Python 3.11.2. One Starlette/httpx deprecation warning. Test providers are mock/manual, not live. Docker/production/Quest not tested.
 - Failed baseline command: `.venv/bin/pytest -q` failed collection because local console entry point did not put repo on path; canonical `.venv/bin/python -m pytest -q` passed. A new-test typo initially failed and was fixed before final suite.
 - Active current branch: `arena/d27351d0-ghostcorp`; baseline `5db990575e359bee3cadb453726332fdf2ac0a05`. Open PRs and other branches summarized in repository inventory, recheck live.
 - Last verified deployment: **unknown / none in this session**. No deployed or production-verified labels assigned.
@@ -15,3 +15,5 @@ Overall: **IN PROGRESS**. Current milestone: 1/2. This is a partial foundation, 
 - Follow-up: sanitized AI-route validation errors, narrowed duplicate error handling, added rollback and malformed-input regression tests. Website audit DNS-rebinding risk remains open; see `docs/THREAT_MODEL.md`. No deployment verification.
 
 - Service workflow now blocks reuse of the same sale reference across requests, with a transactional concurrency test. This is not purchaser identity verification; see `docs/OPEN-SOURCE-AND-REVENUE.md`. Ruff F821/F822/F823 check passed locally.
+
+- Consent-based service inquiry draft preparation and owner-only regional queue tested locally; no messages sent, customers acquired, payment connection or deployment verified. See `docs/NATIONAL-CUSTOMER-OPERATIONS.md`.
