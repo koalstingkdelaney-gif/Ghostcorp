@@ -46,3 +46,5 @@ The endpoint code does not log or persist observations, but deployment-level acc
 - Official library usage and API: https://meshtastic.org/docs/development/python/library/ and https://python.meshtastic.org/mesh_interface.html
 - Package metadata and license: https://pypi.org/project/meshtastic/2.7.11/
 - Existing System Hub design: `docs/SYSTEM-HUB.md`; distributed-compute boundaries: `docs/DISTRIBUTED-COMPUTE.md`.
+
+A dedicated GitHub CI job installs the optional package and runs the adapter's mock/contract tests on Python 3.12. CI is not a substitute for a real radio, link, regulatory review or end-to-end deployment test.

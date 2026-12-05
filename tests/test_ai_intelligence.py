@@ -171,3 +171,11 @@ def test_duplicate_provider_name_is_a_conflict(registry_client):
     with registry.connection() as conn:
         assert conn.execute('SELECT count(*) FROM ai_providers').fetchone()[0] == 1
         assert conn.execute('SELECT count(*) FROM ai_registry_audit').fetchone()[0] == 1
+
+
+def test_private_reads_and_validation_are_not_cacheable(registry_client):
+    client, _, _ = registry_client
+    result = client.get('/api/v1/ai/models', headers=auth())
+    assert result.status_code == 200 and result.headers['cache-control'] == 'no-store'
+    invalid = client.post('/api/v1/ai/providers', headers=auth(), json={'name': 'secret', 'provider_type': 'invalid'})
+    assert invalid.status_code == 422 and invalid.headers['cache-control'] == 'no-store'

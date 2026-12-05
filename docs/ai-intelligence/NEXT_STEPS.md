@@ -2,7 +2,7 @@
 
 1. Review this partial foundation and open work in both repositories; don't duplicate the other backend or unmerged auth/VR changes.
 2. Build a versioned migration mechanism and rollback/recovery test on a realistic copy, plus cross-tenant design, scoped permissions, request limits, throttling, denied-attempt audit and security review before production.
-3. Verify a permitted source's terms and network access, then build a hardcoded/allowlisted, bounded official API adapter and durable, idempotent async discovery jobs with provenance and tests; do not scrape Arena. Live source test only when authorized and reachable. No automatic approval.
+3. Verify local Ollama inventory against an authorized real installation; extend permitted bounded source discovery with durable scheduling and provenance. Do not scrape Arena. Live source tests only when authorized and reachable. No automatic approval.
 4. Add model versions/multiple execution routes, independent reproducible benchmark definitions and worker, then hard-policy-first routing, budgets, safety and local gateway integration. Do not mistake model listing for access.
 5. Integrate the existing website/VR against the single chosen authority using owner session, backend authorization and private event filtering; reconcile the site's separate backend first. Test browsers and actual hardware.
 6. Deploy only after security and migration gates, explicit production authorization and a verified persistent host. Test real routing and record deployment evidence. Do not repeatedly request account reconnections; report only genuinely blocked owner actions.
