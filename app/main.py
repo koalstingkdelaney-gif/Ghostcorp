@@ -1603,3 +1603,20 @@ def system_hub_revoke_installation(installation_id: str):
         raise HTTPException(404, "active installation not found")
     store.log("federation_admin", "system_hub_installation_revoked", installation_id)
     return {"revoked": True, "installation_id": installation_id}
+
+# Private model/provider catalog. Discovery and execution are intentionally separate.
+from .ai_intelligence import AIRegistry, build_router as build_ai_registry_router
+
+ai_registry = AIRegistry(settings.db_path)
+
+
+def ai_registry_actor(request: Request) -> str:
+    supplied = request.headers.get("x-federation-admin", "")
+    if FEDERATION_ADMIN_TOKEN and _secrets.compare_digest(supplied, FEDERATION_ADMIN_TOKEN):
+        return "admin_token"
+    session = owner_auth.read_session(request.cookies.get(owner_auth.SESSION_COOKIE, ""))
+    return "owner:" + str(session["sub"]) if session else "unknown"
+
+
+app.include_router(build_ai_registry_router(ai_registry, require_federation_admin,
+                                            guard_mutation, ai_registry_actor))
