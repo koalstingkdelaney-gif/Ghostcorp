@@ -11,7 +11,8 @@ Use Python 3.11 or newer (CI uses 3.12):
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m ruff check --select F821,F822,F823 app tests scripts
 .venv/bin/python -m pytest -q
 .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8791
 ```

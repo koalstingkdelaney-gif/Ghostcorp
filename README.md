@@ -17,6 +17,7 @@ in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdela
 - [What is implemented and what is not](docs/ai-intelligence/STATUS.md)
 - [Contributing and local development](CONTRIBUTING.md)
 - [Security and responsible disclosure](SECURITY.md)
+- [Open-source tools and a realistic revenue path](docs/OPEN-SOURCE-AND-REVENUE.md)
 - [Architecture and operational limits](docs/ai-intelligence/repository-inventory.md)
 
 This repository currently has no declared license; do not assume public code is

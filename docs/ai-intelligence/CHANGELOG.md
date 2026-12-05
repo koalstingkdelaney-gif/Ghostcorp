@@ -7,3 +7,7 @@ Inspected backend `5db9905`, site `2a51e99`, GitHub PRs/workflows and selected o
 ## 2026-12-05 — security and contributor follow-up
 
 Added AI-specific validation response redaction, explicit duplicate handling, URL and input validation, audit-failure rollback tests, and explicit Pydantic 2 requirement. Updated README, CONTRIBUTING.md, SECURITY.md, threat model and responsible discovery guidance. `.venv/bin/python -m pytest -q`: 215 passed, one upstream deprecation warning. No Docker, live service, security penetration test or deployment verification. Audit crawler DNS rebinding risk remains open; do not claim comprehensive SSRF protection.
+
+## 2026-12-05 — workflow integrity and free developer tooling
+
+Added transactional one-sale-per-request enforcement and an approval expiry recheck; tests cover API replay and concurrent SQLite instances. Added MIT-licensed Ruff as a pinned development-only dependency and CI undefined-name check. See `docs/OPEN-SOURCE-AND-REVENUE.md` for license, revenue and operational limits. This does not verify buyer identity, connect Gumroad or prove revenue. Existing DNS-rebinding risk remains open. Local Ruff check passed; full suite: 219 passed, one warning. A synthetic legacy SQLite migration test passed; no production migration or live checkout was verified.
