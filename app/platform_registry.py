@@ -9,6 +9,7 @@ import json
 import secrets
 import sqlite3
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -93,17 +94,20 @@ class PlatformRegistry:
                 "resources_recorded": clean, "message": "No workload can run before explicit approval."}
 
     def approve(self, node_id):
-        row = self.conn.execute(
-            "SELECT status FROM compute_contributors WHERE node_id=?", (node_id,)).fetchone()
-        if not row:
-            raise LookupError("contributor not found")
-        if row["status"] != "PENDING_REVIEW":
-            raise ValueError("only pending contributors can be approved")
         token = secrets.token_urlsafe(36)
         digest = hashlib.sha256(token.encode()).hexdigest()
-        self.conn.execute(
-            "UPDATE compute_contributors SET status='ACTIVE',token_hash=? WHERE node_id=?",
+        # Conditional update prevents concurrent approvals or revocation races
+        # from reactivating a node or issuing more than one valid credential.
+        cur = self.conn.execute(
+            "UPDATE compute_contributors SET status='ACTIVE',token_hash=? WHERE node_id=? AND status='PENDING_REVIEW'",
             (digest, node_id))
+        if cur.rowcount != 1:
+            self.conn.rollback()
+            row = self.conn.execute(
+                "SELECT status FROM compute_contributors WHERE node_id=?", (node_id,)).fetchone()
+            if not row:
+                raise LookupError("contributor not found")
+            raise ValueError("only pending contributors can be approved")
         self.conn.commit()
         return {"node_id": node_id, "status": "ACTIVE", "node_token": token,
                 "warning": "Store this token securely; it is shown only once."}
@@ -116,9 +120,10 @@ class PlatformRegistry:
         return dict(row) if row and row["status"] == "ACTIVE" else None
 
     def heartbeat(self, node_id, metrics):
+        cpu, ram = metrics.get("cpu_percent"), metrics.get("ram_used_mb")
         safe = {
-            "cpu_percent": max(0.0, min(float(metrics.get("cpu_percent", 0)), 100.0)),
-            "ram_used_mb": max(0, min(int(metrics.get("ram_used_mb", 0)), 1048576)),
+            "cpu_percent": None if cpu is None else max(0.0, min(float(cpu), 100.0)),
+            "ram_used_mb": None if ram is None else max(0, min(int(ram), 1048576)),
             "paused": bool(metrics.get("paused", False)),
         }
         cur = self.conn.execute(
@@ -169,6 +174,35 @@ class PlatformRegistry:
                 totals["nodes_paused"] += 1
         totals["note"] = "Contributor-declared capacity, not independently verified or currently schedulable."
         return totals
+
+    def availability_snapshot(self, now=None, recent_seconds=180):
+        """Heartbeat recency only, not host health, hosting or failover readiness."""
+        current = time.time() if now is None else now
+        result = []
+        for node in self.list_nodes():
+            state = node["status"]
+            if state == "ACTIVE":
+                if not node["last_seen"]:
+                    state = "NEVER_SEEN"
+                else:
+                    try:
+                        stamp = datetime.strptime(node["last_seen"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+                        age = current - stamp
+                    except (ValueError, OverflowError):
+                        age = -1
+                    if age < 0:
+                        state = "UNKNOWN"
+                    elif age > recent_seconds:
+                        state = "STALE"
+                    elif node["metrics"].get("paused"):
+                        state = "PAUSED"
+                    else:
+                        state = "RECENT"
+            result.append({"node_id": node["node_id"], "display_name": node["display_name"],
+                           "enrollment_status": node["status"], "heartbeat_status": state,
+                           "last_seen": node["last_seen"] or None})
+        return {"items": result, "recent_seconds": recent_seconds,
+                "note": "Heartbeat recency only; not proof of hosting, available capacity, or failover."}
 
     def summary(self):
         rows = self.conn.execute(

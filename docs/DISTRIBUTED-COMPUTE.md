@@ -77,3 +77,7 @@ The existing backend already has a division registry, machine identities, a dura
 - Untrusted compute cannot read customer records, credentials or private memory.
 - Meshtastic traffic contains no sensitive payloads.
 - Free-tier or donated capacity never silently upgrades to paid capacity.
+
+## Local presence follow-up
+
+An optional manually started presence agent and owner-only heartbeat-recency view now reuse the contributor registry. They do not provide a peer-to-peer mesh, hosting, task execution or failover. The public contributor terms page is still absent; do not recruit third-party devices yet. See `docs/DEVICE-MESH.md` for consent, setup and verification boundaries.
