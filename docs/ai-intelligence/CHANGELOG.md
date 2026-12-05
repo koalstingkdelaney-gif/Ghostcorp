@@ -15,3 +15,7 @@ Added transactional one-sale-per-request enforcement and an approval expiry rech
 ## 2026-12-05 — consent-based customer intake
 
 Added optional US region input, transactionally prepared private acknowledgment drafts on explicitly consented new inquiries, and an owner-only paginated/filterable intake API. No messages or payments are sent. Existing sale and proposal workflows remain; see `docs/NATIONAL-CUSTOMER-OPERATIONS.md`. Connected Supabase project health and migration metadata were checked read-only; Vercel personal projects were empty. Ruff check and 224 tests passed locally, with one dependency warning. No production database, checkout, host, website or provider connection was verified or changed.
+
+## 2026-12-05 — public security intelligence foundation
+
+Added owner-only GitHub public advisory refresh/list, unapproved manual bounty policy registry, and an opt-in one-shot scheduler command. GitHub advisory live check persisted 25 records in a temporary local database; no targets scanned or accounts created. Ruff passed; local suite 231 passed, one warning. Supabase health and Vercel personal/team project lists were inspected read-only. No deployments, customer signup, paid services, VR modifications or 24/7 runtime verified; see `docs/SECURITY-INTELLIGENCE-AND-CLOUD.md`.
