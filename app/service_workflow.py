@@ -19,6 +19,16 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 
+# Postal region supplied by a customer, never inferred from IP or email.
+US_REGIONS = frozenset("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC AS GU MP PR VI".split())
+
+# An internal draft, not an email send and not a promise of payment or work.
+INQUIRY_SUBJECT = "Your GhostCorp service inquiry"
+INQUIRY_DRAFT = ("Thank you for your interest in GhostCorp. We received your request and will "
+                 "review the details before confirming scope, availability, pricing, or next steps. "
+                 "Please do not send payment information by email.")
+
+
 class ServiceWorkflowError(ValueError):
     pass
 
@@ -29,6 +39,7 @@ class WebsiteServiceWorkflow:
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.db_path = db_path
         self._delivery_lock = threading.Lock()
+        self._intake_lock = threading.Lock()
         self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA busy_timeout=30000")
@@ -58,6 +69,15 @@ class WebsiteServiceWorkflow:
         );
         CREATE INDEX IF NOT EXISTS idx_website_service_status
           ON website_service_requests(status,id DESC);
+        CREATE TABLE IF NOT EXISTS website_service_intake (
+          request_id INTEGER PRIMARY KEY REFERENCES website_service_requests(id),
+          region_code TEXT,
+          consent_recorded INTEGER NOT NULL CHECK(consent_recorded IN (0,1)),
+          draft_subject TEXT NOT NULL DEFAULT '',
+          draft_body TEXT NOT NULL DEFAULT '',
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_website_service_region ON website_service_intake(region_code);
         """)
         columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(website_service_requests)")}
         if "payment_sale_id" not in columns:
@@ -72,35 +92,42 @@ class WebsiteServiceWorkflow:
             raise ServiceWorkflowError("service intake rate-limit secret is not configured")
         return hmac.new(secret.encode(), client_ip.encode(), hashlib.sha256).hexdigest()
 
-    def _consume_limit(self, fingerprint: str, now: int):
-        self.conn.execute("BEGIN IMMEDIATE")
-        row = self.conn.execute(
+    def _consume_limit(self, conn, fingerprint: str, now: int):
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
             "SELECT window_start,request_count FROM website_service_limits WHERE fingerprint=?",
             (fingerprint,),
         ).fetchone()
         if row and now - row["window_start"] < 3600 and row["request_count"] >= 3:
-            self.conn.rollback()
+            conn.rollback()
             raise ServiceWorkflowError("request limit reached; try again later")
         if not row or now - row["window_start"] >= 3600:
-            self.conn.execute(
+            conn.execute(
                 """INSERT INTO website_service_limits(fingerprint,window_start,request_count)
                    VALUES(?,?,1) ON CONFLICT(fingerprint) DO UPDATE SET
                    window_start=excluded.window_start,request_count=1""",
                 (fingerprint, now),
             )
         else:
-            self.conn.execute(
+            conn.execute(
                 "UPDATE website_service_limits SET request_count=request_count+1 WHERE fingerprint=?",
                 (fingerprint,),
             )
 
     def create_request(self, business_name: str, website_url: str, email: str,
-                       package: str, fingerprint: str, allowed_packages: set[str]) -> dict:
+                       package: str, fingerprint: str, allowed_packages: set[str],
+                       *, region_code: str | None = None, contact_permission: bool = False) -> dict:
         business_name = business_name.strip()
         website_url = website_url.strip()
         email = email.strip().lower()
         package = package.strip()
-        parsed = urlparse(website_url)
+        region_code = region_code.strip().upper() if region_code else None
+        if region_code is not None and region_code not in US_REGIONS:
+            raise ServiceWorkflowError("select a valid US state or territory code")
+        try:
+            parsed = urlparse(website_url)
+        except ValueError as exc:
+            raise ServiceWorkflowError("enter a public HTTPS website URL") from exc
         if not 2 <= len(business_name) <= 100:
             raise ServiceWorkflowError("business name must be 2-100 characters")
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
@@ -112,20 +139,36 @@ class WebsiteServiceWorkflow:
         if package not in allowed_packages:
             raise ServiceWorkflowError("select an available service package")
         now = int(time.time())
-        self._consume_limit(fingerprint, now)
-        try:
-            cur = self.conn.execute(
-                """INSERT INTO website_service_requests
-                   (business_name,website_url,contact_email,package,status,created_at,updated_at)
-                   VALUES(?,?,?,?,?,?,?)""",
-                (business_name, website_url, email, package, "RECEIVED", now, now),
-            )
-            self.conn.commit()
-            return self.get(cur.lastrowid)
-        except Exception:
-            if self.conn.in_transaction:
-                self.conn.rollback()
-            raise
+        with self._intake_lock:
+            conn = self.conn if self.db_path == ":memory:" else sqlite3.connect(self.db_path, timeout=30)
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA foreign_keys=ON")
+            try:
+                self._consume_limit(conn, fingerprint, now)
+                cur = conn.execute(
+                    """INSERT INTO website_service_requests
+                       (business_name,website_url,contact_email,package,status,created_at,updated_at)
+                       VALUES(?,?,?,?,?,?,?)""",
+                    (business_name, website_url, email, package, "RECEIVED", now, now),
+                )
+                conn.execute(
+                    """INSERT INTO website_service_intake
+                       (request_id,region_code,consent_recorded,draft_subject,draft_body,created_at)
+                       VALUES(?,?,?,?,?,?)""",
+                    (cur.lastrowid, region_code, int(contact_permission is True),
+                     INQUIRY_SUBJECT if contact_permission is True else "",
+                     INQUIRY_DRAFT if contact_permission is True else "", now),
+                )
+                ident = cur.lastrowid
+                conn.commit()
+            except Exception:
+                if conn.in_transaction:
+                    conn.rollback()
+                raise
+            finally:
+                if conn is not self.conn:
+                    conn.close()
+        return self.get(ident)
 
     def get(self, request_id: int) -> dict | None:
         row = self.conn.execute("SELECT * FROM website_service_requests WHERE id=?",
@@ -143,6 +186,24 @@ class WebsiteServiceWorkflow:
             "SELECT id FROM website_service_requests ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()
         return [self.get(row["id"]) for row in rows]
+
+    def intake_overview(self, limit: int = 50, offset: int = 0, region_code: str | None = None) -> dict:
+        """Private operational queue; legacy records do not imply consent."""
+        region_code = region_code.strip().upper() if region_code else None
+        if region_code is not None and region_code not in US_REGIONS:
+            raise ServiceWorkflowError("select a valid US state or territory code")
+        where = "WHERE i.region_code=?" if region_code else ""
+        args = (region_code,) if region_code else ()
+        base = " FROM website_service_requests r LEFT JOIN website_service_intake i ON i.request_id=r.id "
+        total = self.conn.execute("SELECT count(*)" + base + where, args).fetchone()[0]
+        rows = self.conn.execute(
+            """SELECT r.id,r.business_name,r.contact_email,r.package,r.status,r.created_at,
+                      i.region_code,i.consent_recorded,i.draft_subject,i.draft_body""" + base + where +
+            " ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?", (*args, limit, offset)).fetchall()
+        return {"items": [dict(row) for row in rows], "total": total, "limit": limit,
+                "offset": offset, "region_code": region_code,
+                "automatic_send_enabled": False, "automatic_payment_enabled": False,
+                "note": "Drafts require owner review; legacy records have unrecorded consent."}
 
     def record_audit(self, request_id: int, audit: dict) -> dict:
         item = self.get(request_id)

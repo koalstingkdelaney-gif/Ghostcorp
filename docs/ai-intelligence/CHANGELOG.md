@@ -11,3 +11,7 @@ Added AI-specific validation response redaction, explicit duplicate handling, UR
 ## 2026-12-05 — workflow integrity and free developer tooling
 
 Added transactional one-sale-per-request enforcement and an approval expiry recheck; tests cover API replay and concurrent SQLite instances. Added MIT-licensed Ruff as a pinned development-only dependency and CI undefined-name check. See `docs/OPEN-SOURCE-AND-REVENUE.md` for license, revenue and operational limits. This does not verify buyer identity, connect Gumroad or prove revenue. Existing DNS-rebinding risk remains open. Local Ruff check passed; full suite: 219 passed, one warning. A synthetic legacy SQLite migration test passed; no production migration or live checkout was verified.
+
+## 2026-12-05 — consent-based customer intake
+
+Added optional US region input, transactionally prepared private acknowledgment drafts on explicitly consented new inquiries, and an owner-only paginated/filterable intake API. No messages or payments are sent. Existing sale and proposal workflows remain; see `docs/NATIONAL-CUSTOMER-OPERATIONS.md`. Connected Supabase project health and migration metadata were checked read-only; Vercel personal projects were empty. Ruff check and 224 tests passed locally, with one dependency warning. No production database, checkout, host, website or provider connection was verified or changed.

@@ -4,7 +4,7 @@ Outbound communications are disabled at this layer too: there is no send
 endpoint that can fire. Proposals are drafts for the existing gated
 pipelines. Calling/SMS endpoints exist only to return the disabled state.
 """
-from fastapi import FastAPI, HTTPException, Header, Depends, Cookie, Request
+from fastapi import FastAPI, HTTPException, Header, Depends, Cookie, Request, Query
 from fastapi.responses import RedirectResponse, Response
 from urllib.parse import parse_qs
 from pydantic import BaseModel, Field
@@ -207,6 +207,7 @@ class WebsiteServiceRequestIn(BaseModel):
     package: str = Field(min_length=3, max_length=80)
     contact_permission: bool = False
     company_fax: str = Field(default="", max_length=120)
+    region_code: str | None = Field(default=None, min_length=2, max_length=2)
 
 
 class ServiceCustomerDecisionIn(BaseModel):
@@ -424,7 +425,8 @@ def create_website_audit_request(payload: WebsiteServiceRequestIn, request: Requ
         fingerprint = service_workflow.fingerprint(client_ip, rate_secret)
         item = service_workflow.create_request(
             payload.business_name, payload.website_url, payload.contact_email,
-            payload.package, fingerprint, set(PACKAGES.keys()))
+            payload.package, fingerprint, set(PACKAGES.keys()),
+            region_code=payload.region_code, contact_permission=payload.contact_permission)
         store.log("public", "website_audit_request_received", str(item["id"]))
         return {"accepted": True, "request_id": item["id"],
                 "message": "Your request has been received. We will review it before any contact or work."}
@@ -436,6 +438,17 @@ def create_website_audit_request(payload: WebsiteServiceRequestIn, request: Requ
          dependencies=[Depends(require_federation_admin)])
 def list_website_service_requests(limit: int = 100):
     return {"items": service_workflow.list(limit)}
+
+
+@app.get("/api/service/intake", dependencies=[Depends(require_federation_admin)])
+def website_service_intake(response: Response, limit: int = Query(50, ge=1, le=100),
+                           offset: int = Query(0, ge=0),
+                           region_code: str | None = Query(None, min_length=2, max_length=2)):
+    try:
+        response.headers["Cache-Control"] = "no-store"
+        return service_workflow.intake_overview(limit, offset, region_code)
+    except ServiceWorkflowError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.post("/api/service/requests/{request_id}/audit",
