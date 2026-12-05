@@ -22,10 +22,12 @@ The two primary repositories are `koalstingkdelaney-gif/Ghostcorp` (backend and 
 ### P0 — Artifact quarantine completion and recovery
 
 #### GC-SEC-ART-01 — Owner review decision ledger
-- **Status:** PLANNED
+- **Status:** IMPLEMENTED (CI verified; not production-deployed)
 - **Dependencies:** artifact quarantine metadata table; federation owner-admin gate.
 - **Acceptance:** owner can mark an item REJECTED or APPROVED_FOR_MANUAL_EXPORT; repeated decisions are idempotent; original hash and decision history remain immutable; no endpoint executes or publishes the file.
 - **Security checks:** require owner authorization on every write; never return storage paths or file contents; audit actor, artifact ID, prior/new state and timestamp; reject transitions from terminal states.
+
+- **Implementation in review:** owner-gated REJECTED / APPROVED_FOR_MANUAL_EXPORT decisions, one immutable decision per artifact, idempotent repeats, terminal-state protection, original-hash preservation, and no automatic export/release. See PR https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/9.
 
 #### GC-SEC-ART-02 — Offline malware-scanner adapter
 - **Status:** PLANNED

@@ -1412,6 +1412,10 @@ class ArtifactQuarantineIn(BaseModel):
     artifact_name: str = Field(min_length=1, max_length=180)
 
 
+class ArtifactDecisionIn(BaseModel):
+    decision: str = Field(pattern=r"^(REJECTED|APPROVED_FOR_MANUAL_EXPORT)$")
+
+
 @app.get("/api/artifacts/status")
 def artifact_quarantine_status():
     state = artifact_quarantine.status()
@@ -1440,6 +1444,34 @@ def artifact_quarantine_ingest(payload: ArtifactQuarantineIn):
          dependencies=[__import__("fastapi").Depends(require_federation_admin)])
 def artifact_quarantine_list(limit: int = 100):
     return {"items": artifact_quarantine.list(limit)}
+
+
+@app.post("/api/artifacts/quarantine/{artifact_id}/decision",
+          dependencies=[__import__("fastapi").Depends(require_federation_admin)])
+def artifact_quarantine_decide(artifact_id: str, payload: ArtifactDecisionIn):
+    """Record an owner review decision without exporting or releasing the artifact."""
+    guard_mutation()
+    try:
+        result = artifact_quarantine.decide(
+            artifact_id, payload.decision, actor="owner_admin"
+        )
+        if not result["idempotent"]:
+            store.log("federation_admin", "artifact_review_decision",
+                      artifact_id + ":" + payload.decision)
+        return result
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ArtifactPolicyError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/artifacts/quarantine/{artifact_id}/decisions",
+         dependencies=[__import__("fastapi").Depends(require_federation_admin)])
+def artifact_quarantine_decisions(artifact_id: str):
+    try:
+        return {"items": artifact_quarantine.decision_history(artifact_id)}
+    except ArtifactPolicyError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get("/api/owner/action-center",

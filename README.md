@@ -93,6 +93,10 @@ execute inference; see its [status](docs/ai-intelligence/STATUS.md).
 - `docs/` — architecture, threat model, product requirements, provider setup,
   operations runbook, status
 
+## Jarvis
+
+- [`docs/JARVIS-MASTER-SPEC.md`](docs/JARVIS-MASTER-SPEC.md): canonical master specification for Jarvis as GhostCorp's model-independent AI operating system, governed agent workforce, memory, tools, security, VR integration, business operations and phased delivery.
+
 ## Expanded platform architecture
 
 - [`docs/PLATFORM-BLUEPRINT.md`](docs/PLATFORM-BLUEPRINT.md): full target system design and phased implementation.
