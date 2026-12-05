@@ -1140,8 +1140,8 @@ class ContributorEnrollIn(BaseModel):
 
 
 class ContributorHeartbeatIn(BaseModel):
-    cpu_percent: float = Field(default=0, ge=0, le=100)
-    ram_used_mb: int = Field(default=0, ge=0, le=1048576)
+    cpu_percent: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    ram_used_mb: int | None = Field(default=None, ge=0, le=1048576)
     paused: bool = False
 
 
@@ -1175,6 +1175,7 @@ def compute_enroll(payload: ContributorEnrollIn):
 @app.post("/api/platform/compute/{node_id}/approve",
           dependencies=[__import__("fastapi").Depends(require_federation_admin)])
 def compute_approve(node_id: str):
+    guard_mutation()
     try:
         result = platform_registry.approve(node_id)
         store.log("federation_admin", "compute_contributor_approved", node_id)
@@ -1219,6 +1220,13 @@ def compute_heartbeat(payload: ContributorHeartbeatIn,
         return platform_registry.heartbeat(node["node_id"], payload.model_dump())
     except LookupError as exc:
         raise HTTPException(403, str(exc)) from exc
+
+
+@app.get("/api/platform/compute/availability",
+         dependencies=[__import__("fastapi").Depends(require_federation_admin)])
+def compute_availability(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return platform_registry.availability_snapshot()
 
 
 @app.get("/api/platform/compute/capacity")

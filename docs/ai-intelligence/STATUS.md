@@ -23,3 +23,5 @@ Overall: **IN PROGRESS**. Current milestone: 1/2. This is a partial foundation, 
 - Bounty case draft preparation and audit transport destination pinning are implemented locally; see `docs/BOUNTY-CASES.md`. No active bounty discovery, automated fix building, email, site VR change or deployment.
 
 - A default-off durable advisory collector worker now has source enable/disable, lease fencing and rate-limit backoff. One live scheduled iteration stored 25 advisory summaries in a temporary SQLite DB. This is not a global crawler, active-bounty finder, signup system, Supabase sync, provisioned 24/7 service, or production deployment. See `docs/AUTOMATED-COLLECTION.md`.
+
+- Opt-in device presence and owner-only heartbeat recency are implemented and locally tested using the existing contributor registry. This is not a hosting cluster, peer-to-peer network, or failover, and no real contributor devices or hosts were provisioned. See `docs/DEVICE-MESH.md`.

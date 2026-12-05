@@ -72,3 +72,24 @@ def test_enrollment_rejects_invalid_display_name_and_gpu_type(tmp_path):
         registry.enroll("  ", "ghostcorp-compute-v1", {})
     with pytest.raises(ValueError):
         registry.enroll("Contributor", "ghostcorp-compute-v1", {"gpu": "yes"})
+
+
+def test_two_coordinators_cannot_approve_same_node_twice(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    path = str(tmp_path / 'platform.db')
+    registry = PlatformRegistry(path)
+    node_id = registry.enroll('Node', 'ghostcorp-compute-v1', {})['node_id']
+    peers = [PlatformRegistry(path), PlatformRegistry(path)]
+    def approve(peer):
+        try:
+            return peer.approve(node_id)
+        except ValueError:
+            return None
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        result = list(pool.map(approve, peers))
+    tokens = [item['node_token'] for item in result if item]
+    assert len(tokens) == 1
+    assert registry.authenticate(tokens[0])['node_id'] == node_id
+    registry.revoke(node_id)
+    with pytest.raises(ValueError):
+        peers[0].approve(node_id)
