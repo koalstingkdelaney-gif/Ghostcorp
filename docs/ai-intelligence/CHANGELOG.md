@@ -22,3 +22,6 @@ Added owner-only GitHub public advisory refresh/list, unapproved manual bounty p
 
 ## Bounty-case and audit-transport follow-up
 Private owner-only idempotent case drafts link existing program records and optional quarantined artifacts by ID/hash; they do not authorize research, generate fixes, send email, or submit reports. The website audit now pins validated addresses at connection time and ignores environment proxies; local TLS, redirect, rebinding and proxy tests were added. Independent egress controls and review remain necessary. See `docs/BOUNTY-CASES.md`.
+
+## Opt-in public collection worker
+Added a persistent, owner-controlled schedule for the fixed GitHub advisory source, with lease fencing, transactional ingestion, crash recovery and server-aware backoff. The example service is not installed. The one-page source is not a general crawler or bounty feed; no signups are automated. See `docs/AUTOMATED-COLLECTION.md`.
