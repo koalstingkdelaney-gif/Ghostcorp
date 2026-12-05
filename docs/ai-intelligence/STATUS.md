@@ -1,0 +1,13 @@
+# AI intelligence status — 2026-12-05
+
+Overall: **IN PROGRESS**. Current milestone: 1/2. This is a partial foundation, not a complete technical mandate.
+
+- **TESTED** locally: owner-only manual provider/model creation and read APIs, bounded pagination, search/provider filter, unverified provenance, persisted SQLite, transactional successful-mutation audit, existing pause gate, auth/CSRF and validation tests. No real provider, spend, or inference involved.
+- **PARTIALLY IMPLEMENTED**: registry schema/API (no update, approval, RBAC, multi-tenancy, source refresh, version history, credential management, request-size or rate limits, failed-attempt audit, correlation propagation or production migration runner). Version marker + additive `CREATE TABLE IF NOT EXISTS` are not a general migration system.
+- **NOT STARTED**: source adapters/jobs, benchmark runs, Jarvis routing, policies, cost reconciliation, monitoring, site dashboard, VR controls/events, autonomous operations, production deployment and verification.
+- **BLOCKED**: Arena automated website ingestion by published terms absent permission. Hugging Face live verification by sandbox network policy. Production activation by missing deployment/security verification and relevant owner approvals; no claim that connected apps are backend-configured.
+- Successful tests: pre-change 201 passed; post-change 207 passed locally on Python 3.11.2. One Starlette/httpx deprecation warning. Test providers are mock/manual, not live. Docker/production/Quest not tested.
+- Failed baseline command: `.venv/bin/pytest -q` failed collection because local console entry point did not put repo on path; canonical `.venv/bin/python -m pytest -q` passed. A new-test typo initially failed and was fixed before final suite.
+- Active current branch: `arena/d27351d0-ghostcorp`; baseline `5db990575e359bee3cadb453726332fdf2ac0a05`. Open PRs and other branches summarized in repository inventory, recheck live.
+- Last verified deployment: **unknown / none in this session**. No deployed or production-verified labels assigned.
+- Next task: implement and test a bounded, durable, idempotent official-source discovery worker only after confirming source terms and access; then independently verify against an authorized reachable source. Preserve pending/unapproved states.

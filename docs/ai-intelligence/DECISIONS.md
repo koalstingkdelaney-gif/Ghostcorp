@@ -1,0 +1,5 @@
+# Engineering decisions
+
+2026-12-05: Extend existing SQLite and owner gate rather than introducing duplicate auth, a new backend, or unverified Supabase cutover. The catalog is private; it has no provider secrets or inference endpoints. Owner-supplied metadata is unverified, availability is unknown, and model/provider records cannot grant execution. Audit success and mutation commit together. SQLite schema is additive; production backup and rollback by restoring an offline, verified backup are required (restoring also rolls back other writes; coordinate maintenance). Do not drop tables automatically. DB migration on realistic production copy and horizontal concurrency are not verified.
+
+No Arena website crawler: published terms prohibit automated scraping; official inference API is distinct, may cost money and needs authorization. A permissible source still must pass licensing, data-minimization, authorization and live validation. Site has a separate backend; unifying it requires design and cannot be presumed done.

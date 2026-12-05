@@ -1,0 +1,3 @@
+# Licensing review
+
+Not legal advice. No model, dataset, service or commercial-use license has been approved in this work. Registry `license_id` is owner-supplied unverified text; it is not a legal conclusion. Check model weights, code, training/evaluation data, redistribution, derivative and commercial restrictions separately, including gated access and provider-specific conditions. Arena-Rank's Apache-2.0 code license does not grant rights to its data or website; Arena service terms restrict automation. Keep evidence, version, review date and human decision before deployment or monetization.
