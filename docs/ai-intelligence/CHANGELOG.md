@@ -25,3 +25,10 @@ Private owner-only idempotent case drafts link existing program records and opti
 
 ## Opt-in public collection worker
 Added a persistent, owner-controlled schedule for the fixed GitHub advisory source, with lease fencing, transactional ingestion, crash recovery and server-aware backoff. The example service is not installed. The one-page source is not a general crawler or bounty feed; no signups are automated. See `docs/AUTOMATED-COLLECTION.md`.
+
+## Local Ollama inventory and gateway transport
+Added default-off, owner-only loopback inventory ingestion with persistent observations, digest history, conflict protection, fenced leases and transactional audit. The local gateway now ignores proxies, refuses redirects and requires a loopback origin. Tested with mocks and a local HTTP fake; no actual Ollama installation or model run. Gateway execution policy is not integrated with the catalog. See `docs/ai-intelligence/ollama-inventory.md`.
+
+## Follow-up verification
+
+Private registry-style route responses now explicitly prohibit caching, and CI includes a separate optional Meshtastic library contract job using mock radios. Local lint and 330 tests passed on Python 3.11 with the optional library installed; the added CI job, real Ollama, radio hardware, Docker and production deployment have not been verified locally.

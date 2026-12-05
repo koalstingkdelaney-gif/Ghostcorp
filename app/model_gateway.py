@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+import httpx
 
 
 ALLOWED_TASKS = {"research_summary", "classify", "code_review", "draft_internal"}
@@ -22,16 +22,26 @@ class ModelPolicyError(ValueError):
 
 
 def _local_endpoint(value: str) -> str:
-    parsed = urlsplit(value)
-    if (parsed.scheme != "http" or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
-            or parsed.username or parsed.password or parsed.query or parsed.fragment):
-        raise ModelPolicyError("only a loopback HTTP model endpoint is permitted")
-    return value.rstrip("/")
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+        if (parsed.scheme != "http" or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
+                or parsed.username is not None or parsed.password is not None
+                or parsed.query or parsed.fragment or parsed.path not in ("", "/")
+                or (port is not None and not 1 <= port <= 65535)
+                or any(ord(c) < 33 or ord(c) == 127 for c in value)):
+            raise ValueError()
+        # Do not resolve localhost via DNS or a configured hosts-file override.
+        host = "127.0.0.1" if parsed.hostname == "localhost" else parsed.hostname
+        host = "[::1]" if host == "::1" else host
+        return "http://" + host + (f":{port}" if port is not None else "")
+    except (ValueError, TypeError) as exc:
+        raise ModelPolicyError("only a loopback HTTP origin is permitted") from exc
 
 
 class LocalModelGateway:
     def __init__(self, enabled: bool | None = None, endpoint: str | None = None,
-                 model: str | None = None, timeout_seconds: int = 60):
+                 model: str | None = None, timeout_seconds: int = 60, transport=None):
         self.enabled = (os.getenv("GHOSTCORP_LOCAL_MODEL_ENABLED", "0").lower()
                         in {"1", "true", "yes", "on"}) if enabled is None else bool(enabled)
         self.endpoint = _local_endpoint(
@@ -39,6 +49,7 @@ class LocalModelGateway:
         )
         self.model = (model or os.getenv("GHOSTCORP_OLLAMA_MODEL", "")).strip()
         self.timeout_seconds = max(5, min(int(timeout_seconds), 120))
+        self.transport = transport
 
     def status(self) -> dict:
         return {
@@ -71,14 +82,25 @@ class LocalModelGateway:
             "stream": False,
             "options": {"num_predict": token_limit},
         }).encode("utf-8")
-        request = Request(
-            self.endpoint + "/api/chat", data=body,
-            headers={"Content-Type": "application/json"}, method="POST",
-        )
-        with urlopen(request, timeout=self.timeout_seconds) as response:
-            result = json.loads(response.read(2_000_000).decode("utf-8"))
+        try:
+            with httpx.Client(timeout=httpx.Timeout(self.timeout_seconds), follow_redirects=False,
+                              trust_env=False, transport=self.transport) as client:
+                with client.stream("POST", self.endpoint + "/api/chat", content=body,
+                                   headers={"Content-Type": "application/json", "Accept-Encoding": "identity"}) as response:
+                    if response.status_code != 200:
+                        raise RuntimeError("local model service unavailable")
+                    raw = bytearray()
+                    for chunk in response.iter_bytes():
+                        raw.extend(chunk)
+                        if len(raw) > 2_000_000:
+                            raise RuntimeError("local model response too large")
+            result = json.loads(raw)
+            if not isinstance(result, dict):
+                raise RuntimeError("local model returned an invalid response")
+        except (httpx.HTTPError, ValueError) as exc:
+            raise RuntimeError("local model service request or response failed") from exc
         message = result.get("message") or {}
-        content = message.get("content")
+        content = message.get("content") if isinstance(message, dict) else None
         if not isinstance(content, str):
             raise RuntimeError("local model returned an invalid response")
         return {

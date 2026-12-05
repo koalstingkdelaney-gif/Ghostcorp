@@ -1702,3 +1702,15 @@ app.include_router(build_collection_trigger_router(collection_trigger_credential
 from .system_optimizer import build_optimizer_router
 
 app.include_router(build_optimizer_router())
+
+from .ollama_inventory import OllamaInventory, build_ollama_inventory_router
+
+
+def ollama_inventory_config():
+    enabled = os.environ.get("GHOSTCORP_OLLAMA_INVENTORY_ENABLED", "0").strip().lower() in {"1", "true", "yes", "on"}
+    return enabled, os.environ.get("GHOSTCORP_OLLAMA_INVENTORY_ORIGIN", "http://127.0.0.1:11434")
+
+
+ollama_inventory = OllamaInventory(ai_registry)
+app.include_router(build_ollama_inventory_router(ollama_inventory, require_federation_admin,
+                                                guard_mutation, ai_registry_actor, ollama_inventory_config))

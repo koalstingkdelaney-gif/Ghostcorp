@@ -121,9 +121,11 @@ class PrivateValidationRoute(APIRoute):
 
         async def private_handler(request):
             try:
-                return await handler(request)
+                response = await handler(request)
             except RequestValidationError:
-                return JSONResponse(status_code=422, content={"detail": "Invalid request"})
+                response = JSONResponse(status_code=422, content={"detail": "Invalid request"})
+            response.headers["Cache-Control"] = "no-store"
+            return response
 
         return private_handler
 
