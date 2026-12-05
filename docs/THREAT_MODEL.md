@@ -5,13 +5,14 @@ Prospect contact data, proposals, audit evidence, provider credentials
 (env-only, never in Git), the spend cap, the business's sending reputation.
 
 ## Threats and controls
-- **SSRF via audit URLs** → scheme allowlist, DNS resolution checked against
-  private/loopback/link-local/multicast/reserved ranges, redirects followed
-  manually with re-validation, size/timeout/content caps. **Residual risk**:
-  validation and connection perform separate DNS lookups; rebinding or proxy
-  behavior can bypass validation. Restrict network egress; do not expose the
-  audit to untrusted users until connection-time IP enforcement is implemented
-  and tested, including TLS, redirects and proxy behavior.
+- **SSRF via audit URLs** → HTTP(S) allowlist, all resolved IPs must be
+  globally routable, per-hop redirect revalidation and connection to a checked
+  numeric address; HTTPS verifies the original hostname. Environment proxies are
+  not used. Local tests cover rebinding, redirects, proxy settings and TLS.
+  **Residual risk**: application checks are not a network firewall; routing,
+  NAT, public-address services and resolver behavior can still create exposure.
+  Apply independent egress restrictions, authentication and rate limits; do
+  not expose the audit to untrusted users without production security review.
 - **Spam / unlawful outreach** → this service sends nothing. Proposals are
   drafts; calling/SMS modules refuse by default and require documented
   consent even when enabled. Suppression (opt-out) list is imported first

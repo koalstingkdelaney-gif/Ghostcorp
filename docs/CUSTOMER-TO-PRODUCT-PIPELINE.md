@@ -30,8 +30,8 @@ usability tests.
 ## Website service workflow
 
 A separate service request form accepts an HTTPS website and contact details
-only with explicit permission. An owner triggers the existing audit (which still has a DNS-rebinding risk and
-needs network egress controls), drafts a proposal using the existing fixed rate card, and
+only with explicit permission. An owner triggers the existing audit (which pins validated destinations but still
+needs network egress controls and security review), drafts a proposal using the existing fixed rate card, and
 issues a one-time customer approval link. The owner shares that link
 manually; no email is sent automatically.
 

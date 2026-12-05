@@ -19,3 +19,6 @@ Added optional US region input, transactionally prepared private acknowledgment 
 ## 2026-12-05 — public security intelligence foundation
 
 Added owner-only GitHub public advisory refresh/list, unapproved manual bounty policy registry, and an opt-in one-shot scheduler command. GitHub advisory live check persisted 25 records in a temporary local database; no targets scanned or accounts created. Ruff passed; local suite 231 passed, one warning. Supabase health and Vercel personal/team project lists were inspected read-only. No deployments, customer signup, paid services, VR modifications or 24/7 runtime verified; see `docs/SECURITY-INTELLIGENCE-AND-CLOUD.md`.
+
+## Bounty-case and audit-transport follow-up
+Private owner-only idempotent case drafts link existing program records and optional quarantined artifacts by ID/hash; they do not authorize research, generate fixes, send email, or submit reports. The website audit now pins validated addresses at connection time and ignores environment proxies; local TLS, redirect, rebinding and proxy tests were added. Independent egress controls and review remain necessary. See `docs/BOUNTY-CASES.md`.

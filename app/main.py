@@ -1640,3 +1640,9 @@ from .security_intelligence import SecurityIntelligence, build_security_router
 security_intelligence = SecurityIntelligence(ai_registry)
 app.include_router(build_security_router(security_intelligence, require_federation_admin,
                                          guard_mutation, ai_registry_actor))
+
+from .bounty_cases import BountyCases, build_bounty_cases_router
+
+bounty_cases = BountyCases(ai_registry)
+app.include_router(build_bounty_cases_router(bounty_cases, require_federation_admin,
+                                             guard_mutation, ai_registry_actor))
