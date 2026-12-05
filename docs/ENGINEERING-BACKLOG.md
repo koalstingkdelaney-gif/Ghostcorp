@@ -117,3 +117,12 @@ The two primary repositories are `koalstingkdelaney-gif/Ghostcorp` (backend and 
 - Deduplicate by outcome and affected boundary, not just by wording.
 - Do not create placeholder counts, duplicate variants, or mark an idea implemented because it appears in a catalogue.
 - The 12 records above are the next engineering slice, not a claim that the 50,000-item target has been reached.
+
+
+### GC-AI-INV-01 — Governed local model inventory and hosting assessment
+- **Status:** IMPLEMENTED ON OPEN PR (PR #21; CI verified on head `27352987f34ae56fee2fb958c726706c893c7212`; not merged or deployed).
+- **Dependencies:** existing local model gateway; owner-admin authorization; explicit default-off configuration.
+- **Acceptance:** inventory is owner-only, disabled by default, bounded by request timeout/response size/lease limits, persists fenced snapshots, and records transactional audit events; inventory does not start inference or approve model execution. Hosting research identifies free-tier sleep/limits and distinguishes candidate research from an approved host.
+- **Security checks:** loopback-only transport; no remote Ollama URL; no secrets or model payloads in inventory output; private responses use no-store; stale/invalid snapshots do not overwrite the last known-good snapshot; no automatic cloud fallback, signup, payment or deployment.
+- **Verification:** Actions run [47528531977](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/47528531977) passed on the PR head. Merge and deployment are separate decisions.
+
