@@ -113,3 +113,61 @@ def test_memory_registry_for_tests():
     registry = AIRegistry(':memory:')
     item = registry.create_provider(ProviderInput(name='Local', provider_type='local'), 'test')
     assert registry.get_provider(item['id']) == item
+
+
+def test_private_validation_does_not_echo_submitted_values(registry_client):
+    client, _, _ = registry_client
+    secret = 'DO-NOT-ECHO-THIS-SECRET'
+    response = client.post('/api/v1/ai/providers', headers=auth(), json={
+        'name': secret, 'provider_type': 'invalid', 'api_key': secret})
+    assert response.status_code == 422
+    assert secret not in response.text
+    assert response.json() == {'detail': 'Invalid request'}
+
+
+@pytest.mark.parametrize('url', [
+    'https://example.org:99999/x', 'https://example.org:bad/x',
+    'https://example.org/\u0000x', 'https://[bad/x',
+])
+def test_rejects_malformed_source_urls(registry_client, url):
+    client, _, _ = registry_client
+    response = client.post('/api/v1/ai/models', headers=auth(), json={
+        'canonical_name': 'model', 'display_name': 'Model',
+        'source_name': 'source', 'source_url': url})
+    assert response.status_code == 422
+
+
+def test_empty_provider_and_blank_source_name_are_invalid(registry_client):
+    client, _, _ = registry_client
+    body = {'canonical_name': 'model', 'display_name': 'Model'}
+    assert client.post('/api/v1/ai/models', headers=auth(), json={**body, 'provider_id': ''}).status_code == 422
+    assert client.post('/api/v1/ai/models', headers=auth(), json={
+        **body, 'source_name': '   ', 'source_url': 'https://example.org/'}).status_code == 422
+
+
+def test_audit_failure_is_not_mislabeled_duplicate_and_rolls_back(registry_client):
+    client, registry, _ = registry_client
+    with registry.connection() as conn:
+        conn.execute("CREATE TRIGGER fail_ai_audit BEFORE INSERT ON ai_registry_audit BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END")
+    # Disable exception propagation to inspect the HTTP response of the real router.
+    api = client.app
+    failure_client = TestClient(api, raise_server_exceptions=False)
+    for path, body in [('/api/v1/ai/providers', {'name': 'new', 'provider_type': 'local'}),
+                       ('/api/v1/ai/models', {'canonical_name': 'new', 'display_name': 'New'})]:
+        response = failure_client.post(path, headers=auth(), json=body)
+        assert response.status_code == 500
+        assert 'audit unavailable' not in response.text
+    with registry.connection() as conn:
+        assert conn.execute('SELECT count(*) FROM ai_providers').fetchone()[0] == 0
+        assert conn.execute('SELECT count(*) FROM ai_models').fetchone()[0] == 0
+        assert conn.execute('SELECT count(*) FROM ai_registry_audit').fetchone()[0] == 0
+
+
+def test_duplicate_provider_name_is_a_conflict(registry_client):
+    client, registry, _ = registry_client
+    body = {'name': ' Example ', 'provider_type': 'hosted'}
+    assert client.post('/api/v1/ai/providers', headers=auth(), json=body).status_code == 201
+    assert client.post('/api/v1/ai/providers', headers=auth(), json={**body, 'name': 'example'}).status_code == 409
+    with registry.connection() as conn:
+        assert conn.execute('SELECT count(*) FROM ai_providers').fetchone()[0] == 1
+        assert conn.execute('SELECT count(*) FROM ai_registry_audit').fetchone()[0] == 1

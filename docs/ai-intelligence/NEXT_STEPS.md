@@ -6,3 +6,5 @@
 4. Add model versions/multiple execution routes, independent reproducible benchmark definitions and worker, then hard-policy-first routing, budgets, safety and local gateway integration. Do not mistake model listing for access.
 5. Integrate the existing website/VR against the single chosen authority using owner session, backend authorization and private event filtering; reconcile the site's separate backend first. Test browsers and actual hardware.
 6. Deploy only after security and migration gates, explicit production authorization and a verified persistent host. Test real routing and record deployment evidence. Do not repeatedly request account reconnections; report only genuinely blocked owner actions.
+
+7. Fix audit crawler DNS rebinding by enforcing destination IP at connection time with TLS/redirect/proxy tests; deploy egress controls. Choose a repository license and enable a private vulnerability-reporting channel before public promotion.

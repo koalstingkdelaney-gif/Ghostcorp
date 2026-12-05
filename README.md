@@ -6,9 +6,26 @@ ghostcorpnet operation **without merging into or overwriting it**: prospects
 are imported read-only from the existing agency pipeline, and pricing is the
 company's existing live rate card.
 
-## Current verified code scope
+## Start here
 
-- **Secure foundation** — FastAPI service with health/readiness endpoints,
+GhostCorp is an experimental FastAPI backend for governed business workflows,
+agent tasks and an owner-only AI catalog. It is under active development;
+code in this repository is not evidence of a live deployment, a connected AI
+provider, autonomous operations or revenue. The website and VR application live
+in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site).
+
+- [What is implemented and what is not](docs/ai-intelligence/STATUS.md)
+- [Contributing and local development](CONTRIBUTING.md)
+- [Security and responsible disclosure](SECURITY.md)
+- [Architecture and operational limits](docs/ai-intelligence/repository-inventory.md)
+
+This repository currently has no declared license; do not assume public code is
+licensed for reuse. The owner must choose a license before it can be represented
+as open source.
+
+## Current code scope
+
+- **Backend foundation** — FastAPI service with health/readiness endpoints,
   SQLite store, audit log, durable idempotent jobs, hard spend governor
   (default cap **$0** before revenue), feature flags, and global pause switch.
 - **Prospect intake** — manual lead intake plus a new guarded
@@ -22,9 +39,10 @@ company's existing live rate card.
 - **Important limitation** — the discovery endpoint is an ingestion boundary,
   not a connected live search provider. No provider credentials or external
   search calls are included.
-- **Website audit** — SSRF-hardened crawler (private/loopback/link-local/
-  metadata IPs refused, redirects re-validated, size/time caps, robots.txt
-  honored) producing evidence-backed findings.
+- **Website audit** — URL and redirect checks, response size/time limits and
+  basic robots.txt handling. DNS is checked separately from the connection,
+  so DNS rebinding remains a security risk; use network egress controls and
+  do not expose this feature to untrusted users before remediation.
 - **Proposals** — drafts generated only from the existing rate card. Drafts
   only; sending stays with the existing gated pipelines.
 - **Calling/SMS** — adapter interface present and **disabled by design**.
@@ -45,13 +63,23 @@ company's existing live rate card.
   researcher worker for the browser tab. It is not a background/24-hour worker
   and has not been tested on Quest 3 hardware.
 
-## Run it
+## Run it locally
+
+Python 3.11+ is required; CI uses Python 3.12. No external account is needed
+for the local test suite. Do not use real customer data or secrets in tests.
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/uvicorn app.main:app --port 8791
-.venv/bin/pytest -q
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pytest -q
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8791
 ```
+
+In another terminal, `curl http://127.0.0.1:8791/health` checks the local
+process; API documentation is at `http://127.0.0.1:8791/docs`. Private owner
+operations remain locked unless configured. See the [owner security guide](docs/OWNER-API-SECURITY.md)
+before enabling them. The AI catalog is manual and does not connect models or
+execute inference; see its [status](docs/ai-intelligence/STATUS.md).
 
 ## Layout
 
