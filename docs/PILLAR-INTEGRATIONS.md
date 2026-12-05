@@ -88,3 +88,37 @@ The VR client is a control surface, not a trust boundary. Private operations mus
 ## Current implementation boundary
 
 This addition is a design and backlog artifact only. It does not itself create provider accounts, obtain credentials, connect services, deploy workers, control physical devices, move money, or make the VR world operational. Existing GhostCorp modules may already cover parts of these areas; implementation must reuse and extend them rather than create duplicate systems. Before coding each adapter, inspect its current module, tests, status entry and deployment prerequisites. Mark it operational only after live end-to-end evidence exists.
+
+
+## External technology adoption queue — 2026-12-05
+
+This queue adds specific external projects to the existing GhostCorp architecture. It is an evaluation and integration plan, not a claim that these dependencies are installed or deployed. Preserve the current FastAPI service, SQLite/Supabase adapters, task runtime, model gateway, agent-world API, website and VR routes. Integrate behind existing contracts; do not create a parallel platform.
+
+| ID | Candidate | Existing GhostCorp seam | Decision / first safe step | Promotion gate |
+|---|---|---|---|---|
+| GOV-06 | Open Policy Agent (OPA) | `app/governor.py`, `app/workload_governance.py`, `app/owner_auth.py` | Prototype a policy adapter for centralized allow/deny decisions; keep current local guards fail-closed until parity tests pass | Policy tests cover owner/public/agent roles, divisions, data classes, spend cap, approvals, pause state and denial-by-default |
+| OBS-06 | OpenTelemetry | FastAPI middleware, `app/agent_runtime.py`, `app/worker.py`, model gateway and deployment health | Add request/task trace IDs and privacy-filtered metrics/log correlation; never export prompts, secrets, tokens or customer payloads by default | Trace continuity across API -> queue -> worker; redaction tests; overhead and retention limits documented |
+| EXEC-06 | OpenSandbox | `app/sandbox.py`, `app/agent_workspaces.py`, artifact quarantine | Compare its isolation model with the existing sandbox and run a disposable synthetic-code proof of concept; do not grant host, repository-secret or customer-data access | Non-root execution, network egress policy, CPU/RAM/time/disk limits, filesystem isolation, artifact quarantine and escape tests |
+| WORLD-06 | Meta Immersive Web SDK | Existing `vr/index.html`, `vr/world-connection.js`, `vr/world-addresses.js` | Build a separate compatibility spike against a copy/isolated route; preserve the current Quest-accessible world until input, rendering and bundle compatibility are proven | Quest 3 browser test, desktop fallback, controller mapping, reconnect, performance budget, accessibility and rollback |
+| AI-06 | LangGraph | `app/agent_runtime.py`, `app/agent_lifecycle.py`, `app/model_gateway.py` | Evaluate for stateful reasoning subflows only; existing queue remains the durable job authority | Checkpoint/recovery, deterministic approval pauses, tool allowlists, model-provider neutrality and no duplicate scheduler |
+| AI-07 | Microsoft Agent Framework | Same agent-runtime seam | Compare against LangGraph using the same task scenarios; select at most one orchestration layer for a given workflow | Published benchmark and maintenance decision; no competing agent runtimes in production without a documented boundary |
+| MEM-06 | pgvector (first) / Qdrant (conditional) | `app/store.py`, `app/supabase_store.py`, knowledge retrieval adapter | Prototype pgvector where PostgreSQL/Supabase is already available; consider Qdrant only if measured retrieval scale or isolation needs justify another service | Tenant/division isolation, source provenance, retention/deletion propagation, backup/restore, retrieval quality and hosting cost tests |
+
+### Integration rules
+
+1. **One source of truth:** structured operational records remain in the existing authoritative store. Vector indexes and graph projections are rebuildable derived data, not the only copy of a memory or financial record.
+2. **No framework pile-up:** LangGraph and Microsoft Agent Framework are alternatives to benchmark, not a mandate to install both. Existing task leases, idempotency, retry and dead-letter behavior remain authoritative unless a measured migration is approved.
+3. **No trust by branding:** third-party agent output, model output, imported code, remote memory and public feeds are untrusted inputs. They cannot modify policy, grant permissions or execute themselves.
+4. **Fail closed, degrade gracefully:** security and authorization dependencies fail closed. Optional telemetry, model discovery and VR enhancements may degrade without taking down the core API.
+5. **Free-first, not free-fiction:** record license, hosting requirements, compute, storage, egress, maintenance and identity requirements. Paid usage stays disabled unless the owner explicitly authorizes a specific cost.
+6. **Evidence before status changes:** every candidate starts as `planned`; only passing tests move it to `verified`. A GitHub commit does not mean deployed, and a local prototype does not mean Quest-tested.
+
+### Recommended sequence
+
+1. OpenTelemetry instrumentation and redaction tests (visibility before adding more moving parts).
+2. OPA policy parity prototype (centralize policy only after matching existing guards).
+3. OpenSandbox isolation proof (strengthen the existing sandbox boundary).
+4. Meta Immersive Web SDK compatibility spike (separate route; no replacement of current VR).
+5. LangGraph versus Microsoft Agent Framework benchmark (choose one only if it adds value beyond the current queue).
+6. pgvector prototype against the current data model; Qdrant remains conditional.
+
