@@ -1646,3 +1646,9 @@ from .bounty_cases import BountyCases, build_bounty_cases_router
 bounty_cases = BountyCases(ai_registry)
 app.include_router(build_bounty_cases_router(bounty_cases, require_federation_admin,
                                              guard_mutation, ai_registry_actor))
+
+from .collection_scheduler import AdvisoryScheduler, build_collection_router
+
+advisory_scheduler = AdvisoryScheduler(security_intelligence)
+app.include_router(build_collection_router(advisory_scheduler, require_federation_admin,
+                                           guard_mutation, ai_registry_actor))

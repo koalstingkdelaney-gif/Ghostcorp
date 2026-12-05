@@ -10,6 +10,8 @@ import re
 import sqlite3
 import ssl
 import uuid
+import time
+from email.utils import parsedate_to_datetime
 from datetime import datetime, timezone
 from typing import Annotated
 
@@ -26,7 +28,27 @@ SEVERITIES = {'unknown', 'low', 'medium', 'high', 'critical'}
 
 
 class SourceError(Exception):
-    pass
+    def __init__(self, message, retry_not_before=None):
+        super().__init__(message)
+        self.retry_not_before = retry_not_before
+
+
+def retry_not_before(headers, now=None):
+    """Respect source-provided retry/reset times; never use headers as URLs."""
+    now = int(time.time() if now is None else now)
+    times = []
+    value = headers.get('Retry-After', '').strip()
+    try:
+        if value.isascii() and value.isdigit() and len(value) <= 12:
+            times.append(now + int(value))
+        elif value:
+            times.append(int(parsedate_to_datetime(value).timestamp()))
+    except (ValueError, TypeError, OverflowError):
+        pass
+    reset = headers.get('X-RateLimit-Reset', '').strip()
+    if reset.isascii() and reset.isdigit() and len(reset) <= 12:
+        times.append(int(reset))
+    return max([now] + times)
 
 
 class ProgramIn(BaseModel):
@@ -82,7 +104,8 @@ def fetch_advisories(transport=None):
                                headers={'Accept': 'application/vnd.github+json',
                                         'User-Agent': 'GhostCorp-security-intelligence'}) as response:
                 if response.status_code != 200:
-                    raise SourceError('GitHub advisory source unavailable or rate limited')
+                    raise SourceError('GitHub advisory source unavailable or rate limited',
+                                      retry_not_before(response.headers))
                 data = bytearray()
                 for chunk in response.iter_bytes():
                     data.extend(chunk)
@@ -119,17 +142,22 @@ class SecurityIntelligence:
         records = fetch_advisories(transport)
         now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         with self.registry.connection() as conn:
-            for row in records:
-                conn.execute('''INSERT INTO security_advisories
-                  (ghsa_id,cve_id,summary,severity,published_at,updated_at,withdrawn_at,retrieved_at)
-                  VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(ghsa_id) DO UPDATE SET
-                  cve_id=excluded.cve_id,summary=excluded.summary,severity=excluded.severity,
-                  published_at=excluded.published_at,updated_at=excluded.updated_at,
-                  withdrawn_at=excluded.withdrawn_at,retrieved_at=excluded.retrieved_at
-                  WHERE excluded.updated_at >= security_advisories.updated_at''', (*row, now))
-            self.registry._audit(conn, actor, 'security.advisories.refreshed', 'github-public-advisories', str(uuid.uuid4()))
+            self.write_records(conn, records, now, actor)
         return {'received': len(records), 'retrieved_at': now, 'source': GITHUB_ADVISORIES,
                 'scope': 'latest 25 GitHub-reviewed advisories only', 'testing_authorized': False}
+
+    def write_records(self, conn, records, now, actor):
+        """Persist already validated records and their audit in caller's transaction."""
+        for row in records:
+            conn.execute('''INSERT INTO security_advisories
+              (ghsa_id,cve_id,summary,severity,published_at,updated_at,withdrawn_at,retrieved_at)
+              VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(ghsa_id) DO UPDATE SET
+              cve_id=excluded.cve_id,summary=excluded.summary,severity=excluded.severity,
+              published_at=excluded.published_at,updated_at=excluded.updated_at,
+              withdrawn_at=excluded.withdrawn_at,retrieved_at=excluded.retrieved_at
+              WHERE excluded.updated_at >= security_advisories.updated_at''', (*row, now))
+        self.registry._audit(conn, actor, 'security.advisories.refreshed',
+                             'github-public-advisories', str(uuid.uuid4()))
 
     def list_advisories(self, limit, offset, severity):
         where = ' WHERE severity=?' if severity else ''

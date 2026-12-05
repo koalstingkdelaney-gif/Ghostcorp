@@ -85,3 +85,7 @@ performance budgets; don't replace its world or represent simulated data as
 live. Existing public inquiry intake is **not a customer account signup**;
 customer identity, tenant isolation, privacy, abuse prevention and real login
 need a separate implementation and live verification before accepting users.
+
+## Durable collector follow-up
+
+An opt-in fixed-source long-running worker with owner-controlled persistent enablement, leases, rate-limit backoff, and source status is now available locally. It is not provisioned or running in production. The existing one-shot command and manual refresh do not use its schedule. See `docs/AUTOMATED-COLLECTION.md` for setup, limitations and the emergency stop.

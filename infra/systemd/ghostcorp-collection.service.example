@@ -1,0 +1,23 @@
+# EXAMPLE ONLY. Review paths, user, permissions and hosting terms before installation.
+[Unit]
+Description=GhostCorp public advisory collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ghostcorp
+Group=ghostcorp
+WorkingDirectory=/opt/ghostcorp
+EnvironmentFile=/etc/ghostcorp/collection.env
+ExecStart=/opt/ghostcorp/.venv/bin/python -m scripts.run_collection_loop
+Restart=on-failure
+RestartSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ghostcorp
+
+[Install]
+WantedBy=multi-user.target
