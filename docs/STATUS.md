@@ -523,3 +523,15 @@ freshly rerun or independently reverified in this update.
 - The VR Worker `/vr-task` endpoint accepts and stores bounded task submissions in KV; it does not execute them or prove that a bot replied. A private fleet consumer remains necessary.
 - **Still not verified deployed:** the FastAPI business backend, private owner session bridge from VR, persistent autonomous worker fleet, production database cutover, real Quest 3 device performance, native Quest package, fiat/crypto settlement, and owner payout workflow.
 - **Next implementation gates:** (1) connect the deployed owner-authenticated backend to the VR Action Center; (2) add a private, durable consumer for the Worker VR task inbox with idempotent handoff to the existing governed queue; (3) run a real Quest 3 test matrix; (4) finish the synthetic migration manifest and backup/restore checks before any separately approved data migration. Keep paid spend at $0 and retain approval gates for external actions and money movement.
+
+
+## GhostCorp System Hub foundation — 2026-12-05
+
+- Added app/system_hub.py: consent-gated installation registration, one-time random installation credentials (SHA-256 hashes stored), authenticated heartbeats, activity/offline classification, self-removal and owner revocation.
+- Added API routes under /api/system-hub: public service status, opt-in registration, authenticated heartbeat and self-removal; owner-admin-only installation inventory and revocation.
+- Added tests/test_system_hub.py covering consent, token hashing, heartbeat authentication, activity reporting, revocation, self-removal and input validation.
+- Added the first browser System Hub PWA to the website repository: local JavaScript benchmark, browser capability checks, storage quota estimate, API latency check, opt-in device enrollment, active/idle heartbeat, offline app shell and service-worker update checks.
+- The PWA service worker checks for updates on launch and every 30 minutes while open, installs the new worker, removes old caches and refreshes the controlled page. This is automatic web-app updating, not a native desktop updater.
+- Current limitations: browser edition cannot inspect hardware temperatures, GPU utilization, OS processes, startup apps, drivers, fan curves or power plans. A signed native desktop companion is still planned. Device enrollment and fleet reporting require the backend to be deployed and reachable at the same origin/API route.
+- Verification: source and tests are committed to feature branches and awaiting pull-request CI. Tests have not yet been run in this authoring environment. No production deployment, live installation, live device heartbeat, or automatic update has been verified.
+- Security boundary: installation telemetry is opt-in and limited to installation metadata and active/idle heartbeats. Owner fleet endpoints use the existing owner-admin gate. Credentials are never returned again after enrollment; the user can remove their own record.
