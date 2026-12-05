@@ -19,6 +19,7 @@ in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdela
 - [Security and responsible disclosure](SECURITY.md)
 - [Open-source tools and a realistic revenue path](docs/OPEN-SOURCE-AND-REVENUE.md)
 - [Customer intake and payment operations](docs/NATIONAL-CUSTOMER-OPERATIONS.md)
+- [Security intelligence, cloud and VR status](docs/SECURITY-INTELLIGENCE-AND-CLOUD.md)
 - [Architecture and operational limits](docs/ai-intelligence/repository-inventory.md)
 
 This repository currently has no declared license; do not assume public code is
