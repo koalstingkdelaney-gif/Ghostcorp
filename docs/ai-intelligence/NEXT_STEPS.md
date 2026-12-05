@@ -8,3 +8,5 @@
 6. Deploy only after security and migration gates, explicit production authorization and a verified persistent host. Test real routing and record deployment evidence. Do not repeatedly request account reconnections; report only genuinely blocked owner actions.
 
 7. Fix audit crawler DNS rebinding by enforcing destination IP at connection time with TLS/redirect/proxy tests; deploy egress controls. Choose a repository license and enable a private vulnerability-reporting channel before public promotion.
+
+8. Reconcile any historical duplicate sale IDs, design verified purchaser-to-request matching and atomic refund/delivery checks, and verify real provider and deployment only after authorization.

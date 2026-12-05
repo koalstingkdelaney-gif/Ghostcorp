@@ -63,6 +63,20 @@ def test_website_audit_to_customer_approved_paid_delivery_api(monkeypatch):
     assert completed.status_code == 200
     assert completed.json()["status"] == "DELIVERED"
 
+    second = client.post("/api/public/website-audit-requests", json={
+        "business_name": "Another Shop", "website_url": "https://other.example",
+        "contact_email": "owner@other.example", "package": "AI Website",
+        "contact_permission": True,
+    })
+    assert second.status_code == 200
+    second_id = second.json()["request_id"]
+    # Simulate a separately approved request; no real customer or payment involved.
+    main.service_workflow.conn.execute("UPDATE website_service_requests SET status='CUSTOMER_APPROVED' WHERE id=?", (second_id,))
+    main.service_workflow.conn.commit()
+    reused = client.post(f"/api/service/requests/{second_id}/delivery", headers=headers,
+                         json={"status": "IN_PROGRESS", "payment_sale_id": "service-sale-1"})
+    assert reused.status_code == 409
+
     ledger.conn.execute("UPDATE gumroad_verified_sales SET amount_raw='1' WHERE sale_id='service-sale-1'")
     ledger.conn.commit()
     wrong_amount = client.post(

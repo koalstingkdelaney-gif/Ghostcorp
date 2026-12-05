@@ -1,7 +1,7 @@
 """Customer-approved website audit and service handoff workflow.
 
-Public intake is consent-based. Audits use the existing SSRF-hardened,
-robots-aware crawler. Proposals are based only on the existing rate card.
+Public intake is consent-based. Audits use the existing crawler, which
+requires network egress controls because DNS-rebinding protection is incomplete. Proposals are based only on the existing rate card.
 Customers must explicitly approve a proposal before an owner can mark delivery
 in progress. The workflow never sends email, charges, refunds or deploys code.
 """
@@ -14,6 +14,7 @@ import re
 import secrets
 import sqlite3
 import time
+import threading
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -26,6 +27,8 @@ class WebsiteServiceWorkflow:
     def __init__(self, db_path: str):
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+        self.db_path = db_path
+        self._delivery_lock = threading.Lock()
         self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA busy_timeout=30000")
@@ -59,6 +62,8 @@ class WebsiteServiceWorkflow:
         columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(website_service_requests)")}
         if "payment_sale_id" not in columns:
             self.conn.execute("ALTER TABLE website_service_requests ADD COLUMN payment_sale_id TEXT NOT NULL DEFAULT ''")
+        self.conn.execute("""CREATE INDEX IF NOT EXISTS idx_website_service_payment
+                             ON website_service_requests(payment_sale_id) WHERE payment_sale_id <> ''""")
         self.conn.commit()
 
     @staticmethod
@@ -204,9 +209,10 @@ class WebsiteServiceWorkflow:
         status = "CUSTOMER_APPROVED" if decision == "ACCEPTED" else "CUSTOMER_DECLINED"
         cur = self.conn.execute(
             """UPDATE website_service_requests SET status=?,accepted_at=?,updated_at=?,
-               approval_token_hash='' WHERE approval_token_hash=? AND status='AWAITING_CUSTOMER_APPROVAL'""",
+               approval_token_hash='' WHERE approval_token_hash=? AND status='AWAITING_CUSTOMER_APPROVAL'
+               AND token_expires_at>=?""",
             (status, int(time.time()) if decision == "ACCEPTED" else 0,
-             int(time.time()), token_hash),
+             int(time.time()), token_hash, int(time.time())),
         )
         self.conn.commit()
         if cur.rowcount != 1:
@@ -218,11 +224,6 @@ class WebsiteServiceWorkflow:
                         payment_sale_id: str = "") -> dict:
         if status not in {"IN_PROGRESS", "DELIVERED"}:
             raise ServiceWorkflowError("delivery status must be IN_PROGRESS or DELIVERED")
-        item = self.get(request_id)
-        if not item:
-            raise LookupError("service request not found")
-        if item["status"] not in {"CUSTOMER_APPROVED", "IN_PROGRESS"}:
-            raise ServiceWorkflowError("customer approval is required before delivery")
         if not payment_sale_id or len(payment_sale_id) > 180:
             raise ServiceWorkflowError("a verified Gumroad payment reference is required")
         if status == "DELIVERED":
@@ -231,11 +232,39 @@ class WebsiteServiceWorkflow:
                 raise ServiceWorkflowError("a public HTTPS deliverable URL is required")
             if len(notes.strip()) < 20:
                 raise ServiceWorkflowError("delivery notes must describe the completed work")
-        self.conn.execute(
-            """UPDATE website_service_requests SET status=?,delivery_notes=?,
-               deliverable_url=?,payment_sale_id=?,updated_at=? WHERE id=?""",
-            (status, notes.strip()[:2000], deliverable_url.strip()[:2048],
-             payment_sale_id, int(time.time()), int(request_id)),
-        )
-        self.conn.commit()
+
+        # Lock the check and write together. SQLite's write lock also serializes
+        # separate processes using the same DB. Separate file connections avoid
+        # sharing this transaction with concurrent FastAPI worker threads.
+        with self._delivery_lock:
+            conn = self.conn if self.db_path == ":memory:" else sqlite3.connect(self.db_path, timeout=30)
+            conn.row_factory = sqlite3.Row
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                item = conn.execute("SELECT * FROM website_service_requests WHERE id=?", (int(request_id),)).fetchone()
+                if not item:
+                    raise LookupError("service request not found")
+                if item["status"] not in {"CUSTOMER_APPROVED", "IN_PROGRESS"}:
+                    raise ServiceWorkflowError("customer approval is required before delivery")
+                if item["payment_sale_id"] and item["payment_sale_id"] != payment_sale_id:
+                    raise ServiceWorkflowError("payment reference cannot be changed after work begins")
+                used = conn.execute("""SELECT id FROM website_service_requests
+                                    WHERE payment_sale_id=? AND id<>? LIMIT 1""",
+                                    (payment_sale_id, int(request_id))).fetchone()
+                if used:
+                    raise ServiceWorkflowError("payment reference is already assigned to another request")
+                conn.execute(
+                    """UPDATE website_service_requests SET status=?,delivery_notes=?,
+                       deliverable_url=?,payment_sale_id=?,updated_at=? WHERE id=?""",
+                    (status, notes.strip()[:2000], deliverable_url.strip()[:2048],
+                     payment_sale_id, int(time.time()), int(request_id)),
+                )
+                conn.commit()
+            except Exception:
+                if conn.in_transaction:
+                    conn.rollback()
+                raise
+            finally:
+                if conn is not self.conn:
+                    conn.close()
         return self.get(request_id)
