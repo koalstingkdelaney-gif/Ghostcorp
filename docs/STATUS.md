@@ -535,3 +535,15 @@ freshly rerun or independently reverified in this update.
 - Current limitations: browser edition cannot inspect hardware temperatures, GPU utilization, OS processes, startup apps, drivers, fan curves or power plans. A signed native desktop companion is still planned. Device enrollment and fleet reporting require the backend to be deployed and reachable at the same origin/API route.
 - Verification: source and tests are committed to feature branches and awaiting pull-request CI. Tests have not yet been run in this authoring environment. No production deployment, live installation, live device heartbeat, or automatic update has been verified.
 - Security boundary: installation telemetry is opt-in and limited to installation metadata and active/idle heartbeats. Owner fleet endpoints use the existing owner-admin gate. Credentials are never returned again after enrollment; the user can remove their own record.
+
+
+
+## System Hub concurrency and revocation hardening — 2026-12-07
+
+- Updated `app/system_hub.py` to serialize writes with a per-instance re-entrant lock and SQLite `BEGIN IMMEDIATE` transactions. SQLite now serializes competing writers across separate connections/processes; the lock protects the shared connection within one process.
+- Registration, heartbeat, owner revocation, and self-removal now commit or roll back as atomic write units. Heartbeat authorization and update occur inside the same write transaction, and the update also requires `revoked_at IS NULL`.
+- Added tests for a heartbeat/revocation race across two independent SQLite connections and for rollback/recovery after an injected SQLite write failure.
+- Code commit: `ba622bb07e1850a2cc24fc9b31e9153002bca038`; test commit: `63e3c2587e8a4cadf9b25a7e97a04ec01b05138`.
+- **CI NOT YET REPORTED** for the new head at the time this entry was written. Do not treat these new tests as passing until the exact PR head has a successful workflow.
+- Scope remains registry bookkeeping only. No production backend, device enrollment, native companion, model inference, or automatic updater is verified.
+- No live device records, customer data, secrets, or external compute were accessed.
