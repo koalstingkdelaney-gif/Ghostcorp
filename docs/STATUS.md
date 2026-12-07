@@ -543,7 +543,7 @@ freshly rerun or independently reverified in this update.
 - Updated `app/system_hub.py` to serialize writes with a per-instance re-entrant lock and SQLite `BEGIN IMMEDIATE` transactions. SQLite now serializes competing writers across separate connections/processes; the lock protects the shared connection within one process.
 - Registration, heartbeat, owner revocation, and self-removal now commit or roll back as atomic write units. Heartbeat authorization and update occur inside the same write transaction, and the update also requires `revoked_at IS NULL`.
 - Added tests for a heartbeat/revocation race across two independent SQLite connections and for rollback/recovery after an injected SQLite write failure.
-- Code commit: `ba622bb07e1850a2cc24fc9b31e9153002bca038`; final test commit: `44db63ea5df5cffa3756b7299e763c9a46f35f94`.
+- Code commit: `ba622bb07e1850a2cc24fc9b31e9153002bca038`; final test commit: `bfa0e9b807a14c865e43307819fcc40c03fac0f6`.
 - **CI NOT YET REPORTED** for the new head at the time this entry was written. Do not treat these new tests as passing until the exact PR head has a successful workflow.
 - Scope remains registry bookkeeping only. No production backend, device enrollment, native companion, model inference, or automatic updater is verified.
 - No live device records, customer data, secrets, or external compute were accessed.
