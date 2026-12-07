@@ -1,3 +1,4 @@
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
@@ -116,7 +117,7 @@ def test_failed_heartbeat_transaction_rolls_back_and_connection_recovers(tmp_pat
     """)
     hub.conn.commit()
 
-    with pytest.raises(Exception, match="simulated write failure"):
+    with pytest.raises(sqlite3.IntegrityError, match="simulated write failure"):
         hub.heartbeat(item["installation_id"], item["installation_token"],
                       state="active", app_version="1.0.1")
 
