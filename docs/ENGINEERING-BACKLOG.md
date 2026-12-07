@@ -109,6 +109,14 @@ The two primary repositories are `koalstingkdelaney-gif/Ghostcorp` (backend and 
 - **Acceptance:** documented Quest Browser tests cover WebXR entry, controller/hand input, virtual keyboard, editor textarea, local save, download, preview sandbox and graceful non-WebXR fallback.
 - **Security checks:** preview remains sandboxed; downloaded drafts are not auto-published; no business secrets in browser-local drafts.
 
+### GC-SYS-HUB-01 — Atomic installation lifecycle and revocation
+- **Status:** IMPLEMENTED IN PR; CI verification pending
+- **Dependencies:** existing consent-based `app/system_hub.py` registry and owner-admin revocation route.
+- **Acceptance:** registration, heartbeat, owner revocation and self-removal use atomic SQLite write transactions; concurrent heartbeat/revocation across separate connections cannot authorize a heartbeat after revocation commits; failed writes roll back and the connection remains usable.
+- **Security checks:** serialize same-connection access; use `BEGIN IMMEDIATE` for write ordering across SQLite connections; recheck authorization inside the transaction; condition heartbeat updates on `revoked_at IS NULL`; never return stored token hashes.
+- **Verification:** tests added for two-connection heartbeat/revocation races and rollback after an injected SQLite write failure. Await CI on the updated PR #21 head.
+- **Not verified:** production enrollment, deployment, native desktop companion, or live device telemetry.
+
 ## Catalogue growth rules toward 50,000
 
 - Give every capability a stable unique ID, one owner, one bounded outcome and one measurable acceptance criterion.
