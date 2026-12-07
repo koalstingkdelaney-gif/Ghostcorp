@@ -6,8 +6,10 @@ Only a random installation ID and a hash of its rotating credential are stored.
 import hashlib
 import secrets
 import sqlite3
+import threading
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -24,28 +26,47 @@ class SystemHub:
                  offline_window_seconds: int = 900):
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(db_path, check_same_thread=False)
+        self.conn = sqlite3.connect(db_path, check_same_thread=False,
+                                    timeout=10.0)
         self.conn.row_factory = sqlite3.Row
+        self._lock = threading.RLock()
         self.active_window_seconds = active_window_seconds
         self.offline_window_seconds = offline_window_seconds
-        self.conn.execute("""
-        CREATE TABLE IF NOT EXISTS system_hub_installations (
-            installation_id TEXT PRIMARY KEY,
-            token_hash TEXT NOT NULL,
-            display_name TEXT NOT NULL,
-            platform TEXT NOT NULL,
-            app_version TEXT NOT NULL,
-            channel TEXT NOT NULL DEFAULT 'stable',
-            consented_at INTEGER NOT NULL,
-            created_at INTEGER NOT NULL,
-            last_seen_at INTEGER NOT NULL,
-            last_active_at INTEGER,
-            reported_state TEXT NOT NULL DEFAULT 'idle',
-            revoked_at INTEGER
-        )
-        """)
-        self.conn.execute("CREATE INDEX IF NOT EXISTS idx_system_hub_seen ON system_hub_installations(last_seen_at)")
-        self.conn.commit()
+        with self._lock:
+            self.conn.execute("""
+            CREATE TABLE IF NOT EXISTS system_hub_installations (
+                installation_id TEXT PRIMARY KEY,
+                token_hash TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                platform TEXT NOT NULL,
+                app_version TEXT NOT NULL,
+                channel TEXT NOT NULL DEFAULT 'stable',
+                consented_at INTEGER NOT NULL,
+                created_at INTEGER NOT NULL,
+                last_seen_at INTEGER NOT NULL,
+                last_active_at INTEGER,
+                reported_state TEXT NOT NULL DEFAULT 'idle',
+                revoked_at INTEGER
+            )
+            """)
+            self.conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_system_hub_seen "
+                "ON system_hub_installations(last_seen_at)"
+            )
+            self.conn.commit()
+
+    @contextmanager
+    def _write_transaction(self):
+        """Serialize writers across threads and SQLite connections/processes."""
+        with self._lock:
+            self.conn.execute("BEGIN IMMEDIATE")
+            try:
+                yield
+            except BaseException:
+                self.conn.rollback()
+                raise
+            else:
+                self.conn.commit()
 
     def register(self, *, display_name: str, platform: str, app_version: str,
                  consent: bool, channel: str = "stable") -> dict:
@@ -58,15 +79,15 @@ class SystemHub:
         now = _now()
         installation_id = "gch_" + uuid.uuid4().hex
         token = secrets.token_urlsafe(32)
-        self.conn.execute(
-            """INSERT INTO system_hub_installations
-            (installation_id,token_hash,display_name,platform,app_version,channel,
-             consented_at,created_at,last_seen_at,reported_state)
-            VALUES (?,?,?,?,?,?,?,?,?,'active')""",
-            (installation_id, _hash(token), display_name.strip()[:80] or "My device",
-             platform, app_version[:40], channel, now, now, now),
-        )
-        self.conn.commit()
+        with self._write_transaction():
+            self.conn.execute(
+                """INSERT INTO system_hub_installations
+                (installation_id,token_hash,display_name,platform,app_version,channel,
+                 consented_at,created_at,last_seen_at,reported_state)
+                VALUES (?,?,?,?,?,?,?,?,?,'active')""",
+                (installation_id, _hash(token), display_name.strip()[:80] or "My device",
+                 platform, app_version[:40], channel, now, now, now),
+            )
         return {"installation_id": installation_id, "installation_token": token,
                 "created_at": now, "channel": channel,
                 "note": "Save this token securely. It is returned only once."}
@@ -86,30 +107,33 @@ class SystemHub:
                   app_version: str) -> dict:
         if state not in {"active", "idle"}:
             raise ValueError("state must be active or idle")
-        row = self._authorized(installation_id, token)
-        if not row:
-            raise PermissionError("installation credential is invalid or revoked")
-        now = _now()
-        active_at = now if state == "active" else row["last_active_at"]
-        self.conn.execute(
-            """UPDATE system_hub_installations
-            SET last_seen_at=?, last_active_at=?, reported_state=?, app_version=?
-            WHERE installation_id=?""",
-            (now, active_at, state, app_version[:40], installation_id),
-        )
-        self.conn.commit()
+        with self._write_transaction():
+            row = self._authorized(installation_id, token)
+            if not row:
+                raise PermissionError("installation credential is invalid or revoked")
+            now = _now()
+            active_at = now if state == "active" else row["last_active_at"]
+            cur = self.conn.execute(
+                """UPDATE system_hub_installations
+                SET last_seen_at=?, last_active_at=?, reported_state=?, app_version=?
+                WHERE installation_id=? AND revoked_at IS NULL""",
+                (now, active_at, state, app_version[:40], installation_id),
+            )
+            if cur.rowcount != 1:
+                raise PermissionError("installation credential is invalid or revoked")
         return {"installation_id": installation_id, "last_seen_at": now,
                 "reported_state": state, "accepted": True}
 
     def list_installations(self, limit: int = 200) -> dict:
         limit = max(1, min(int(limit), 500))
         now = _now()
-        rows = self.conn.execute(
-            """SELECT installation_id,display_name,platform,app_version,channel,
-            consented_at,created_at,last_seen_at,last_active_at,reported_state,revoked_at
-            FROM system_hub_installations ORDER BY last_seen_at DESC LIMIT ?""",
-            (limit,),
-        ).fetchall()
+        with self._lock:
+            rows = self.conn.execute(
+                """SELECT installation_id,display_name,platform,app_version,channel,
+                consented_at,created_at,last_seen_at,last_active_at,reported_state,revoked_at
+                FROM system_hub_installations ORDER BY last_seen_at DESC LIMIT ?""",
+                (limit,),
+            ).fetchall()
         items = []
         for raw in rows:
             item = dict(raw)
@@ -134,21 +158,21 @@ class SystemHub:
                 }}
 
     def revoke(self, installation_id: str) -> bool:
-        cur = self.conn.execute(
-            """UPDATE system_hub_installations SET revoked_at=?,reported_state='idle'
-            WHERE installation_id=? AND revoked_at IS NULL""",
-            (_now(), installation_id),
-        )
-        self.conn.commit()
-        return cur.rowcount == 1
+        with self._write_transaction():
+            cur = self.conn.execute(
+                """UPDATE system_hub_installations SET revoked_at=?,reported_state='idle'
+                WHERE installation_id=? AND revoked_at IS NULL""",
+                (_now(), installation_id),
+            )
+            return cur.rowcount == 1
 
     def remove_self(self, installation_id: str, token: str) -> bool:
-        row = self._authorized(installation_id, token)
-        if not row:
-            return False
-        self.conn.execute(
-            "DELETE FROM system_hub_installations WHERE installation_id=?",
-            (installation_id,),
-        )
-        self.conn.commit()
-        return True
+        with self._write_transaction():
+            row = self._authorized(installation_id, token)
+            if not row:
+                return False
+            self.conn.execute(
+                "DELETE FROM system_hub_installations WHERE installation_id=?",
+                (installation_id,),
+            )
+            return True
