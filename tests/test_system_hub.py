@@ -1,4 +1,6 @@
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 
@@ -28,7 +30,7 @@ def test_heartbeat_authentication_and_activity_states(tmp_path):
                         app_version="1.0.0", consent=True)
     with pytest.raises(PermissionError):
         hub.heartbeat(item["installation_id"], "wrong", state="active",
-                       app_version="1.0.0")
+                      app_version="1.0.0")
     hub.heartbeat(item["installation_id"], item["installation_token"],
                   state="active", app_version="1.0.1")
     listed = hub.list_installations()
@@ -65,3 +67,69 @@ def test_invalid_platform_and_state_are_rejected(tmp_path):
     with pytest.raises(ValueError, match="state"):
         hub.heartbeat(item["installation_id"], item["installation_token"],
                       state="sleeping", app_version="1.0.0")
+
+
+def test_heartbeat_and_revocation_are_serialized_across_connections(tmp_path):
+    db_path = str(tmp_path / "hub.db")
+    owner = SystemHub(db_path)
+    worker = SystemHub(db_path)
+    item = owner.register(display_name="Laptop", platform="linux",
+                          app_version="1.0.0", consent=True)
+    barrier = Barrier(2)
+
+    def send_heartbeat():
+        barrier.wait()
+        try:
+            worker.heartbeat(item["installation_id"], item["installation_token"],
+                             state="active", app_version="1.0.1")
+            return "accepted-before-revocation"
+        except PermissionError:
+            return "rejected-after-revocation"
+
+    def revoke():
+        barrier.wait()
+        return owner.revoke(item["installation_id"])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        heartbeat_result = pool.submit(send_heartbeat)
+        revoke_result = pool.submit(revoke)
+        assert revoke_result.result() is True
+        assert heartbeat_result.result() in {
+            "accepted-before-revocation", "rejected-after-revocation"
+        }
+
+    with pytest.raises(PermissionError, match="revoked"):
+        worker.heartbeat(item["installation_id"], item["installation_token"],
+                         state="active", app_version="1.0.2")
+    assert owner.list_installations()["counts"]["revoked"] == 1
+    owner.conn.close()
+    worker.conn.close()
+
+
+def test_failed_heartbeat_transaction_rolls_back_and_connection_recovers(tmp_path):
+    hub = SystemHub(str(tmp_path / "hub.db"))
+    item = hub.register(display_name="Desktop", platform="windows",
+                        app_version="1.0.0", consent=True)
+    hub.conn.execute("""
+        CREATE TRIGGER reject_system_hub_heartbeat
+        BEFORE UPDATE OF app_version ON system_hub_installations
+        BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END
+    """)
+    hub.conn.commit()
+
+    with pytest.raises(Exception, match="simulated write failure"):
+        hub.heartbeat(item["installation_id"], item["installation_token"],
+                      state="active", app_version="1.0.1")
+
+    row = hub.conn.execute(
+        "SELECT app_version FROM system_hub_installations WHERE installation_id=?",
+        (item["installation_id"],),
+    ).fetchone()
+    assert row["app_version"] == "1.0.0"
+
+    hub.conn.execute("DROP TRIGGER reject_system_hub_heartbeat")
+    hub.conn.commit()
+    accepted = hub.heartbeat(item["installation_id"], item["installation_token"],
+                             state="active", app_version="1.0.2")
+    assert accepted["accepted"] is True
+    hub.conn.close()
