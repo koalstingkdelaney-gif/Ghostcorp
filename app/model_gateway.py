@@ -65,9 +65,9 @@ class LocalModelGateway:
 
     def generate(self, task_type: str, privacy_class: str, prompt: str,
                  max_output_tokens: int = 512) -> dict:
-        if task_type not in ALLOWED_TASKS:
+        if not isinstance(task_type, str) or task_type not in ALLOWED_TASKS:
             raise ModelPolicyError("task type is not approved for model execution")
-        if privacy_class not in PRIVACY_CLASSES:
+        if not isinstance(privacy_class, str) or privacy_class not in PRIVACY_CLASSES:
             raise ModelPolicyError("unknown privacy classification")
         if privacy_class in {"restricted", "financial"}:
             raise ModelPolicyError("restricted and financial data are not eligible for model submission")
@@ -75,7 +75,12 @@ class LocalModelGateway:
             raise ModelPolicyError("local model gateway is disabled or not configured")
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_CHARS:
             raise ModelPolicyError("prompt must be non-empty and within the configured size limit")
-        token_limit = max(32, min(int(max_output_tokens), 2048))
+        try:
+            if isinstance(max_output_tokens, bool):
+                raise ValueError()
+            token_limit = max(32, min(int(max_output_tokens), 2048))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ModelPolicyError("invalid output token limit") from exc
         body = json.dumps({
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}],

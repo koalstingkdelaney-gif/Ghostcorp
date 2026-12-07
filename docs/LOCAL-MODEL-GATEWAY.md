@@ -64,3 +64,26 @@ This is a deployable process entry point, not proof of a running worker. It stil
 ## Local model inventory
 
 An independent, default-off owner-only adapter can record local Ollama `/api/tags` observations as pending catalog entries. It does not approve or run models, and the gateway does not yet enforce catalog approval. See `docs/ai-intelligence/ollama-inventory.md`.
+
+## Worker transport and privacy boundary
+
+Both `scripts/run_worker.py` and the bounded loop use the same validated API
+base: HTTPS for remote servers, or HTTP for loopback only (`localhost` is
+normalized to `127.0.0.1` for HTTP). They ignore environment proxy settings,
+verify HTTPS certificates with the system trust store, reject redirects and
+compressed responses, and cap response bodies at 1 MB. Hosts that require a
+proxy, redirects or compressed API responses need a separately reviewed
+configuration; they will not work with this worker. Timeouts bound socket
+inactivity, not the entire request or model generation.
+
+A task must explicitly declare `privacy_class` as `public` or `internal` to be
+sent to the model. Missing, malformed, `financial` or `restricted` values now
+produce a `blocked_by_policy` result; existing queued tasks without a class must
+be re-enqueued with an accurate classification to execute. This is not an
+automatic data classifier or authorization to submit customer data. The local
+gateway remains default-off and does not enforce registry model approval.
+
+Network or malformed-response failures do not complete a task; its lease must
+expire before the queue can retry it. A failure after a server accepted a claim
+or completion can leave the outcome ambiguous. These changes are tested with
+mocks and a local fake HTTP server, not with a production worker or real Ollama.

@@ -102,3 +102,15 @@ def test_local_gateway_uses_loopback_directly_with_environment_proxy(monkeypatch
         server.shutdown()
         server.server_close()
         thread.join()
+
+
+@pytest.mark.parametrize('task,privacy,limit', [
+    ([], 'public', 100), ('research_summary', [], 100),
+    ('research_summary', 'public', {}), ('research_summary', 'public', True),
+    ('research_summary', 'public', float('inf')),
+])
+def test_gateway_rejects_malformed_policy_inputs_without_network(task, privacy, limit):
+    gateway = LocalModelGateway(enabled=True, model='test',
+                                transport=httpx.MockTransport(lambda req: pytest.fail('must not request model')))
+    with pytest.raises(ModelPolicyError):
+        gateway.generate(task, privacy, 'hello', limit)
