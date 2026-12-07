@@ -76,6 +76,16 @@ def require_federation_admin(
 app = FastAPI(title="GhostCorp Web Agency", version=__version__)
 
 
+@app.middleware("http")
+async def prevent_world_response_storage(request: Request, call_next):
+    # World data includes private agent activity. Apply to errors too, and do not
+    # rely on authentication headers or cookies to make shared caches safe.
+    response = await call_next(request)
+    if request.url.path == "/api/world" or request.url.path.startswith("/api/world/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.get("/auth/status")
 def owner_auth_status():
     return {"configured": owner_auth.configured(), "provider": "github_oauth",
