@@ -547,3 +547,13 @@ freshly rerun or independently reverified in this update.
 - **CI NOT YET REPORTED** for the new head at the time this entry was written. Do not treat these new tests as passing until the exact PR head has a successful workflow.
 - Scope remains registry bookkeeping only. No production backend, device enrollment, native companion, model inference, or automatic updater is verified.
 - No live device records, customer data, secrets, or external compute were accessed.
+
+
+## System Hub concurrency regression coverage — 2026-12-08
+
+- Rechecked the System Hub transaction/locking implementation already present on the governed-inventory feature branch. The default branch does not yet contain that implementation; it remains part of PR #21.
+- Added a synthetic regression test using two independent SQLite connections and concurrent registration calls. It asserts both installations persist and are visible from either connection.
+- The existing branch tests also cover concurrent heartbeat/revocation ordering and rollback after a simulated failed write.
+- New test commit: `204392459c6b576ad535c0269eed509cf6687f3d`.
+- **Verification pending:** no workflow run or status check was returned for this exact commit at the time of this update. The prior successful workflow run 47943735226 applies to the preceding PR head, not this new test commit.
+- No live installations, device telemetry, production deployment, or customer/device contents were accessed.
