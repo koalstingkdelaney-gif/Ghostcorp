@@ -133,3 +133,27 @@ def test_failed_heartbeat_transaction_rolls_back_and_connection_recovers(tmp_pat
                              state="active", app_version="1.0.2")
     assert accepted["accepted"] is True
     hub.conn.close()
+
+
+def test_concurrent_registrations_from_separate_connections_are_preserved(tmp_path):
+    db_path = str(tmp_path / "hub.db")
+    first = SystemHub(db_path)
+    second = SystemHub(db_path)
+    barrier = Barrier(2)
+
+    def register(hub, name):
+        barrier.wait()
+        return hub.register(display_name=name, platform="linux",
+                            app_version="1.0.0", consent=True)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(register, first, "Workstation A")
+        b = pool.submit(register, second, "Workstation B")
+        registered = [a.result(), b.result()]
+
+    ids = {item["installation_id"] for item in registered}
+    assert len(ids) == 2
+    assert first.list_installations()["total_returned"] == 2
+    assert second.list_installations()["total_returned"] == 2
+    first.conn.close()
+    second.conn.close()
