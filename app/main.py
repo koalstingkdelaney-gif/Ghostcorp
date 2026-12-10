@@ -81,8 +81,13 @@ async def prevent_world_response_storage(request: Request, call_next):
     # World data includes private agent activity. Apply to errors too, and do not
     # rely on authentication headers or cookies to make shared caches safe.
     response = await call_next(request)
-    if request.url.path == "/api/world" or request.url.path.startswith("/api/world/"):
-        response.headers["Cache-Control"] = "no-store"
+    if (request.url.path == "/api/world"
+            or request.url.path.startswith("/api/world/")
+            or request.url.path == "/api/system-hub"
+            or request.url.path.startswith("/api/system-hub/")):
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Vary"] = "Cookie"
     return response
 
 
@@ -1656,6 +1661,13 @@ def system_hub_remove_self(installation_id: str,
          dependencies=[Depends(require_federation_admin)])
 def system_hub_list_installations(limit: int = 200):
     return system_hub.list_installations(limit)
+
+
+@app.get("/api/system-hub/credential-events",
+         dependencies=[Depends(require_federation_admin)])
+def system_hub_credential_events(limit: int = 100, installation_id: str = ""):
+    """Owner-only, bounded, secret-free credential lifecycle audit history."""
+    return system_hub.list_credential_events(limit, installation_id or None)
 
 
 @app.post("/api/system-hub/installations/{installation_id}/revoke",
