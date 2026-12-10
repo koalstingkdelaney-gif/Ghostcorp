@@ -1667,6 +1667,16 @@ def system_hub_revoke_installation(installation_id: str):
     store.log("federation_admin", "system_hub_installation_revoked", installation_id)
     return {"revoked": True, "installation_id": installation_id}
 
+@app.post("/api/system-hub/installations/{installation_id}/rotate",
+          dependencies=[Depends(require_federation_admin)])
+def system_hub_rotate_installation(installation_id: str):
+    guard_mutation()
+    result = system_hub.rotate(installation_id)
+    if not result:
+        raise HTTPException(404, "active installation not found")
+    store.log("federation_admin", "system_hub_installation_credential_rotated", installation_id)
+    return result
+
 # Private model/provider catalog. Discovery and execution are intentionally separate.
 from .ai_intelligence import AIRegistry, build_router as build_ai_registry_router
 
