@@ -1,10 +1,12 @@
+import hashlib
 import sqlite3
+import time
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 import pytest
 
-from app.system_hub import SystemHub
+from app.system_hub import TOKEN_TTL_SECONDS, SystemHub
 
 
 def test_registration_requires_explicit_consent_and_returns_one_time_token(tmp_path):
@@ -208,4 +210,49 @@ def test_revoked_installation_cannot_be_rotated(tmp_path):
                         app_version="1.0.0", consent=True)
     assert hub.revoke(item["installation_id"]) is True
     assert hub.rotate(item["installation_id"]) is None
+    hub.conn.close()
+
+
+def test_existing_installation_schema_receives_expiry_without_losing_valid_token(tmp_path):
+    db_path = tmp_path / "legacy-hub.db"
+    created_at = int(time.time())
+    token = "legacy-installation-token"
+    legacy = sqlite3.connect(db_path)
+    legacy.execute("""
+        CREATE TABLE system_hub_installations (
+            installation_id TEXT PRIMARY KEY,
+            token_hash TEXT NOT NULL,
+            display_name TEXT NOT NULL,
+            platform TEXT NOT NULL,
+            app_version TEXT NOT NULL,
+            channel TEXT NOT NULL DEFAULT 'stable',
+            consented_at INTEGER NOT NULL,
+            created_at INTEGER NOT NULL,
+            last_seen_at INTEGER NOT NULL,
+            last_active_at INTEGER,
+            reported_state TEXT NOT NULL DEFAULT 'idle',
+            revoked_at INTEGER
+        )
+    """)
+    legacy.execute(
+        """INSERT INTO system_hub_installations
+           (installation_id,token_hash,display_name,platform,app_version,channel,
+            consented_at,created_at,last_seen_at,reported_state)
+           VALUES(?,?,?,?,?,?,?,?,?,'active')""",
+        ("gch_legacyfixture", hashlib.sha256(token.encode()).hexdigest(),
+         "Legacy browser", "web", "1.0.0", "stable",
+         created_at, created_at, created_at),
+    )
+    legacy.commit()
+    legacy.close()
+
+    hub = SystemHub(str(db_path))
+    row = hub.conn.execute(
+        "SELECT token_created_at,token_expires_at FROM system_hub_installations WHERE installation_id=?",
+        ("gch_legacyfixture",),
+    ).fetchone()
+    assert row["token_created_at"] == created_at
+    assert row["token_expires_at"] == created_at + TOKEN_TTL_SECONDS
+    assert hub.heartbeat("gch_legacyfixture", token, state="active",
+                         app_version="1.0.1")["accepted"] is True
     hub.conn.close()
