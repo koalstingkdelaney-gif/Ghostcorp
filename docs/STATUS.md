@@ -567,3 +567,12 @@ freshly rerun or independently reverified in this update.
 - Added tests for replacement-token behavior, expiry rejection/recovery, and refusal to rotate revoked installations.
 - **Status: IMPLEMENTED ON FEATURE BRANCH; CI VERIFIED.** GitHub Actions run [48540427379](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/48540427379) passed the full Python test suite (including the legacy-schema migration regression), Ruff undefined-name checks, backend container build, persistent-data smoke test, dependency audit, and mocked Meshtastic contract. This is not merged to main or production-deployed. The existing System Hub owner/account association, complete immutable lifecycle audit history, signed release manifests, staged update/rollback verification, and deployed end-to-end installation flow remain open gates.
 - Keep the P0 order: (1) finish installation security, (2) finish Jarvis mission-to-execution pipeline and sandbox, (3) establish persistent backend/worker hosting and owner routing, then expand agent count.
+
+
+## System Hub credential audit trail (2026-12-10)
+
+- Added a dedicated SQLite credential-lifecycle event table for installation registration, credential rotation, owner revocation, and self-removal. Events contain installation identifiers and bounded non-secret details only; raw installation tokens are never recorded.
+- Added database triggers that reject updates and deletes to the event table, plus an owner-admin-only, bounded audit-history API at `GET /api/system-hub/credential-events`.
+- Applied `Cache-Control: no-store, private`, `Pragma: no-cache`, and `Vary: Cookie` to System Hub API responses.
+- Added regression tests for event ordering, secret exclusion, append-only enforcement, and preserving self-removal history.
+- **Status: IMPLEMENTED ON FEATURE BRANCH; CI PENDING.** This is not merged or deployed. SQLite triggers provide an application-level append-only guard, not protection against a database administrator or host operator who can alter the database schema. Production-grade tamper evidence, actor attribution, retention policy, and off-host audit export remain future gates.
