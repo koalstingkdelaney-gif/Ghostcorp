@@ -13,6 +13,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 
+TOKEN_TTL_SECONDS = 90 * 24 * 60 * 60
+
+
 def _now() -> int:
     return int(time.time())
 
@@ -46,9 +49,27 @@ class SystemHub:
                 last_seen_at INTEGER NOT NULL,
                 last_active_at INTEGER,
                 reported_state TEXT NOT NULL DEFAULT 'idle',
+                token_created_at INTEGER NOT NULL DEFAULT 0,
+                token_expires_at INTEGER NOT NULL DEFAULT 0,
+                last_rotated_at INTEGER,
                 revoked_at INTEGER
             )
             """)
+            columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(system_hub_installations)")}
+            for name, declaration in (
+                ("token_created_at", "INTEGER NOT NULL DEFAULT 0"),
+                ("token_expires_at", "INTEGER NOT NULL DEFAULT 0"),
+                ("last_rotated_at", "INTEGER"),
+            ):
+                if name not in columns:
+                    self.conn.execute(f"ALTER TABLE system_hub_installations ADD COLUMN {name} {declaration}")
+            self.conn.execute(
+                "UPDATE system_hub_installations SET token_created_at=created_at WHERE token_created_at=0"
+            )
+            self.conn.execute(
+                "UPDATE system_hub_installations SET token_expires_at=created_at+? WHERE token_expires_at=0",
+                (TOKEN_TTL_SECONDS,),
+            )
             self.conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_system_hub_seen "
                 "ON system_hub_installations(last_seen_at)"
@@ -83,10 +104,10 @@ class SystemHub:
             self.conn.execute(
                 """INSERT INTO system_hub_installations
                 (installation_id,token_hash,display_name,platform,app_version,channel,
-                 consented_at,created_at,last_seen_at,reported_state)
-                VALUES (?,?,?,?,?,?,?,?,?,'active')""",
+                 consented_at,created_at,last_seen_at,reported_state,token_created_at,token_expires_at)
+                VALUES (?,?,?,?,?,?,?,?,?,'active',?,?)""",
                 (installation_id, _hash(token), display_name.strip()[:80] or "My device",
-                 platform, app_version[:40], channel, now, now, now),
+                 platform, app_version[:40], channel, now, now, now, now, now + TOKEN_TTL_SECONDS),
             )
         return {"installation_id": installation_id, "installation_token": token,
                 "created_at": now, "channel": channel,
@@ -98,6 +119,8 @@ class SystemHub:
             (installation_id,),
         ).fetchone()
         if not row or row["revoked_at"] is not None:
+            return None
+        if row["token_expires_at"] and _now() >= row["token_expires_at"]:
             return None
         if not token or not secrets.compare_digest(row["token_hash"], _hash(token)):
             return None
@@ -124,13 +147,37 @@ class SystemHub:
         return {"installation_id": installation_id, "last_seen_at": now,
                 "reported_state": state, "accepted": True}
 
+    def rotate(self, installation_id: str) -> dict | None:
+        """Rotate an active installation credential; return the new token once."""
+        with self._write_transaction():
+            row = self.conn.execute(
+                "SELECT revoked_at FROM system_hub_installations WHERE installation_id=?",
+                (installation_id,),
+            ).fetchone()
+            if not row or row["revoked_at"] is not None:
+                return None
+            now = _now()
+            token = secrets.token_urlsafe(32)
+            cur = self.conn.execute(
+                """UPDATE system_hub_installations
+                   SET token_hash=?,token_created_at=?,token_expires_at=?,last_rotated_at=?
+                   WHERE installation_id=? AND revoked_at IS NULL""",
+                (_hash(token), now, now + TOKEN_TTL_SECONDS, now, installation_id),
+            )
+            if cur.rowcount != 1:
+                return None
+        return {"installation_id": installation_id, "installation_token": token,
+                "rotated_at": now, "token_expires_at": now + TOKEN_TTL_SECONDS,
+                "note": "Save this replacement token securely. It is returned only once."}
+
     def list_installations(self, limit: int = 200) -> dict:
         limit = max(1, min(int(limit), 500))
         now = _now()
         with self._lock:
             rows = self.conn.execute(
                 """SELECT installation_id,display_name,platform,app_version,channel,
-                consented_at,created_at,last_seen_at,last_active_at,reported_state,revoked_at
+                consented_at,created_at,last_seen_at,last_active_at,reported_state,
+                token_created_at,token_expires_at,last_rotated_at,revoked_at
                 FROM system_hub_installations ORDER BY last_seen_at DESC LIMIT ?""",
                 (limit,),
             ).fetchall()
