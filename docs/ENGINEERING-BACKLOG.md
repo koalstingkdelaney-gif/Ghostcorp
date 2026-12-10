@@ -3,6 +3,20 @@
 **Purpose:** a reviewable, dependency-aware engineering queue that expands the existing 1,200-item capability catalogue toward the 50,000-idea ambition without duplicate filler. Each record is an atomic deliverable with a testable acceptance condition and explicit security check. Catalogue ideas remain PLANNED until implementation, tests and deployment evidence exist.
 
 
+
+## P0 execution priority override — 2026-12-10
+
+The immediate delivery order is now explicitly:
+
+1. **System Hub installation security** — issue [#18](https://github.com/koalstingkdelaney-gif/Ghostcorp/issues/18), with credential concurrency hardening and rotation/expiry work in [PR #21](https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/21). Close account ownership, complete lifecycle audit history, signed release verification, revocation/update tests, and deployed verification before declaring installation security complete.
+2. **Jarvis mission-to-execution pipeline** — issue [#24](https://github.com/koalstingkdelaney-gif/Ghostcorp/issues/24). Turn the existing durable queue and narrow local-model worker into a tested, policy-gated mission pipeline with isolated execution, typed tools, artifact quarantine, results, cancellation, recovery and owner review. Do not increase agent count before this passes.
+3. **Persistent operating backend and worker** — issue [#25](https://github.com/koalstingkdelaney-gif/Ghostcorp/issues/25). The static website's successful Pages deployment is not a backend deployment. Establish authorized persistent hosting, secret storage, owner routing, backups, health monitoring and a supervised worker before claiming operational availability.
+4. **Then** resume artifact quarantine/scanning, contributor consent and resource ceilings, VR/Quest end-to-end integration, offline public worlds and idea intake. These depend on the first three gates where applicable.
+
+**Operating definition:** GhostCorp is operational only when the owner can sign in through the live site, see truthful backend/worker health, submit a mission, observe a governed worker execute it, review its evidence/result, pause/revoke it, and recover after restart. A repository, CI run, static website deployment, or simulated dashboard alone does not satisfy this definition.
+
+**Expansion rule:** new agent identities and large agent-count targets remain deferred until the single-agent execution pipeline, isolation boundary, audit trail, resource governor, recovery, and owner kill switch pass end-to-end tests.
+
 ## Repository-first execution protocol
 
 This protocol applies to every GhostCorp engineering task and every agent handoff.
