@@ -256,3 +256,46 @@ def test_existing_installation_schema_receives_expiry_without_losing_valid_token
     assert hub.heartbeat("gch_legacyfixture", token, state="active",
                          app_version="1.0.1")["accepted"] is True
     hub.conn.close()
+
+
+
+def test_credential_lifecycle_events_are_append_only_and_never_include_tokens(tmp_path):
+    hub = SystemHub(str(tmp_path / "hub.db"))
+    item = hub.register(display_name="Quest 3", platform="android",
+                        app_version="1.0.0", consent=True)
+    rotated = hub.rotate(item["installation_id"])
+    assert rotated is not None
+    assert hub.revoke(item["installation_id"]) is True
+
+    audit = hub.list_credential_events(installation_id=item["installation_id"])
+    assert [event["event_type"] for event in reversed(audit["items"])] == [
+        "registered", "credential_rotated", "revoked"
+    ]
+    assert all("token" not in str(event).lower() for event in audit["items"])
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        hub.conn.execute(
+            "UPDATE system_hub_credential_events SET detail='tampered' WHERE event_id=?",
+            (audit["items"][0]["event_id"],),
+        )
+    hub.conn.rollback()
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        hub.conn.execute(
+            "DELETE FROM system_hub_credential_events WHERE event_id=?",
+            (audit["items"][0]["event_id"],),
+        )
+    hub.conn.rollback()
+    hub.conn.close()
+
+
+def test_self_removal_keeps_secret_free_lifecycle_audit_event(tmp_path):
+    hub = SystemHub(str(tmp_path / "hub.db"))
+    item = hub.register(display_name="Phone", platform="ios",
+                        app_version="1.0.0", consent=True)
+    assert hub.remove_self(item["installation_id"], item["installation_token"])
+    audit = hub.list_credential_events(installation_id=item["installation_id"])
+    assert audit["total_returned"] == 2
+    assert {event["event_type"] for event in audit["items"]} == {
+        "registered", "self_removed"
+    }
+    assert hub.list_installations()["total_returned"] == 0
+    hub.conn.close()
