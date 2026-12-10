@@ -99,6 +99,15 @@ class SystemHub:
             )
             self.conn.commit()
 
+    def _record_credential_event(self, installation_id: str, event_type: str,
+                                 occurred_at: int, detail: str = "") -> None:
+        """Append a secret-free credential lifecycle event inside the caller's transaction."""
+        self.conn.execute(
+            """INSERT INTO system_hub_credential_events
+               (installation_id,event_type,occurred_at,detail) VALUES (?,?,?,?)""",
+            (installation_id, event_type, occurred_at, detail[:160]),
+        )
+
     @contextmanager
     def _write_transaction(self):
         """Serialize writers across threads and SQLite connections/processes."""
