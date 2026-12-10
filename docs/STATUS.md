@@ -557,3 +557,13 @@ freshly rerun or independently reverified in this update.
 - New test commit: `204392459c6b576ad535c0269eed509cf6687f3d`.
 - **Verification pending:** no workflow run or status check was returned for this exact commit at the time of this update. The prior successful workflow run 47943735226 applies to the preceding PR head, not this new test commit.
 - No live installations, device telemetry, production deployment, or customer/device contents were accessed.
+
+
+## System Hub credential lifecycle hardening — 2026-12-10
+
+- Added a 90-day installation credential lifetime to the existing System Hub registry on the PR #21 feature branch.
+- Added a backwards-compatible SQLite schema extension for credential creation, expiry and last-rotation timestamps. Existing rows receive an expiry based on their original enrollment timestamp.
+- Added an owner-admin-gated credential rotation endpoint. A successful rotation returns the replacement token once, invalidates the previous token, and records the rotation in the existing owner event log. Revoked installations cannot be rotated.
+- Added tests for replacement-token behavior, expiry rejection/recovery, and refusal to rotate revoked installations.
+- **Status: IMPLEMENTED ON FEATURE BRANCH; CI PENDING.** This is not merged to main or production-deployed. The existing System Hub owner/account association, complete immutable lifecycle audit history, signed release manifests, staged update/rollback verification, and deployed end-to-end installation flow remain open gates.
+- Keep the P0 order: (1) finish installation security, (2) finish Jarvis mission-to-execution pipeline and sandbox, (3) establish persistent backend/worker hosting and owner routing, then expand agent count.
