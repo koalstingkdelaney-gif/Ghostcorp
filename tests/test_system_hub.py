@@ -157,3 +157,55 @@ def test_concurrent_registrations_from_separate_connections_are_preserved(tmp_pa
     assert second.list_installations()["total_returned"] == 2
     first.conn.close()
     second.conn.close()
+
+
+def test_owner_rotation_invalidates_old_token_and_returns_replacement_once(tmp_path):
+    hub = SystemHub(str(tmp_path / "hub.db"))
+    item = hub.register(display_name="Laptop", platform="linux",
+                        app_version="1.0.0", consent=True)
+
+    rotated = hub.rotate(item["installation_id"])
+
+    assert rotated is not None
+    assert rotated["installation_token"] != item["installation_token"]
+    assert rotated["token_expires_at"] > rotated["rotated_at"]
+    with pytest.raises(PermissionError):
+        hub.heartbeat(item["installation_id"], item["installation_token"],
+                      state="active", app_version="1.0.1")
+    accepted = hub.heartbeat(item["installation_id"], rotated["installation_token"],
+                             state="active", app_version="1.0.1")
+    assert accepted["accepted"] is True
+    listed = hub.list_installations()["items"][0]
+    assert listed["token_expires_at"] == rotated["token_expires_at"]
+    assert "installation_token" not in listed
+    hub.conn.close()
+
+
+def test_expired_installation_credential_is_rejected_and_owner_rotation_recovers(tmp_path):
+    hub = SystemHub(str(tmp_path / "hub.db"))
+    item = hub.register(display_name="Phone", platform="android",
+                        app_version="1.0.0", consent=True)
+    hub.conn.execute(
+        "UPDATE system_hub_installations SET token_expires_at=1 WHERE installation_id=?",
+        (item["installation_id"],),
+    )
+    hub.conn.commit()
+
+    with pytest.raises(PermissionError, match="invalid or revoked"):
+        hub.heartbeat(item["installation_id"], item["installation_token"],
+                      state="active", app_version="1.0.1")
+
+    rotated = hub.rotate(item["installation_id"])
+    assert rotated is not None
+    assert hub.heartbeat(item["installation_id"], rotated["installation_token"],
+                         state="active", app_version="1.0.2")["accepted"] is True
+    hub.conn.close()
+
+
+def test_revoked_installation_cannot_be_rotated(tmp_path):
+    hub = SystemHub(str(tmp_path / "hub.db"))
+    item = hub.register(display_name="Desktop", platform="windows",
+                        app_version="1.0.0", consent=True)
+    assert hub.revoke(item["installation_id"]) is True
+    assert hub.rotate(item["installation_id"]) is None
+    hub.conn.close()
