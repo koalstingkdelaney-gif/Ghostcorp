@@ -25,3 +25,22 @@ def test_world_validation_and_unknown_paths_are_not_cacheable(monkeypatch):
     missing = client.get("/api/world/unknown")
     assert missing.status_code == 404
     assert missing.headers["cache-control"] == "no-store"
+
+
+
+def test_system_hub_credential_audit_is_owner_only_and_not_cacheable(monkeypatch):
+    monkeypatch.setattr(main, "FEDERATION_ADMIN_TOKEN", "system-hub-audit-test")
+    client = TestClient(main.app)
+
+    denied = client.get("/api/system-hub/credential-events")
+    assert denied.status_code == 403
+    assert denied.headers["cache-control"] == "no-store, private"
+    assert denied.headers["pragma"] == "no-cache"
+
+    allowed = client.get(
+        "/api/system-hub/credential-events",
+        headers={"X-Federation-Admin": "system-hub-audit-test"},
+    )
+    assert allowed.status_code == 200
+    assert allowed.headers["cache-control"] == "no-store, private"
+    assert allowed.json()["items"] == []
