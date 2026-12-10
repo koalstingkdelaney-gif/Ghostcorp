@@ -81,9 +81,9 @@ async def prevent_world_response_storage(request: Request, call_next):
     # World data includes private agent activity. Apply to errors too, and do not
     # rely on authentication headers or cookies to make shared caches safe.
     response = await call_next(request)
-    if (request.url.path == "/api/world"
-            or request.url.path.startswith("/api/world/")
-            or request.url.path == "/api/system-hub"
+    if request.url.path == "/api/world" or request.url.path.startswith("/api/world/"):
+        response.headers["Cache-Control"] = "no-store"
+    elif (request.url.path == "/api/system-hub"
             or request.url.path.startswith("/api/system-hub/")):
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
