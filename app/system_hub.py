@@ -70,9 +70,32 @@ class SystemHub:
                 "UPDATE system_hub_installations SET token_expires_at=created_at+? WHERE token_expires_at=0",
                 (TOKEN_TTL_SECONDS,),
             )
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS system_hub_credential_events (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    installation_id TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
+                    occurred_at INTEGER NOT NULL,
+                    detail TEXT NOT NULL DEFAULT ''
+                )
+            """)
+            self.conn.execute("""
+                CREATE TRIGGER IF NOT EXISTS system_hub_credential_events_no_update
+                BEFORE UPDATE ON system_hub_credential_events
+                BEGIN SELECT RAISE(ABORT, 'credential audit events are append-only'); END
+            """)
+            self.conn.execute("""
+                CREATE TRIGGER IF NOT EXISTS system_hub_credential_events_no_delete
+                BEFORE DELETE ON system_hub_credential_events
+                BEGIN SELECT RAISE(ABORT, 'credential audit events are append-only'); END
+            """)
             self.conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_system_hub_seen "
                 "ON system_hub_installations(last_seen_at)"
+            )
+            self.conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_system_hub_credential_events "
+                "ON system_hub_credential_events(installation_id, occurred_at DESC)"
             )
             self.conn.commit()
 
@@ -109,6 +132,8 @@ class SystemHub:
                 (installation_id, _hash(token), display_name.strip()[:80] or "My device",
                  platform, app_version[:40], channel, now, now, now, now, now + TOKEN_TTL_SECONDS),
             )
+            self._record_credential_event(installation_id, "registered", now,
+                                          f"platform={platform};channel={channel}")
         return {"installation_id": installation_id, "installation_token": token,
                 "created_at": now, "channel": channel,
                 "note": "Save this token securely. It is returned only once."}
@@ -166,6 +191,8 @@ class SystemHub:
             )
             if cur.rowcount != 1:
                 return None
+            self._record_credential_event(installation_id, "credential_rotated", now,
+                                          f"expires_at={now + TOKEN_TTL_SECONDS}")
         return {"installation_id": installation_id, "installation_token": token,
                 "rotated_at": now, "token_expires_at": now + TOKEN_TTL_SECONDS,
                 "note": "Save this replacement token securely. It is returned only once."}
@@ -206,18 +233,44 @@ class SystemHub:
 
     def revoke(self, installation_id: str) -> bool:
         with self._write_transaction():
+            now = _now()
             cur = self.conn.execute(
                 """UPDATE system_hub_installations SET revoked_at=?,reported_state='idle'
                 WHERE installation_id=? AND revoked_at IS NULL""",
-                (_now(), installation_id),
+                (now, installation_id),
             )
-            return cur.rowcount == 1
+            if cur.rowcount == 1:
+                self._record_credential_event(installation_id, "revoked", now)
+                return True
+            return False
+
+    def list_credential_events(self, limit: int = 100,
+                               installation_id: str | None = None) -> dict:
+        """Return bounded, secret-free owner audit history, newest first."""
+        limit = max(1, min(int(limit), 500))
+        with self._lock:
+            if installation_id:
+                rows = self.conn.execute(
+                    """SELECT event_id,installation_id,event_type,occurred_at,detail
+                       FROM system_hub_credential_events
+                       WHERE installation_id=? ORDER BY event_id DESC LIMIT ?""",
+                    (installation_id, limit),
+                ).fetchall()
+            else:
+                rows = self.conn.execute(
+                    """SELECT event_id,installation_id,event_type,occurred_at,detail
+                       FROM system_hub_credential_events
+                       ORDER BY event_id DESC LIMIT ?""",
+                    (limit,),
+                ).fetchall()
+        return {"items": [dict(row) for row in rows], "total_returned": len(rows)}
 
     def remove_self(self, installation_id: str, token: str) -> bool:
         with self._write_transaction():
             row = self._authorized(installation_id, token)
             if not row:
                 return False
+            self._record_credential_event(installation_id, "self_removed", _now())
             self.conn.execute(
                 "DELETE FROM system_hub_installations WHERE installation_id=?",
                 (installation_id,),
