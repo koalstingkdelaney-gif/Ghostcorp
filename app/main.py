@@ -76,6 +76,21 @@ def require_federation_admin(
 app = FastAPI(title="GhostCorp Web Agency", version=__version__)
 
 
+@app.middleware("http")
+async def prevent_world_response_storage(request: Request, call_next):
+    # World data includes private agent activity. Apply to errors too, and do not
+    # rely on authentication headers or cookies to make shared caches safe.
+    response = await call_next(request)
+    if request.url.path == "/api/world" or request.url.path.startswith("/api/world/"):
+        response.headers["Cache-Control"] = "no-store"
+    elif (request.url.path == "/api/system-hub"
+            or request.url.path.startswith("/api/system-hub/")):
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Vary"] = "Cookie"
+    return response
+
+
 @app.get("/auth/status")
 def owner_auth_status():
     return {"configured": owner_auth.configured(), "provider": "github_oauth",
@@ -1648,6 +1663,13 @@ def system_hub_list_installations(limit: int = 200):
     return system_hub.list_installations(limit)
 
 
+@app.get("/api/system-hub/credential-events",
+         dependencies=[Depends(require_federation_admin)])
+def system_hub_credential_events(limit: int = 100, installation_id: str = ""):
+    """Owner-only, bounded, secret-free credential lifecycle audit history."""
+    return system_hub.list_credential_events(limit, installation_id or None)
+
+
 @app.post("/api/system-hub/installations/{installation_id}/revoke",
           dependencies=[Depends(require_federation_admin)])
 def system_hub_revoke_installation(installation_id: str):
@@ -1656,6 +1678,16 @@ def system_hub_revoke_installation(installation_id: str):
         raise HTTPException(404, "active installation not found")
     store.log("federation_admin", "system_hub_installation_revoked", installation_id)
     return {"revoked": True, "installation_id": installation_id}
+
+@app.post("/api/system-hub/installations/{installation_id}/rotate",
+          dependencies=[Depends(require_federation_admin)])
+def system_hub_rotate_installation(installation_id: str):
+    guard_mutation()
+    result = system_hub.rotate(installation_id)
+    if not result:
+        raise HTTPException(404, "active installation not found")
+    store.log("federation_admin", "system_hub_installation_credential_rotated", installation_id)
+    return result
 
 # Private model/provider catalog. Discovery and execution are intentionally separate.
 from .ai_intelligence import AIRegistry, build_router as build_ai_registry_router
@@ -1702,3 +1734,15 @@ app.include_router(build_collection_trigger_router(collection_trigger_credential
 from .system_optimizer import build_optimizer_router
 
 app.include_router(build_optimizer_router())
+
+from .ollama_inventory import OllamaInventory, build_ollama_inventory_router
+
+
+def ollama_inventory_config():
+    enabled = os.environ.get("GHOSTCORP_OLLAMA_INVENTORY_ENABLED", "0").strip().lower() in {"1", "true", "yes", "on"}
+    return enabled, os.environ.get("GHOSTCORP_OLLAMA_INVENTORY_ORIGIN", "http://127.0.0.1:11434")
+
+
+ollama_inventory = OllamaInventory(ai_registry)
+app.include_router(build_ollama_inventory_router(ollama_inventory, require_federation_admin,
+                                                guard_mutation, ai_registry_actor, ollama_inventory_config))

@@ -10,7 +10,7 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -25,6 +25,18 @@ Tag = Annotated[str, Field(min_length=1, max_length=64, pattern=r'^[a-z0-9][a-z0
 
 class StrictInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class ClassificationExample(StrictInput):
+    text: Annotated[str, StringConstraints(min_length=1, max_length=2000, strip_whitespace=True)]
+    label: Annotated[str, Field(min_length=1, max_length=40, pattern=r'^[a-z0-9][a-z0-9_-]*$')]
+
+
+class ClassificationPreview(StrictInput):
+    # This attests that the owner has rights to use the supplied examples.
+    data_use_authorized: Literal[True]
+    examples: list[ClassificationExample] = Field(min_length=4, max_length=100)
+    queries: list[Annotated[str, StringConstraints(min_length=1, max_length=2000, strip_whitespace=True)]] = Field(min_length=1, max_length=20)
 
 
 class ProviderInput(StrictInput):
@@ -121,9 +133,14 @@ class PrivateValidationRoute(APIRoute):
 
         async def private_handler(request):
             try:
-                return await handler(request)
+                response = await handler(request)
             except RequestValidationError:
-                return JSONResponse(status_code=422, content={"detail": "Invalid request"})
+                response = JSONResponse(status_code=422, content={"detail": "Invalid request"})
+            except HTTPException as exc:
+                exc.headers = {**(exc.headers or {}), "Cache-Control": "no-store"}
+                raise
+            response.headers["Cache-Control"] = "no-store"
+            return response
 
         return private_handler
 
@@ -246,6 +263,17 @@ class AIRegistry:
 def build_router(registry, owner_gate, pause_gate, actor_for_request):
     router = APIRouter(prefix="/api/v1/ai", tags=["AI intelligence"],
                        dependencies=[Depends(owner_gate)], route_class=PrivateValidationRoute)
+
+    @router.post("/classifier/preview")
+    def preview_classifier(payload: ClassificationPreview):
+        # A request-scoped model: no examples or predictions are added to the
+        # registry or audit log, and no external provider is contacted.
+        from .text_classifier import classify
+        pause_gate()
+        try:
+            return classify([item.model_dump() for item in payload.examples], payload.queries)
+        except ValueError as exc:
+            return JSONResponse(status_code=422, content={"detail": str(exc)})
 
     @router.post("/providers", status_code=201)
     def create_provider(payload: ProviderInput, request: Request):
