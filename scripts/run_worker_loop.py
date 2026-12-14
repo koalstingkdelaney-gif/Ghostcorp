@@ -11,10 +11,9 @@ import signal
 import sys
 import threading
 import time
-from urllib.parse import urlsplit
 
 from app.model_gateway import LocalModelGateway
-from app.worker import run_once
+from app.worker import run_once, validate_api_base
 
 LOG = logging.getLogger("ghostcorp.worker")
 _STOP = threading.Event()
@@ -36,15 +35,6 @@ def positive_int(name: str, default: int, minimum: int, maximum: int,
         raise ValueError(f"{name} must be between {minimum} and {maximum}")
     return value
 
-
-def validate_api_base(value: str) -> str:
-    parsed = urlsplit(value)
-    local = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
-    if (parsed.scheme != "https" and not (parsed.scheme == "http" and local)):
-        raise ValueError("GHOSTCORP_API_BASE must use HTTPS (HTTP is allowed only for loopback)")
-    if not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise ValueError("GHOSTCORP_API_BASE must be an origin/base path without credentials, query, or fragment")
-    return value.rstrip("/")
 
 
 def main() -> int:

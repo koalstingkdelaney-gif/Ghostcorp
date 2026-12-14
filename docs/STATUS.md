@@ -535,3 +535,44 @@ freshly rerun or independently reverified in this update.
 - Current limitations: browser edition cannot inspect hardware temperatures, GPU utilization, OS processes, startup apps, drivers, fan curves or power plans. A signed native desktop companion is still planned. Device enrollment and fleet reporting require the backend to be deployed and reachable at the same origin/API route.
 - Verification: source and tests are committed to feature branches and awaiting pull-request CI. Tests have not yet been run in this authoring environment. No production deployment, live installation, live device heartbeat, or automatic update has been verified.
 - Security boundary: installation telemetry is opt-in and limited to installation metadata and active/idle heartbeats. Owner fleet endpoints use the existing owner-admin gate. Credentials are never returned again after enrollment; the user can remove their own record.
+
+
+
+## System Hub concurrency and revocation hardening — 2026-12-07
+
+- Updated `app/system_hub.py` to serialize writes with a per-instance re-entrant lock and SQLite `BEGIN IMMEDIATE` transactions. SQLite now serializes competing writers across separate connections/processes; the lock protects the shared connection within one process.
+- Registration, heartbeat, owner revocation, and self-removal now commit or roll back as atomic write units. Heartbeat authorization and update occur inside the same write transaction, and the update also requires `revoked_at IS NULL`.
+- Added tests for a heartbeat/revocation race across two independent SQLite connections and for rollback/recovery after an injected SQLite write failure.
+- Code commit: `ba622bb07e1850a2cc24fc9b31e9153002bca038`; final test commit: `bfa0e9b807a14c865e43307819fcc40c03fac0f6`.
+- **CI NOT YET REPORTED** for the new head at the time this entry was written. Do not treat these new tests as passing until the exact PR head has a successful workflow.
+- Scope remains registry bookkeeping only. No production backend, device enrollment, native companion, model inference, or automatic updater is verified.
+- No live device records, customer data, secrets, or external compute were accessed.
+
+
+## System Hub concurrency regression coverage — 2026-12-08
+
+- Rechecked the System Hub transaction/locking implementation already present on the governed-inventory feature branch. The default branch does not yet contain that implementation; it remains part of PR #21.
+- Added a synthetic regression test using two independent SQLite connections and concurrent registration calls. It asserts both installations persist and are visible from either connection.
+- The existing branch tests also cover concurrent heartbeat/revocation ordering and rollback after a simulated failed write.
+- New test commit: `204392459c6b576ad535c0269eed509cf6687f3d`.
+- **Verification pending:** no workflow run or status check was returned for this exact commit at the time of this update. The prior successful workflow run 47943735226 applies to the preceding PR head, not this new test commit.
+- No live installations, device telemetry, production deployment, or customer/device contents were accessed.
+
+
+## System Hub credential lifecycle hardening — 2026-12-10
+
+- Added a 90-day installation credential lifetime to the existing System Hub registry on the PR #21 feature branch.
+- Added a backwards-compatible SQLite schema extension for credential creation, expiry and last-rotation timestamps. Existing rows receive an expiry based on their original enrollment timestamp.
+- Added an owner-admin-gated credential rotation endpoint. A successful rotation returns the replacement token once, invalidates the previous token, and records the rotation in the existing owner event log. Revoked installations cannot be rotated.
+- Added tests for replacement-token behavior, expiry rejection/recovery, and refusal to rotate revoked installations.
+- **Status: IMPLEMENTED ON FEATURE BRANCH; CI VERIFIED.** GitHub Actions run [48540427379](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/48540427379) passed the full Python test suite (including the legacy-schema migration regression), Ruff undefined-name checks, backend container build, persistent-data smoke test, dependency audit, and mocked Meshtastic contract. This is not merged to main or production-deployed. The existing System Hub owner/account association, complete immutable lifecycle audit history, signed release manifests, staged update/rollback verification, and deployed end-to-end installation flow remain open gates.
+- Keep the P0 order: (1) finish installation security, (2) finish Jarvis mission-to-execution pipeline and sandbox, (3) establish persistent backend/worker hosting and owner routing, then expand agent count.
+
+
+## System Hub credential audit trail (2026-12-10)
+
+- Added a dedicated SQLite credential-lifecycle event table for installation registration, credential rotation, owner revocation, and self-removal. Events contain installation identifiers and bounded non-secret details only; raw installation tokens are never recorded.
+- Added database triggers that reject updates and deletes to the event table, plus an owner-admin-only, bounded audit-history API at `GET /api/system-hub/credential-events`.
+- Applied `Cache-Control: no-store, private`, `Pragma: no-cache`, and `Vary: Cookie` to System Hub API responses.
+- Added regression tests for event ordering, secret exclusion, append-only enforcement, and preserving self-removal history.
+- **Status: IMPLEMENTED ON FEATURE BRANCH; CI VERIFIED.** GitHub Actions run [48542005693](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/48542005693) passed Ruff, the full Python test suite, backend container build, persistent-data smoke test, dependency advisory audit, and mocked Meshtastic contract. This is not merged or deployed. SQLite triggers provide an application-level append-only guard, not protection against a database administrator or host operator who can alter the database schema. Production-grade tamper evidence, actor attribution, retention policy, and off-host audit export remain future gates.
