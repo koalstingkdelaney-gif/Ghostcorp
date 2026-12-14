@@ -449,6 +449,11 @@ def create_website_audit_request(payload: WebsiteServiceRequestIn, request: Requ
         raise HTTPException(422, str(exc)) from exc
 
 
+# Read-only guidance for the existing service workflow; no sales are automated.
+from .sales_assistant import build_sales_assistant_router
+app.include_router(build_sales_assistant_router(lambda: service_workflow, require_federation_admin))
+
+
 @app.get("/api/service/requests",
          dependencies=[Depends(require_federation_admin)])
 def list_website_service_requests(limit: int = 100):
