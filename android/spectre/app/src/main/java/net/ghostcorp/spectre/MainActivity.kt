@@ -33,7 +33,6 @@ import java.util.concurrent.Executors
 private const val OWNER_PORTAL = "https://ghostcorpnet.com"
 private const val SCANNER_DIRECTORY = "https://www.broadcastify.com/listen/ctid/713"
 private const val PREFS = "spectre_local"
-private const val NOTES_KEY = "voice_notes"
 private const val SYSTEM_HUB_URL_KEY = "system_hub_base_url"
 
 private enum class Module(val label: String, val glyph: String) {
@@ -58,8 +57,7 @@ class MainActivity : ComponentActivity() {
             val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
             if (!spoken.isNullOrBlank()) {
                 voiceNotes = (listOf(spoken.take(4000)) + voiceNotes).take(100)
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString(NOTES_KEY, voiceNotes.joinToString("\n---NOTE---\n")).apply()
+                LocalNoteStore.save(this, voiceNotes)
                 Toast.makeText(this, "Voice note saved on this device", Toast.LENGTH_SHORT).show()
             }
         }
@@ -69,8 +67,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         cameraGranted = ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         val localPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        voiceNotes = localPrefs.getString(NOTES_KEY, "").orEmpty()
-            .split("\n---NOTE---\n").filter { it.isNotBlank() }
+        voiceNotes = LocalNoteStore.load(this)
         apiBaseUrl = localPrefs.getString(SYSTEM_HUB_URL_KEY, "").orEmpty()
         deviceEnrolled = InstallationCredentialStore.load(this) != null
         deviceStatus = if (deviceEnrolled) "Installation credential is stored in Android Keystore" else "This phone is not enrolled"
@@ -102,12 +99,11 @@ class MainActivity : ComponentActivity() {
                     onRemoveDevice = { removeDevice() },
                     onSaveNote = { note ->
                         voiceNotes = (listOf(note.trim().take(4000)) + voiceNotes).take(100)
-                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                            .putString(NOTES_KEY, voiceNotes.joinToString("\n---NOTE---\n")).apply()
+                        LocalNoteStore.save(this@MainActivity, voiceNotes)
                     },
                     onDeleteNotes = {
                         voiceNotes = emptyList()
-                        getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(NOTES_KEY).apply()
+                        LocalNoteStore.clear(this@MainActivity)
                     }
                 )
             }
