@@ -14,9 +14,9 @@ import secrets
 import sqlite3
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlsplit
 
 EVENT_TYPES = {
     "tool.installed", "tool.uninstalled", "tool.run.started",
@@ -72,11 +72,15 @@ class ToolTelemetry:
                 "ON tool_telemetry_events(received_at)"
             )
 
+    @contextmanager
     def _connect(self):
         conn = sqlite3.connect(self.db_path, timeout=15)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA busy_timeout=15000")
-        return conn
+        try:
+            yield conn
+        finally:
+            conn.close()
 
     @staticmethod
     def _hash(value: str) -> str:
