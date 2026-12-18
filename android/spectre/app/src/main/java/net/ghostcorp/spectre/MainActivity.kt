@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
         if (result.resultCode == RESULT_OK) {
             val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
             if (!spoken.isNullOrBlank()) {
-                voiceNotes = (listOf(spoken) + voiceNotes).take(100)
+                voiceNotes = (listOf(spoken.take(4000)) + voiceNotes).take(100)
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString(NOTES_KEY, voiceNotes.joinToString("\n---NOTE---\n")).apply()
                 Toast.makeText(this, "Voice note saved on this device", Toast.LENGTH_SHORT).show()
@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
                     onOpenLocalChat = { openExternal("https://ghostcorpnet.com/vr/chat.html") },
                     onOpenVrWorld = { openExternal("$OWNER_PORTAL/vr/") },
                     onSaveNote = { note ->
-                        voiceNotes = (listOf(note.trim()) + voiceNotes).take(100)
+                        voiceNotes = (listOf(note.trim().take(4000)) + voiceNotes).take(100)
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putString(NOTES_KEY, voiceNotes.joinToString("\n---NOTE---\n")).apply()
                     },
@@ -172,7 +172,7 @@ private fun JarvisScreen(notes: List<String>, onVoiceNote: () -> Unit, onSaveNot
         Text("The app does not invent Jarvis replies. Secure owner authentication and a real conversation API must be connected before messages can reach Jarvis.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onOpenLocalChat) { Text("Open existing on-device AI chat in browser") }
         Text("This opens the existing WebGPU chat page. It runs separately in the browser and is not yet linked to private business data or native app sessions.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.fillMaxWidth(),
+        OutlinedTextField(value = draft, onValueChange = { if (it.length <= 4000) draft = it }, modifier = Modifier.fillMaxWidth(),
             label = { Text("Private note or task draft") }, placeholder = { Text("Write something to keep on this device") }, minLines = 2)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { if (draft.isNotBlank()) { onSaveNote(draft); draft = "" } }, enabled = draft.isNotBlank()) { Text("Save locally") }
@@ -245,6 +245,7 @@ private fun SectionCard(title: String, summary: String, content: @Composable Col
 private fun CameraPanel() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
+    var boundProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     LaunchedEffect(previewView) {
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
@@ -253,8 +254,15 @@ private fun CameraPanel() {
             try {
                 provider.unbindAll()
                 provider.bindToLifecycle(context as androidx.lifecycle.LifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+                boundProvider = provider
             } catch (_: Exception) { }
         }, ContextCompat.getMainExecutor(context))
+    }
+    DisposableEffect(previewView) {
+        onDispose {
+            boundProvider?.unbindAll()
+            boundProvider = null
+        }
     }
     Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2634))) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
