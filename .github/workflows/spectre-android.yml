@@ -1,7 +1,7 @@
 name: Spectre Android APK
 on:
   push:
-    branches: [main, 'feature/spectre-android-apk-foundation-2026-12-18']
+    branches: [main]
     paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
   pull_request:
     paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
