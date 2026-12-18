@@ -117,3 +117,27 @@ The two primary repositories are `koalstingkdelaney-gif/Ghostcorp` (backend and 
 - Deduplicate by outcome and affected boundary, not just by wording.
 - Do not create placeholder counts, duplicate variants, or mark an idea implemented because it appears in a catalogue.
 - The 12 records above are the next engineering slice, not a claim that the 50,000-item target has been reached.
+
+
+## AI four-pillar delivery increment (2026-12-18)
+
+### GC-AI-MEM-01 — Deterministic bounded context compaction
+- **Status:** IMPLEMENTED IN REVIEW; CI pending; not deployed.
+- **Dependencies:** existing model gateway and future approved memory/request-builder contract.
+- **Acceptance:** pinned messages are never silently dropped; recent messages are preferred within explicit message/token bounds; invalid or over-budget pinned context fails closed; source records remain unchanged; omitted content receives a deterministic SHA-256 fingerprint.
+- **Security checks:** no model/network calls; strict role/content/metadata validation; bounded input count and per-message size; no durable record deletion or cross-division retrieval.
+
+### GC-AI-AGENT-01 — Governed sub-agent delegation
+- **Status:** PLANNED on top of existing queue/lifecycle foundations.
+- **Acceptance:** bounded delegation depth, parent-child task linkage, role/division/data-scope enforcement, cancellation and lease fencing, idempotency, audit correlation, and per-task resource ceilings.
+- **Security checks:** deny-by-default task types; no inherited master credentials; external side effects remain approval-gated.
+
+### GC-AI-EFF-01 — Measured efficiency controls
+- **Status:** PLANNED on top of existing local gateway, queue limits, sandbox and consent-based optimizer.
+- **Acceptance:** redacted aggregate latency/token/resource metrics, benchmark fixtures, and deterministic admission controls under configured ceilings.
+- **Security checks:** no prompt/secret/customer payload telemetry; no paid fallback; pause low-priority work rather than incur spend.
+
+### GC-AI-FACTORY-01 — Governed AI factory pipeline
+- **Status:** PLANNED on top of existing workspaces, sandbox, quarantine and CI.
+- **Acceptance:** signed job manifest, dependency/license checks, isolated build/test, quarantined artifacts, owner review, rollback metadata, and audited promotion.
+- **Security checks:** no self-replication, account creation, publication, spending, or production deployment without explicit authorization.
