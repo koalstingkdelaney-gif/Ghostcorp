@@ -28,20 +28,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import java.util.concurrent.Executors
 
 private const val OWNER_PORTAL = "https://ghostcorpnet.com"
 private const val SCANNER_DIRECTORY = "https://www.broadcastify.com/listen/ctid/713"
 private const val PREFS = "spectre_local"
 private const val NOTES_KEY = "voice_notes"
+private const val SYSTEM_HUB_URL_KEY = "system_hub_base_url"
 
 private enum class Module(val label: String, val glyph: String) {
     HOME("Home", "⌂"), JARVIS("Jarvis", "✧"), MAPS("Maps", "◎"),
-    RADAR("Radar", "⌁"), HIVE("Hive", "◇"), CAMERA("Camera", "▣")
+    RADAR("Radar", "⌁"), HIVE("Hive", "◇"), CAMERA("Camera", "▣"), DEVICE("Device", "⌘")
 }
 
 class MainActivity : ComponentActivity() {
     private var cameraGranted by mutableStateOf(false)
     private var voiceNotes by mutableStateOf(listOf<String>())
+    private var apiBaseUrl by mutableStateOf("")
+    private var deviceStatus by mutableStateOf("Not enrolled")
+    private var deviceEnrolled by mutableStateOf(false)
+    private var deviceBusy by mutableStateOf(false)
+    private val deviceExecutor = Executors.newSingleThreadExecutor()
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         cameraGranted = it
@@ -61,8 +68,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         cameraGranted = ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        voiceNotes = getSharedPreferences(PREFS, MODE_PRIVATE).getString(NOTES_KEY, "").orEmpty()
+        val localPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        voiceNotes = localPrefs.getString(NOTES_KEY, "").orEmpty()
             .split("\n---NOTE---\n").filter { it.isNotBlank() }
+        apiBaseUrl = localPrefs.getString(SYSTEM_HUB_URL_KEY, "").orEmpty()
+        deviceEnrolled = InstallationCredentialStore.load(this) != null
+        deviceStatus = if (deviceEnrolled) "Installation credential is stored in Android Keystore" else "This phone is not enrolled"
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Color(0xFF75E0C0), secondary = Color(0xFF83B7FF),
@@ -77,6 +88,17 @@ class MainActivity : ComponentActivity() {
                     onOwnerSignIn = { openExternal("$OWNER_PORTAL/auth/github/start") },
                     onOpenLocalChat = { openExternal("https://ghostcorpnet.com/vr/chat.html") },
                     onOpenVrWorld = { openExternal("$OWNER_PORTAL/vr/") },
+                    apiBaseUrl = apiBaseUrl,
+                    deviceStatus = deviceStatus,
+                    deviceEnrolled = deviceEnrolled,
+                    deviceBusy = deviceBusy,
+                    onApiBaseUrlChange = { value ->
+                        apiBaseUrl = value
+                        localPrefs.edit().putString(SYSTEM_HUB_URL_KEY, value).apply()
+                    },
+                    onEnrollDevice = { code, consent -> enrollDevice(code, consent) },
+                    onDeviceHeartbeat = { sendDeviceHeartbeat() },
+                    onRemoveDevice = { removeDevice() },
                     onSaveNote = { note ->
                         voiceNotes = (listOf(note.trim().take(4000)) + voiceNotes).take(100)
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -106,6 +128,99 @@ class MainActivity : ComponentActivity() {
     private fun openExternal(url: String) {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
+
+    private fun enrollDevice(pairingCode: String, consent: Boolean) {
+        val base = SystemHubClient.normalizeBaseUrl(apiBaseUrl)
+        if (base == null) {
+            deviceStatus = "Enter the HTTPS origin of the deployed GhostCorp backend."
+            return
+        }
+        if (!consent) {
+            deviceStatus = "Enrollment requires your explicit consent."
+            return
+        }
+        if (pairingCode.trim().length < 20) {
+            deviceStatus = "Enter a valid one-use owner pairing code."
+            return
+        }
+        deviceBusy = true
+        deviceStatus = "Requesting owner-approved enrollment…"
+        deviceExecutor.execute {
+            try {
+                val credential = SystemHubClient.enroll(base, pairingCode, BuildConfig.VERSION_NAME)
+                InstallationCredentialStore.save(this, credential.installationId, credential.token)
+                runOnUiThread {
+                    apiBaseUrl = base
+                    deviceEnrolled = true
+                    deviceBusy = false
+                    deviceStatus = "Enrolled. Installation credential is protected by Android Keystore."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    deviceBusy = false
+                    deviceStatus = "Enrollment failed: " + (error.message ?: "connection error")
+                }
+            }
+        }
+    }
+
+    private fun sendDeviceHeartbeat() {
+        val base = SystemHubClient.normalizeBaseUrl(apiBaseUrl)
+        val credential = InstallationCredentialStore.load(this)
+        if (base == null || credential == null) {
+            deviceStatus = "No valid HTTPS backend or enrolled device credential."
+            deviceEnrolled = false
+            return
+        }
+        deviceBusy = true
+        deviceStatus = "Sending a user-requested heartbeat…"
+        deviceExecutor.execute {
+            try {
+                SystemHubClient.heartbeat(base, credential, BuildConfig.VERSION_NAME)
+                runOnUiThread {
+                    deviceBusy = false
+                    deviceStatus = "Heartbeat accepted by GhostCorp System Hub."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    deviceBusy = false
+                    deviceStatus = "Heartbeat failed: " + (error.message ?: "connection error")
+                }
+            }
+        }
+    }
+
+    private fun removeDevice() {
+        val base = SystemHubClient.normalizeBaseUrl(apiBaseUrl)
+        val credential = InstallationCredentialStore.load(this)
+        if (base == null || credential == null) {
+            deviceStatus = "No valid HTTPS backend or enrolled device credential."
+            return
+        }
+        deviceBusy = true
+        deviceStatus = "Requesting removal of this installation…"
+        deviceExecutor.execute {
+            try {
+                SystemHubClient.remove(base, credential)
+                InstallationCredentialStore.clear(this)
+                runOnUiThread {
+                    deviceEnrolled = false
+                    deviceBusy = false
+                    deviceStatus = "Device removed and local credential erased."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    deviceBusy = false
+                    deviceStatus = "Removal failed: " + (error.message ?: "connection error")
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        deviceExecutor.shutdownNow()
+        super.onDestroy()
+    }
 }
 
 @Composable
@@ -113,6 +228,9 @@ private fun SpectreApp(
     network: String, cameraGranted: Boolean, notes: List<String>,
     onRequestCamera: () -> Unit, onVoiceNote: () -> Unit,
     onOpenScanner: () -> Unit, onOwnerSignIn: () -> Unit, onOpenLocalChat: () -> Unit, onOpenVrWorld: () -> Unit,
+    apiBaseUrl: String, deviceStatus: String, deviceEnrolled: Boolean, deviceBusy: Boolean,
+    onApiBaseUrlChange: (String) -> Unit, onEnrollDevice: (String, Boolean) -> Unit,
+    onDeviceHeartbeat: () -> Unit, onRemoveDevice: () -> Unit,
     onSaveNote: (String) -> Unit, onDeleteNotes: () -> Unit
 ) {
     var selected by remember { mutableStateOf(Module.HOME) }
@@ -147,10 +265,60 @@ private fun SpectreApp(
                 Module.RADAR -> RadarScreen(onOpenScanner)
                 Module.HIVE -> HiveScreen()
                 Module.CAMERA -> CameraScreen(cameraGranted, onRequestCamera)
+                Module.DEVICE -> DeviceScreen(apiBaseUrl, deviceStatus, deviceEnrolled, deviceBusy, onApiBaseUrlChange, onEnrollDevice, onDeviceHeartbeat, onRemoveDevice)
             }
-            Text("Spectre 0.2.0 • Private preview • Service connections are shown only when verified", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            Text("Spectre " + BuildConfig.VERSION_NAME + " • Private preview • Service connections are shown only when verified", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+@Composable
+private fun DeviceScreen(
+    apiBaseUrl: String,
+    deviceStatus: String,
+    deviceEnrolled: Boolean,
+    deviceBusy: Boolean,
+    onApiBaseUrlChange: (String) -> Unit,
+    onEnrollDevice: (String, Boolean) -> Unit,
+    onDeviceHeartbeat: () -> Unit,
+    onRemoveDevice: () -> Unit
+) {
+    var pairingCode by remember { mutableStateOf("") }
+    var consent by remember { mutableStateOf(false) }
+    SectionCard("Connect this phone to GhostCorp", "Enrollment uses a short-lived one-use code created by an authenticated owner session. It grants installation heartbeat/removal only, not access to private business data.") {
+        OutlinedTextField(
+            value = apiBaseUrl,
+            onValueChange = onApiBaseUrlChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("GhostCorp backend HTTPS origin") },
+            placeholder = { Text("https://your-backend.example") },
+            singleLine = true
+        )
+        if (!deviceEnrolled) {
+            OutlinedTextField(
+                value = pairingCode,
+                onValueChange = { if (it.length <= 128) pairingCode = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("One-use owner pairing code") },
+                singleLine = true
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Checkbox(checked = consent, onCheckedChange = { consent = it })
+                Text("I consent to register this app installation and send a heartbeat only when I request one.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            }
+            Button(
+                onClick = { onEnrollDevice(pairingCode, consent); pairingCode = "" },
+                enabled = !deviceBusy && pairingCode.trim().length >= 20 && consent
+            ) { Text(if (deviceBusy) "Connecting…" else "Enroll this phone") }
+            Text("The backend must be deployed over HTTPS. An owner must first create a pairing code from the authenticated admin API. Codes expire and cannot be reused.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
+        } else {
+            Button(onClick = onDeviceHeartbeat, enabled = !deviceBusy) { Text("Send test heartbeat") }
+            OutlinedButton(onClick = onRemoveDevice, enabled = !deviceBusy) { Text("Remove this device") }
+            Text("No automatic or background heartbeat is sent by this app.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+        }
+        Text(deviceStatus, color = if (deviceEnrolled) Color(0xFF75E0C0) else Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
+    }
+    SectionCard("Credential protection", "The installation token is encrypted with an AES-GCM key held by Android Keystore. The app never stores the plaintext token in ordinary preferences or logs. Removing the installation erases the local credential after the backend confirms removal.") {}
 }
 
 @Composable
