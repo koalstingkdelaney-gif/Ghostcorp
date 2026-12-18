@@ -36,9 +36,10 @@ def test_issue_store_hash_and_accept_signed_metadata_event(tmp_path):
     telemetry = ToolTelemetry(str(tmp_path / "events.db"))
     issued = telemetry.issue_token("ghostcorp.sample", "install-001")
     token = issued["token"]
-    stored = telemetry._connect().execute(
-        "SELECT token_hash FROM tool_telemetry_tokens"
-    ).fetchone()[0]
+    with telemetry._connect() as conn:
+        stored = conn.execute(
+            "SELECT token_hash FROM tool_telemetry_tokens"
+        ).fetchone()[0]
     assert stored == hashlib.sha256(token.encode()).hexdigest()
     event, timestamp, signature = signed_event(token)
     result = telemetry.ingest(event, token=token, timestamp=timestamp, signature=signature)
@@ -99,4 +100,5 @@ def test_summary_never_exposes_tokens(tmp_path):
     token = telemetry.issue_token("ghostcorp.sample", "install-001")["token"]
     result = telemetry.summary()
     assert token not in json.dumps(result)
-    assert result["installations"][0]["token_hash"] if "token_hash" in result["installations"][0] else True
+    assert "token" not in json.dumps(result)
+    assert "token_hash" not in json.dumps(result)
