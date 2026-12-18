@@ -1502,6 +1502,7 @@ def owner_action_center():
         "product_drafts": {"items": product_pipeline.list("ALL", 100)},
         "dream_artifacts": {"items": agent_lifecycle.artifacts("AWAITING_REVIEW", 100)},
         "artifacts": artifact_quarantine.list(100),
+        "telemetry": tool_telemetry.summary(100),
         "capability_status": {
             "owner_email_sign_in": owner_auth.configured(),
             "live_workers": False,
