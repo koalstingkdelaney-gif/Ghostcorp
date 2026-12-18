@@ -132,3 +132,44 @@ The intended first-run experience is automatic discovery after installation, sub
 - Test actual APK install, device location behavior, feed rendering and Quest/mobile performance on real devices before calling release verified.
 
 This is a product requirement, not a claim that automatic nearby discovery is implemented. It remains unimplemented until these tests pass.
+
+## Camera visibility and security classification
+
+Every camera record must have two separate classifications. **Visibility** describes who may see the camera listing or its media; **security/access level** describes the documented protection and authorization requirements. Never treat a public listing as permission to bypass controls or expose a protected stream.
+
+### Visibility classes
+
+- **PUBLIC:** the publisher intentionally publishes the camera metadata and/or feed for public viewing. Show it on the public map only to the extent the publisher permits. Embedding, recording, redistribution and commercial reuse each require their own documented permission.
+- **PRIVATE / OWNER-CONTRIBUTED:** a verified owner/operator has explicitly connected the camera to GhostCorp. It is visible only to the owner and specifically authorized users by default. Public map display requires a separate explicit location and listing opt-in.
+- **RESTRICTED:** access is limited by law, contract, operator policy, or a protected account. Do not expose the feed or attempt access. Show no public pin or preview. A metadata-only record may exist in a private administrative review queue when lawfully obtained.
+- **UNKNOWN:** visibility or authority is not verified. Keep pending and do not fetch, embed, or display a pin.
+
+### Security/access levels
+
+Use a simple, non-invasive assurance scale based on documented evidence, not penetration testing:
+
+- **S0 — Unknown / unverified:** ownership, access method, or protections are unknown. No access or ingestion.
+- **S1 — Publicly published:** official public endpoint or viewer documented by the publisher; no credentials required. Still subject to terms, quotas, and permitted-use checks.
+- **S2 — Authenticated / owner-authorized:** documented authenticated access with explicit operator authorization and scoped credentials. Credentials remain server-side; use least privilege and revocation.
+- **S3 — Restricted / regulated:** protected operational, critical-infrastructure, enforcement, or otherwise specially controlled source. Excluded from general discovery and viewing unless a separately approved legal and security integration establishes explicit authority. No default camera pin.
+- **S4 — Unknown or suspected compromised:** evidence of leaked credentials, misconfiguration, unauthorized exposure, or compromise. Immediately quarantine, do not test access, preserve only minimal provenance needed for safe review, and notify the responsible operator through an appropriate channel where possible.
+
+These labels are not a claim that GhostCorp has audited or certified a camera's cybersecurity. Show the evidence basis and last verification date, and use “not assessed” where security posture is not publicly documented.
+
+### Map and detail-panel behavior
+
+- Map filters must include visibility (public/private/restricted/unknown) and security/access level (S0-S4), plus source health and live/delayed/offline status.
+- Public map users see only PUBLIC sources approved for public listing. Private contributed cameras appear only in the authenticated owner's workspace and authorized shares. Restricted, unknown, quarantined, and revoked sources do not appear on public maps.
+- The detail panel shows visibility, access/security level, verification evidence, operator/publisher, access method, terms/allowed use, last security review, feed freshness, coordinate precision, and who can view the listing/feed.
+- Never display passwords, tokens, private stream URLs, internal IPs, network topology, vulnerability details, or other secrets in map popups, logs, public APIs, or APK assets.
+- A camera can be publicly viewable while its security posture remains “not assessed.” Do not infer security quality from public availability, HTTPS alone, or a working stream.
+
+### Security controls and acceptance tests
+
+- Enforce authorization server-side on every camera metadata and media request; do not rely on hiding map pins in the client.
+- Encrypt credentials and sensitive metadata at rest and in transit; keep secrets in server-side secret storage, rotate and revoke them, and never ship them in the APK.
+- Use scoped service identities, role-based access, tenant isolation, audit logs for views and administrative changes, rate limits, egress allowlists, SSRF protection, and emergency disable/revoke.
+- Validate source ownership and operator authority before connecting private cameras. Require explicit consent for each camera and separately configurable listing, viewing, recording, and retention permissions.
+- Test that public users cannot enumerate private/restricted cameras, private coordinates, or protected stream endpoints; owner revocation must immediately stop access.
+- Test that S0, S3, S4, revoked, and pending sources cannot be ingested or rendered as playable feeds.
+- Do not scan, probe, exploit, or attempt to grade the security of third-party cameras. Security classification is evidence-based and non-invasive.
