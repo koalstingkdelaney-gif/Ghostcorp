@@ -5,7 +5,8 @@
 - Native Android Kotlin/Compose app with Home, Jarvis, Maps, Radar, Hive and Camera modules.
 - Device-local typed notes and voice-note transcription through the Android speech-recognition activity; notes use a separate Android Keystore AES-GCM key for encryption at rest.
 - Local note deletion and a bounded 100-note retention limit.
-- CameraX visible-scene preview is user-opened and permission-gated.
+- CameraX visible-scene preview is user-opened and permission-gated; camera binding is released when leaving the screen.
+- User-triggered one-time location fix for Maps and Radar; foreground permission only, coordinates held in memory and not transmitted or persisted.
 - Phone network transport status.
 - Public scanner directory handoff for Fayette County.
 - Java and Kotlin bytecode targets aligned to Java 17.
