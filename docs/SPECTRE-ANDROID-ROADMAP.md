@@ -42,7 +42,7 @@ Publication remains disabled until authentication, signed release verification, 
 
 ## Next implementation sequence
 
-1. Add owner dashboard controls for pairing-code creation/revocation and verify the Android enrollment flow against the deployed backend.
+1. Deploy and verify the existing HTTPS API proxy and owner OAuth route, then test the website pairing page through Android enrollment, heartbeat and self-removal.
 2. Add authenticated read-only health/status endpoints for Jarvis, maps, global intelligence and agent workers.
 3. Connect Jarvis chat after endpoint and permission contracts are verified.
 4. Identify and connect the user's existing mapping implementation and licensed satellite providers.
