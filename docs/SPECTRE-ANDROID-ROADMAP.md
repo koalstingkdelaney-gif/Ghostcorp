@@ -34,7 +34,7 @@ acceptance criteria, failure mode, cost, and status.
 1. Device authorization and app-bound credentials.
 2. Canonical private/public release state and owner-only publish/unpublish API.
 3. Website release visibility driven by that API.
-4. Signed APK release pipeline and owner-approved Android update flow.
+4. In-app development workstation and backend build orchestration; then signed APK release pipeline, staged update manifest, Android installer handoff, post-install health reporting, and recovery. See SPECTRE-IN-APP-WORKSTATION.md.
 5. Device inventory for explicitly enrolled/authorized nodes.
 6. On-device visible-scene motion detection, opt-in event reporting, and
    privacy controls.
