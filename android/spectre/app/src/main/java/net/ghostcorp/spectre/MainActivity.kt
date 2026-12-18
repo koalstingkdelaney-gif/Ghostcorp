@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
                     onOwnerSignIn = { openExternal("$OWNER_PORTAL/auth/github/start") },
                     onOpenLocalChat = { openExternal("https://ghostcorpnet.com/vr/chat.html") },
                     onOpenVrWorld = { openExternal("$OWNER_PORTAL/vr/") },
+                    onOpenPairingPage = { openExternal("$OWNER_PORTAL/device-pairing.html") },
                     apiBaseUrl = apiBaseUrl,
                     deviceStatus = deviceStatus,
                     deviceEnrolled = deviceEnrolled,
@@ -227,7 +228,7 @@ class MainActivity : ComponentActivity() {
 private fun SpectreApp(
     network: String, cameraGranted: Boolean, notes: List<String>,
     onRequestCamera: () -> Unit, onVoiceNote: () -> Unit,
-    onOpenScanner: () -> Unit, onOwnerSignIn: () -> Unit, onOpenLocalChat: () -> Unit, onOpenVrWorld: () -> Unit,
+    onOpenScanner: () -> Unit, onOwnerSignIn: () -> Unit, onOpenLocalChat: () -> Unit, onOpenVrWorld: () -> Unit, onOpenPairingPage: () -> Unit,
     apiBaseUrl: String, deviceStatus: String, deviceEnrolled: Boolean, deviceBusy: Boolean,
     onApiBaseUrlChange: (String) -> Unit, onEnrollDevice: (String, Boolean) -> Unit,
     onDeviceHeartbeat: () -> Unit, onRemoveDevice: () -> Unit,
@@ -265,7 +266,7 @@ private fun SpectreApp(
                 Module.RADAR -> RadarScreen(onOpenScanner)
                 Module.HIVE -> HiveScreen()
                 Module.CAMERA -> CameraScreen(cameraGranted, onRequestCamera)
-                Module.DEVICE -> DeviceScreen(apiBaseUrl, deviceStatus, deviceEnrolled, deviceBusy, onApiBaseUrlChange, onEnrollDevice, onDeviceHeartbeat, onRemoveDevice)
+                Module.DEVICE -> DeviceScreen(apiBaseUrl, deviceStatus, deviceEnrolled, deviceBusy, onApiBaseUrlChange, onEnrollDevice, onDeviceHeartbeat, onRemoveDevice, onOpenPairingPage)
             }
             Text("Spectre " + BuildConfig.VERSION_NAME + " • Private preview • Service connections are shown only when verified", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
         }
@@ -281,7 +282,8 @@ private fun DeviceScreen(
     onApiBaseUrlChange: (String) -> Unit,
     onEnrollDevice: (String, Boolean) -> Unit,
     onDeviceHeartbeat: () -> Unit,
-    onRemoveDevice: () -> Unit
+    onRemoveDevice: () -> Unit,
+    onOpenPairingPage: () -> Unit
 ) {
     var pairingCode by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
@@ -310,7 +312,8 @@ private fun DeviceScreen(
                 onClick = { onEnrollDevice(pairingCode, consent); pairingCode = "" },
                 enabled = !deviceBusy && pairingCode.trim().length >= 20 && consent
             ) { Text(if (deviceBusy) "Connecting…" else "Enroll this phone") }
-            Text("The backend must be deployed over HTTPS. An owner must first create a pairing code from the authenticated admin API. Codes expire and cannot be reused.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = onOpenPairingPage) { Text("Open owner pairing page") }
+            Text("The backend and HTTPS API proxy must be deployed. Sign in with the owner account on the pairing page, create a one-use code, then return here and paste it. Codes expire and cannot be reused.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
         } else {
             Button(onClick = onDeviceHeartbeat, enabled = !deviceBusy) { Text("Send test heartbeat") }
             OutlinedButton(onClick = onRemoveDevice, enabled = !deviceBusy) { Text("Remove this device") }
