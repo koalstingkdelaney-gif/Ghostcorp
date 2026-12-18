@@ -22,6 +22,10 @@ state. Publication is disabled until app authentication, signed release
 verification, server persistence, audit logging, website consumption, and
 security tests are complete. See SPECTRE-PRIVATE-RELEASE-POLICY.md.
 
+## Benchmarks and continuous completion
+
+The benchmark scorecard, event families, completion-state definitions, and continuous engineering loop are defined in [GHOSTCORP-GENESIS-BENCHMARKS-AND-CONTINUOUS-COMPLETION.md](GHOSTCORP-GENESIS-BENCHMARKS-AND-CONTINUOUS-COMPLETION.md). These are proposed acceptance contracts until implemented and measured.
+
 ## Capability catalogue
 
 The 100-item capability catalogue is a prioritized backlog, not a list of
