@@ -258,7 +258,7 @@ private fun SpectreApp(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("GHOSTCORP SPECTRE", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF75E0C0))
-            Text("PRIVATE OWNER WORKSPACE • ANDROID", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
+            Text("OWNER APP PREVIEW • ANDROID", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
             when (selected) {
                 Module.HOME -> HomeScreen(network, onOwnerSignIn)
                 Module.JARVIS -> JarvisScreen(notes, onVoiceNote, onSaveNote, onDeleteNotes, onOpenLocalChat)
