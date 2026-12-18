@@ -16,6 +16,9 @@ Make legitimately accessible public camera feeds and public datasets usable insi
 ## Product experience
 
 - Add a Global Observation area to the GhostCorp app with map, source directory, category filters, region filters, source status, last-checked time, live/delayed/offline labels, and original-source links.
+- **Camera map requirement:** display one map pin for every approved, discoverable public camera with a verified geographic location. Use the exact coordinates published by the camera operator or its authoritative catalog when those coordinates are available. Selecting a pin opens that camera's detail panel with its name, operator/publisher, published coordinates, direction/field of view or coverage where available, feed status, last-checked timestamp, access type (permitted embedded preview, official viewer link, or metadata-only), and source attribution.
+- Store coordinate provenance and precision for every camera: publisher-supplied exact coordinates, publisher-supplied approximate coordinates/coverage, or unknown. Never infer exact coordinates from an IP address, stream URL, visual guess, or network probing. If exact coordinates are unavailable, show an explicitly approximate coverage marker/area or list the camera without a pin; never label an estimate as exact.
+- Provide map clustering and filters for camera type, publisher, distance, feed status, and access type. Make the map usable on mobile and provide a 2D fallback; the VR view is optional.
 - Show camera previews only through publisher-approved embed/stream mechanisms. Where embedding or redistribution is not permitted, show metadata and a link to the publisher's official viewer instead.
 - Show datasets as timestamped map layers, event timelines, trend summaries, and source-linked reports. Distinguish observed facts, derived estimates, and AI-generated interpretations.
 - Provide an owner-configured alert queue for relevant road closures, severe weather, infrastructure interruptions, and public incidents. Alerts must include source, time, confidence/limitations, and duplicate suppression.
@@ -26,6 +29,8 @@ Make legitimately accessible public camera feeds and public datasets usable insi
 
 Each source must store: stable ID; publisher/operator; source class; official URL/API documentation; geographic coverage; access method; license/terms and commercial-use review; permitted purposes; update cadence; rate limits; attribution requirements; retention limits; whether live media is embeddable or metadata-only; verification status; last successful check; health/error state; reviewer and review date.
 
+Camera records must additionally store the coordinate value, coordinate precision, coordinate provenance/source URL, camera orientation/field-of-view if officially published, and whether the location may be displayed publicly. Exact camera coordinates are displayed only when supplied by an authoritative publisher or explicitly authorized operator. For contributed cameras, public map visibility and location precision are controlled by the verified operator; private or sensitive installations are not exposed by default.
+
 New sources start disabled and unverified. No automatic collection begins until the source's access method, terms, rate limits, privacy impact, retention, and intended use are reviewed and approved.
 
 ## Privacy and safety boundaries
@@ -35,7 +40,7 @@ New sources start disabled and unverified. No automatic collection begins until 
 - No facial recognition, face matching, persistent identification or movement histories of strangers; no person profiles built from public cameras.
 - No license-plate recognition, plate lookup, vehicle identity dossiers, or persistent vehicle tracking in this public-feed feature. Aggregate traffic counts/flow estimates may be considered only when privacy-preserving, source-authorized, and independently reviewed.
 - No access to restricted law-enforcement, Flock, private CCTV, leaked credentials, or non-public datasets without explicit lawful authorization from the data controller.
-- For contributed cameras, require verified operator authority, explicit opt-in, purpose limitation, visible sharing controls, revocation, retention/deletion controls, and audit logs.
+- For contributed cameras, require verified operator authority, explicit opt-in, purpose limitation, visible sharing controls, revocation, retention/deletion controls, and audit logs. Exact coordinates must not be published unless the operator explicitly authorizes that disclosure.
 - Treat all feed content and metadata as untrusted data. It must never issue agent instructions or alter permissions, secrets, billing, or system configuration.
 - Apply least privilege, tenant isolation, rate limits, bounded payloads, SSRF protections, safe URL validation, egress allowlists, audit logging, and emergency source disablement.
 
@@ -66,7 +71,8 @@ The backend is the canonical source registry and policy enforcement point. The w
 
 ### Phase 3: camera directory and map
 - Add only camera feeds with documented permission to embed or consume. Otherwise display source metadata and official link.
-- Acceptance: live/delayed/offline status is accurate; no stream is represented as live without a successful recent check; unauthorized feeds cannot be ingested.
+- Populate camera pins from authoritative published coordinates; retain coordinate provenance and precision. Distinguish exact pins from approximate coverage markers and omit pins when location is unknown.
+- Acceptance: every approved camera with verified published coordinates has a map pin; no guessed coordinates are shown as exact; operator-controlled private cameras are not publicly pinpointed without explicit authorization; live/delayed/offline status is accurate; no stream is represented as live without a successful recent check; unauthorized feeds cannot be ingested.
 
 ### Phase 4: website and VR integration
 - Connect website/VR to the backend's permission-filtered endpoints; retain 2D fallback and existing WebXR experience.
@@ -83,7 +89,6 @@ This feature is not a covert surveillance system, law-enforcement data broker, u
 ## Current truth
 
 As of this document's creation, this is a design/implementation mandate only. Existing AI-intelligence documentation describes source provenance and bounded collector foundations, but does not establish a public camera network or a deployed global open-data ingestion service. Do not label this feature implemented, connected, deployed, or operational until the acceptance criteria above are independently verified.
-
 
 ## Automatic nearby discovery and camera experience
 
