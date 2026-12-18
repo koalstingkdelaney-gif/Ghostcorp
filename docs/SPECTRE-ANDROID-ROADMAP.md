@@ -1,6 +1,6 @@
 # Spectre Android roadmap
 
-## Implemented in source (0.2.0)
+## Implemented in source (0.3.0)
 
 - Native Android Kotlin/Compose app with Home, Jarvis, Maps, Radar, Hive and Camera modules.
 - Device-local typed notes and voice-note transcription through the Android speech-recognition activity.
@@ -9,6 +9,7 @@
 - Phone network transport status.
 - Public scanner directory handoff for Fayette County.
 - Java and Kotlin bytecode targets aligned to Java 17.
+- Device tab supports HTTPS-only owner-approved enrollment, explicit consent, one-use pairing-code exchange, Android Keystore AES-GCM credential storage, manual heartbeat and self-removal. Redirects are rejected for credentialed API calls.
 
 ## Verified build state
 
@@ -41,7 +42,7 @@ Publication remains disabled until authentication, signed release verification, 
 
 ## Next implementation sequence
 
-1. Add Android pairing-code entry, verified HTTPS API-origin configuration, and Android Keystore-backed credential storage for the implemented backend enrollment flow.
+1. Add owner dashboard controls for pairing-code creation/revocation and verify the Android enrollment flow against the deployed backend.
 2. Add authenticated read-only health/status endpoints for Jarvis, maps, global intelligence and agent workers.
 3. Connect Jarvis chat after endpoint and permission contracts are verified.
 4. Identify and connect the user's existing mapping implementation and licensed satellite providers.
