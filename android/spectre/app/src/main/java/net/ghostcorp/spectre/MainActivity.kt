@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
             val bytes = json.toString(2).toByteArray(StandardCharsets.UTF_8)
             contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
                 ?: throw IllegalStateException("Could not open the selected export destination")
-            Toast.makeText(this, "Encrypted local notes exported as a user-controlled JSON file", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Local notes exported as a plaintext JSON file", Toast.LENGTH_LONG).show()
         } catch (error: Exception) {
             Toast.makeText(this, "Note export failed: " + (error.message ?: "file error"), Toast.LENGTH_LONG).show()
         }
