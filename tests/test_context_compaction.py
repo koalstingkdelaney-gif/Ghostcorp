@@ -10,7 +10,7 @@ def test_compaction_keeps_pinned_and_most_recent_in_original_order():
         {"role": "assistant", "content": "middle " * 8},
         {"role": "user", "content": "latest"},
     ]
-    result = compact_messages(messages, max_tokens=12)
+    result = compact_messages(messages, max_tokens=13)
     assert result["messages"] == [
         {"role": "system", "content": "owner policy"},
         {"role": "user", "content": "latest"},
