@@ -385,6 +385,7 @@ private fun DeviceScreen(
             placeholder = { Text("https://your-backend.example") },
             singleLine = true
         )
+        Text("Only enter the verified GhostCorp backend origin. Your one-use pairing code and installation credential are sent to this host over HTTPS.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         if (!deviceEnrolled) {
             OutlinedTextField(
                 value = pairingCode,
