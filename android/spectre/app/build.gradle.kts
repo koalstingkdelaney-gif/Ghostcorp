@@ -6,6 +6,9 @@ plugins {
 android {
     namespace = "net.ghostcorp.spectre"
     compileSdk = 35
+    buildFeatures {
+        buildConfig = true
+    }
     defaultConfig {
         applicationId = "net.ghostcorp.spectre"
         minSdk = 26
