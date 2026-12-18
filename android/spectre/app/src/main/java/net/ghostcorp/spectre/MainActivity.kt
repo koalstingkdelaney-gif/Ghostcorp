@@ -454,6 +454,10 @@ private fun JarvisScreen(notes: List<String>, onVoiceNote: () -> Unit, onSaveNot
 
 @Composable
 private fun MapsScreen(locationStatus: String, onRequestLocation: () -> Unit, onOpenVrWorld: () -> Unit) {
+    SectionCard("Your location", locationStatus) {
+        Button(onClick = onRequestLocation) { Text("Get current location") }
+        Text("Location is requested only after you tap. It stays on this device in this build.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+    }
     SectionCard("GhostCorp Maps", "Native map provider: not connected\nSatellite imagery provider: not connected\nLive geographic event layers: not connected") {
         Text("The existing website VR client includes a verified-building address renderer, but its current building feed is empty. No global satellite tile provider or populated global map dataset is connected in the inspected repository.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onOpenVrWorld) { Text("Open existing GhostCorp VR world") }
@@ -464,9 +468,14 @@ private fun MapsScreen(locationStatus: String, onRequestLocation: () -> Unit, on
 
 @Composable
 private fun RadarScreen(locationStatus: String, onRequestLocation: () -> Unit, onOpenScanner: () -> Unit) {
+    SectionCard("Your current area", locationStatus) {
+        Button(onClick = onRequestLocation) { Text("Locate this device") }
+        Text("Location is used only for local display. It is not uploaded. This build has not yet matched scanner feeds automatically by location.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+    }
     SectionCard("Crime & public-safety radar", "Incident intelligence: not connected\nScanner audio: external public directory\nCamera feeds: not connected") {
         Text("Public dispatch audio can be delayed, incomplete or unavailable. Restricted or encrypted channels are not accessed.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
         Button(onClick = onOpenScanner) { Text("Open Fayette County public scanner directory") }
+        Text("The configured public directory is for Fayette County. Location does not automatically select or validate feed coverage yet.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
     }
     SectionCard("AI incident analysis", "Planned: classify public incident reports, attach source and timestamp, compare independent public sources, map affected areas and summarize verified changes.") {}
     SectionCard("Privacy boundary", "The radar is designed around incidents, agencies and public records, not persistent dossiers or location tracking of individual officers or residents.") {}
