@@ -1,8 +1,7 @@
 name: Spectre Android APK
 on:
   push:
-    branches: [main]
-    tags: ['spectre-v*']
+    branches: [main, 'feature/spectre-android-apk-foundation-2026-12-18']
     paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
   pull_request:
     paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
@@ -29,9 +28,7 @@ jobs:
           name: ghostcorp-spectre-debug-apk
           path: android/spectre/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish tagged APK release
-        if: startsWith(github.ref, 'refs/tags/spectre-v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: android/spectre/app/build/outputs/apk/debug/app-debug.apk
-          generate_release_notes: true
+
+# IMPORTANT: CI only creates a private build artifact. It never publishes a
+# GitHub Release or changes website visibility. Owner publication must go
+# through the authenticated Spectre publish/unpublish API and website state.
