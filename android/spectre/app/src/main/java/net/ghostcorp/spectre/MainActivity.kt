@@ -2,9 +2,11 @@ package net.ghostcorp.spectre
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,7 +15,6 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -23,6 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+
+private const val OWNER_PORTAL = "https://ghostcorpnet.com"
 
 class MainActivity : ComponentActivity() {
     private var cameraGranted by mutableStateOf(false)
@@ -38,14 +41,24 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = Color(0xFF0C1018)) {
                     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text("GHOSTCORP SPECTRE", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF75E0C0))
-                        Text("PHONE SENSOR CONSOLE", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
+                        Text("PRIVATE OWNER PREVIEW", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2634))) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Private access required", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                Text("Spectre is not publicly released. Owner authentication and app-bound session exchange are not yet connected, so this preview remains locked from GhostCorp services.", color = Color.LightGray)
+                                Button(onClick = {
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$OWNER_PORTAL/auth/github/start")))
+                                }) { Text("Open GhostCorp owner sign-in") }
+                                Text("Signing in on the website does not yet authenticate this Android app. App session exchange is a required backend milestone.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                         if (cameraGranted) {
                             CameraPanel(this@MainActivity)
                         } else {
                             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2634))) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Camera permission required", color = Color.White)
-                                    Text("Camera access is used only for visible-scene preview in this prototype.", color = Color.LightGray)
+                                    Text("Camera access is used only for visible-scene preview in this local prototype.", color = Color.LightGray)
                                     Button(onClick = { cameraPermission.launch(Manifest.permission.CAMERA) }) { Text("Enable camera") }
                                 }
                             }
@@ -63,7 +76,7 @@ class MainActivity : ComponentActivity() {
                                 Text("A camera cannot capture Wi-Fi radio waves. Through-wall Wi-Fi sensing requires compatible radio measurements (such as CSI) exposed by supported hardware. This app does not claim through-wall imaging.", color = Color.White)
                             }
                         }
-                        Text("Build 0.1.0 • Local prototype • No telemetry until an authenticated GhostCorp endpoint is configured.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                        Text("Build 0.2.0 • Private preview • Backend session exchange pending • No telemetry", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -89,7 +102,7 @@ private fun CameraPanel(context: Context) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Live camera preview", color = Color.White)
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxWidth().height(260.dp))
-            Text("Visible-scene camera only. Motion classification is a planned next increment.", color = Color.LightGray)
+            Text("Visible-scene camera only. Motion classification is not yet implemented.", color = Color.LightGray)
         }
     }
 }
