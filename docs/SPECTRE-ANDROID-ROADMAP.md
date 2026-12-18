@@ -1,9 +1,9 @@
 # GhostCorp Spectre Android delivery plan
 
 ## Status
-**Prototype source added; APK build and installation not yet verified.** The app is not yet connected to the production backend, owner admin dashboard, or website release feed. No signed production APK exists.
+**Private preview foundation expanded; APK build and installation not yet verified.** The app is not yet connected to the production backend, owner admin dashboard, or website release feed. No signed production APK exists.
 
-## Existing integration points
+## Private access status\n- App now displays a private-preview gate and links to the existing GhostCorp GitHub owner sign-in entry point.\n- This is not yet app authentication: web OAuth does not automatically create an Android app session. The app remains locked from GhostCorp services until a backend app-session exchange is implemented and verified.\n- Public release remains disabled by policy. A CI build or Git tag must never publish publicly by itself.\n- A 100-capability expansion catalogue is maintained in `docs/SPECTRE-100-CAPABILITY-CATALOGUE.md`; its entries are backlog items, not completed features.\n\n## Existing integration points
 - Backend: `koalstingkdelaney-gif/Ghostcorp` (FastAPI, owner-authenticated API patterns).
 - Website/admin: `koalstingkdelaney-gif/ghostcorpnet-site` (existing admin-app and GitHub Pages deployment).
 - Tool lifecycle: `docs/TOOL-TELEMETRY.md` defines metadata-only lifecycle events; it does not yet provide a live receiver.
