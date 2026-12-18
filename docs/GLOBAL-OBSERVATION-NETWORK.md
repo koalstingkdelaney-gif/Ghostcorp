@@ -83,3 +83,47 @@ This feature is not a covert surveillance system, law-enforcement data broker, u
 ## Current truth
 
 As of this document's creation, this is a design/implementation mandate only. Existing AI-intelligence documentation describes source provenance and bounded collector foundations, but does not establish a public camera network or a deployed global open-data ingestion service. Do not label this feature implemented, connected, deployed, or operational until the acceptance criteria above are independently verified.
+
+
+## Automatic nearby discovery and camera experience
+
+The intended first-run experience is automatic discovery after installation, subject to device permission and source-access boundaries.
+
+### First launch behavior
+
+1. Explain foreground location permission and request it when the user opens Nearby Discovery. Do not silently request background location or continuously track the user when the app is closed.
+2. If permission is granted, determine an approximate nearby search region on-device and query the GhostCorp backend for approved public source catalogs and official regional directories. If permission is denied, support hometown, ZIP code or manual map search.
+3. Search official regional, state, municipal, transportation, weather and public-safety open-data catalogs. Discover camera metadata, official viewer links, API endpoints and coverage areas where published.
+4. Validate each candidate against publisher terms, documented access, permitted display/reuse, rate limits, privacy requirements and retention rules. Unknown sources remain pending and are not opened or ingested.
+5. Rank approved sources by distance, coverage, freshness and availability. Show camera name, direction/coverage, publisher, live/delayed/offline status, last-checked time and official source link.
+6. Refresh the catalog on a bounded schedule and when the user explicitly refreshes or changes region. Cache source metadata, not unauthorized video. Respect source quotas, battery and data limits.
+7. Use the last user-selected region for periodic catalog refresh. Background location is not required for ordinary catalog updates. Notifications are opt-in.
+
+### Viewing and seeing oneself
+
+- Open an official embedded stream only where the publisher permits embedding/redistribution. Otherwise open the publisher's official viewer or show metadata and a link.
+- Label every feed live, delayed, archived or unknown. Never imply real-time viewing without verified timestamps.
+- Show published field-of-view/direction where available so the user can judge whether a camera plausibly covers a nearby public street.
+- Do not use face recognition, biometric matching, license-plate recognition or identity tracking to find the user. The user may visually inspect an authorized public feed, but the app cannot reliably confirm that a person in it is them. Feeds may be delayed, low-resolution or obscure faces.
+- Do not store snapshots or create searchable person histories by default.
+- Never access private home, business, doorbell, traffic-enforcement or law-enforcement cameras without explicit authorization from the operator.
+
+### Device and network constraints
+
+- The APK uses the phone's ordinary internet connection (Wi-Fi or mobile data) to contact GhostCorp's backend and source publishers. Being on the same Wi-Fi network does not grant access to cameras on that network.
+- Do not scan local network ranges or probe devices for camera services. Use explicit opt-in pairing or a documented owner-provided endpoint for contributed cameras.
+- Degrade gracefully when location is denied, a feed is unavailable, a publisher blocks embedding, the device is offline, or a region has no eligible feeds.
+- Provider credentials remain server-side; the APK must never contain shared provider secrets or administrative tokens.
+
+### Automatic discovery acceptance tests
+
+- Fresh install with location allowed: obtain a nearby region, query the approved catalog and list eligible sources without manual URL entry.
+- Fresh install with location denied: explain the limitation and support manual region search without blocking the rest of the app.
+- Candidate with unclear terms/access rights: keep pending and prevent fetching or embedding.
+- Authorized feed unavailable or stale: report offline/stale; never fabricate a live preview.
+- User revokes location: stop nearby refresh and clear stored precise location according to retention policy.
+- Verify no local network probing, private-camera enumeration, biometric identification or plate recognition occurs.
+- Backend and app tests verify source authorization, rate limits, audit, pause, revocation and public/private separation.
+- Test actual APK install, device location behavior, feed rendering and Quest/mobile performance on real devices before calling release verified.
+
+This is a product requirement, not a claim that automatic nearby discovery is implemented. It remains unimplemented until these tests pass.
