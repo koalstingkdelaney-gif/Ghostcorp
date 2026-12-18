@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     onOpenScanner = { openExternal(SCANNER_DIRECTORY) },
                     onOwnerSignIn = { openExternal("$OWNER_PORTAL/auth/github/start") },
                     onOpenLocalChat = { openExternal("https://ghostcorpnet.com/vr/chat.html") },
+                    onOpenVrWorld = { openExternal("$OWNER_PORTAL/vr/") },
                     onSaveNote = { note ->
                         voiceNotes = (listOf(note.trim()) + voiceNotes).take(100)
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -111,7 +112,7 @@ class MainActivity : ComponentActivity() {
 private fun SpectreApp(
     network: String, cameraGranted: Boolean, notes: List<String>,
     onRequestCamera: () -> Unit, onVoiceNote: () -> Unit,
-    onOpenScanner: () -> Unit, onOwnerSignIn: () -> Unit, onOpenLocalChat: () -> Unit,
+    onOpenScanner: () -> Unit, onOwnerSignIn: () -> Unit, onOpenLocalChat: () -> Unit, onOpenVrWorld: () -> Unit,
     onSaveNote: (String) -> Unit, onDeleteNotes: () -> Unit
 ) {
     var selected by remember { mutableStateOf(Module.HOME) }
@@ -142,7 +143,7 @@ private fun SpectreApp(
             when (selected) {
                 Module.HOME -> HomeScreen(network, onOwnerSignIn)
                 Module.JARVIS -> JarvisScreen(notes, onVoiceNote, onSaveNote, onDeleteNotes, onOpenLocalChat)
-                Module.MAPS -> MapsScreen()
+                Module.MAPS -> MapsScreen(onOpenVrWorld)
                 Module.RADAR -> RadarScreen(onOpenScanner)
                 Module.HIVE -> HiveScreen()
                 Module.CAMERA -> CameraScreen(cameraGranted, onRequestCamera)
@@ -192,9 +193,10 @@ private fun JarvisScreen(notes: List<String>, onVoiceNote: () -> Unit, onSaveNot
 }
 
 @Composable
-private fun MapsScreen() {
+private fun MapsScreen(onOpenVrWorld: () -> Unit) {
     SectionCard("GhostCorp Maps", "Native map provider: not connected\nSatellite imagery provider: not connected\nLive geographic event layers: not connected") {
-        Text("Your existing mapping product must be identified and connected before this screen can display its real map tiles. No substitute map is being passed off as your own.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
+        Text("The existing website VR client includes a verified-building address renderer, but its current building feed is empty. No global satellite tile provider or populated global map dataset is connected in the inspected repository.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = onOpenVrWorld) { Text("Open existing GhostCorp VR world") }
     }
     SectionCard("Planned map layers", "Street and place search • satellite and aerial imagery • terrain and elevation • historical imagery • public event overlays • route planning") {}
     SectionCard("Data integrity", "Every layer needs a source, license, coverage area, update time and resolution metadata. Inferred or generated details must never be labeled as measured satellite imagery.") {}
