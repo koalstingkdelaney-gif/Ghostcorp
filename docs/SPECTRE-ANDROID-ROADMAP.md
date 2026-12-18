@@ -3,7 +3,7 @@
 ## Implemented in source (0.3.0)
 
 - Native Android Kotlin/Compose app with Home, Jarvis, Maps, Radar, Hive and Camera modules.
-- Device-local typed notes and voice-note transcription through the Android speech-recognition activity.
+- Device-local typed notes and voice-note transcription through the Android speech-recognition activity; notes use a separate Android Keystore AES-GCM key for encryption at rest.
 - Local note deletion and a bounded 100-note retention limit.
 - CameraX visible-scene preview is user-opened and permission-gated.
 - Phone network transport status.
