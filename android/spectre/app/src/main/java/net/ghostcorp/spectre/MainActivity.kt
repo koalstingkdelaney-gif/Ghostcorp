@@ -15,6 +15,9 @@ import android.os.Bundle
 import android.os.Looper
 import android.speech.RecognizerIntent
 import android.widget.Toast
+import org.json.JSONArray
+import java.io.ByteArrayOutputStream
+import java.nio.charset.StandardCharsets
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,6 +69,12 @@ class MainActivity : ComponentActivity() {
         } else {
             locationStatus = "Location permission denied. No location was collected."
         }
+    }
+    private val exportNotesLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) exportLocalNotes(uri)
+    }
+    private val importNotesLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importLocalNotes(uri)
     }
     private val voiceNoteLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
@@ -136,7 +145,9 @@ class MainActivity : ComponentActivity() {
                     onDeleteNotes = {
                         voiceNotes = emptyList()
                         LocalNoteStore.clear(this@MainActivity)
-                    }
+                    },
+                    onExportNotes = { exportNotesLauncher.launch("ghostcorp-spectre-notes.json") },
+                    onImportNotes = { importNotesLauncher.launch(arrayOf("application/json", "text/json")) }
                 )
             }
         }
@@ -216,6 +227,47 @@ class MainActivity : ComponentActivity() {
             "%s: %.5f, %.5f • %s • kept on this phone",
             source, location.latitude, location.longitude, accuracy
         )
+    }
+
+    private fun exportLocalNotes(uri: Uri) {
+        try {
+            val json = JSONArray()
+            voiceNotes.take(100).forEach { json.put(it.take(4000)) }
+            val bytes = json.toString(2).toByteArray(StandardCharsets.UTF_8)
+            contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                ?: throw IllegalStateException("Could not open the selected export destination")
+            Toast.makeText(this, "Encrypted local notes exported as a user-controlled JSON file", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            Toast.makeText(this, "Note export failed: " + (error.message ?: "file error"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun importLocalNotes(uri: Uri) {
+        try {
+            val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 1_000_000) throw IllegalArgumentException("Import file exceeds 1 MB")
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            } ?: throw IllegalStateException("Could not open the selected import file")
+            val json = JSONArray(String(bytes, StandardCharsets.UTF_8))
+            if (json.length() > 1000) throw IllegalArgumentException("Import contains too many entries")
+            val imported = (0 until json.length()).mapNotNull { index ->
+                (json.opt(index) as? String)?.trim()?.takeIf { it.isNotBlank() }?.take(4000)
+            }
+            voiceNotes = (imported + voiceNotes).distinct().take(100)
+            LocalNoteStore.save(this, voiceNotes)
+            Toast.makeText(this, "Notes imported and encrypted on this device", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            Toast.makeText(this, "Note import failed: " + (error.message ?: "invalid JSON"), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun startVoiceNote() {
@@ -337,7 +389,8 @@ private fun SpectreApp(
     apiBaseUrl: String, deviceStatus: String, deviceEnrolled: Boolean, deviceBusy: Boolean,
     onApiBaseUrlChange: (String) -> Unit, onEnrollDevice: (String, Boolean) -> Unit,
     onDeviceHeartbeat: () -> Unit, onRemoveDevice: () -> Unit,
-    onSaveNote: (String) -> Unit, onDeleteNotes: () -> Unit
+    onSaveNote: (String) -> Unit, onDeleteNotes: () -> Unit,
+    onExportNotes: () -> Unit, onImportNotes: () -> Unit
 ) {
     var selected by remember { mutableStateOf(Module.HOME) }
     Scaffold(
@@ -366,7 +419,7 @@ private fun SpectreApp(
             Text("OWNER APP PREVIEW • ANDROID", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
             when (selected) {
                 Module.HOME -> HomeScreen(network, onOwnerSignIn)
-                Module.JARVIS -> JarvisScreen(notes, onVoiceNote, onSaveNote, onDeleteNotes, onOpenLocalChat)
+                Module.JARVIS -> JarvisScreen(notes, onVoiceNote, onSaveNote, onDeleteNotes, onExportNotes, onImportNotes, onOpenLocalChat)
                 Module.MAPS -> MapsScreen(locationStatus, onRequestLocation, onOpenVrWorld)
                 Module.RADAR -> RadarScreen(locationStatus, onRequestLocation, onOpenScanner)
                 Module.HIVE -> HiveScreen()
@@ -443,7 +496,7 @@ private fun HomeScreen(network: String, onOwnerSignIn: () -> Unit) {
 }
 
 @Composable
-private fun JarvisScreen(notes: List<String>, onVoiceNote: () -> Unit, onSaveNote: (String) -> Unit, onDeleteNotes: () -> Unit, onOpenLocalChat: () -> Unit) {
+private fun JarvisScreen(notes: List<String>, onVoiceNote: () -> Unit, onSaveNote: (String) -> Unit, onDeleteNotes: () -> Unit, onExportNotes: () -> Unit, onImportNotes: () -> Unit, onOpenLocalChat: () -> Unit) {
     var draft by remember { mutableStateOf("") }
     SectionCard("Jarvis assistant", "Backend conversation: not connected\nLive voice conversation: not connected\nVoice-note transcription: device speech-recognition service") {
         Text("Dictation is handled by the speech service installed on Android; Spectre saves the returned transcript, not the raw audio. Provider privacy and offline behavior vary. The app does not invent Jarvis replies. Secure owner authentication and a real conversation API must be connected before messages can reach Jarvis.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
@@ -457,13 +510,21 @@ private fun JarvisScreen(notes: List<String>, onVoiceNote: () -> Unit, onSaveNot
         }
     }
     SectionCard("Local notes (${notes.size})", "Notes remain on this phone and are not synced to Jarvis yet.") {
-        if (notes.isEmpty()) Text("No saved notes yet.", color = Color.LightGray)
+        if (notes.isEmpty()) {
+            Text("No saved notes yet.", color = Color.LightGray)
+            OutlinedButton(onClick = onImportNotes) { Text("Import JSON notes") }
+        }
         else {
             notes.take(20).forEachIndexed { index, note ->
                 Text("${index + 1}. $note", color = Color.White)
                 HorizontalDivider(color = Color(0xFF354354))
             }
             Text("Showing the latest 20 notes. Up to 100 are retained.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onExportNotes) { Text("Export JSON") }
+                OutlinedButton(onClick = onImportNotes) { Text("Import JSON") }
+            }
+            Text("Exported JSON is plaintext. Keep the file private; imported notes are encrypted again on this device.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = onDeleteNotes) { Text("Delete all local notes", color = Color(0xFFFFA6A6)) }
         }
     }
