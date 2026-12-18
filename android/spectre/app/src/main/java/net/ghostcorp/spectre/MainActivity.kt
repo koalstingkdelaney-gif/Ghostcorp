@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
                     onVoiceNote = { startVoiceNote() },
                     onOpenScanner = { openExternal(SCANNER_DIRECTORY) },
                     onOwnerSignIn = { openExternal("$OWNER_PORTAL/auth/github/start") },
+                    onOpenLocalChat = { openExternal("https://ghostcorpnet.com/vr/chat.html") },
                     onSaveNote = { note ->
                         voiceNotes = (listOf(note.trim()) + voiceNotes).take(100)
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -110,7 +111,7 @@ class MainActivity : ComponentActivity() {
 private fun SpectreApp(
     network: String, cameraGranted: Boolean, notes: List<String>,
     onRequestCamera: () -> Unit, onVoiceNote: () -> Unit,
-    onOpenScanner: () -> Unit, onOwnerSignIn: () -> Unit,
+    onOpenScanner: () -> Unit, onOwnerSignIn: () -> Unit, onOpenLocalChat: () -> Unit,
     onSaveNote: (String) -> Unit, onDeleteNotes: () -> Unit
 ) {
     var selected by remember { mutableStateOf(Module.HOME) }
@@ -140,7 +141,7 @@ private fun SpectreApp(
             Text("PRIVATE OWNER WORKSPACE • ANDROID", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
             when (selected) {
                 Module.HOME -> HomeScreen(network, onOwnerSignIn)
-                Module.JARVIS -> JarvisScreen(notes, onVoiceNote, onSaveNote, onDeleteNotes)
+                Module.JARVIS -> JarvisScreen(notes, onVoiceNote, onSaveNote, onDeleteNotes, onOpenLocalChat)
                 Module.MAPS -> MapsScreen()
                 Module.RADAR -> RadarScreen(onOpenScanner)
                 Module.HIVE -> HiveScreen()
@@ -164,10 +165,12 @@ private fun HomeScreen(network: String, onOwnerSignIn: () -> Unit) {
 }
 
 @Composable
-private fun JarvisScreen(notes: List<String>, onVoiceNote: () -> Unit, onSaveNote: (String) -> Unit, onDeleteNotes: () -> Unit) {
+private fun JarvisScreen(notes: List<String>, onVoiceNote: () -> Unit, onSaveNote: (String) -> Unit, onDeleteNotes: () -> Unit, onOpenLocalChat: () -> Unit) {
     var draft by remember { mutableStateOf("") }
     SectionCard("Jarvis assistant", "Backend conversation: not connected\nLive voice conversation: not connected\nVoice-note transcription: device speech-recognition service") {
         Text("The app does not invent Jarvis replies. Secure owner authentication and a real conversation API must be connected before messages can reach Jarvis.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = onOpenLocalChat) { Text("Open existing on-device AI chat in browser") }
+        Text("This opens the existing WebGPU chat page. It runs separately in the browser and is not yet linked to private business data or native app sessions.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.fillMaxWidth(),
             label = { Text("Private note or task draft") }, placeholder = { Text("Write something to keep on this device") }, minLines = 2)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
