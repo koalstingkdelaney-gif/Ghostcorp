@@ -205,7 +205,7 @@ class MainActivity : ComponentActivity() {
     private fun startVoiceNote() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Record a GhostCorp voice note")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Dictate a GhostCorp voice note")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
         try { voiceNoteLauncher.launch(intent) }
@@ -430,14 +430,14 @@ private fun HomeScreen(network: String, onOwnerSignIn: () -> Unit) {
 private fun JarvisScreen(notes: List<String>, onVoiceNote: () -> Unit, onSaveNote: (String) -> Unit, onDeleteNotes: () -> Unit, onOpenLocalChat: () -> Unit) {
     var draft by remember { mutableStateOf("") }
     SectionCard("Jarvis assistant", "Backend conversation: not connected\nLive voice conversation: not connected\nVoice-note transcription: device speech-recognition service") {
-        Text("The app does not invent Jarvis replies. Secure owner authentication and a real conversation API must be connected before messages can reach Jarvis.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
+        Text("Dictation is handled by the speech service installed on Android; Spectre saves the returned transcript, not the raw audio. Provider privacy and offline behavior vary. The app does not invent Jarvis replies. Secure owner authentication and a real conversation API must be connected before messages can reach Jarvis.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onOpenLocalChat) { Text("Open existing on-device AI chat in browser") }
         Text("This opens a separate small local starter model, not the Jarvis backend. It requires HTTPS and WebGPU, downloads roughly 580 MB plus runtime files, and mobile support on this phone is not yet verified. It has no private business-data access or tools.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(value = draft, onValueChange = { if (it.length <= 4000) draft = it }, modifier = Modifier.fillMaxWidth(),
             label = { Text("Private note or task draft") }, placeholder = { Text("Write something to keep on this device") }, minLines = 2)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { if (draft.isNotBlank()) { onSaveNote(draft); draft = "" } }, enabled = draft.isNotBlank()) { Text("Save locally") }
-            OutlinedButton(onClick = onVoiceNote) { Text("Record voice note") }
+            OutlinedButton(onClick = onVoiceNote) { Text("Dictate voice note") }
         }
     }
     SectionCard("Local notes (${notes.size})", "Notes remain on this phone and are not synced to Jarvis yet.") {
