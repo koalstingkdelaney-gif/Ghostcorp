@@ -1,34 +1,44 @@
-# GhostCorp Spectre Android delivery plan
+# Spectre Android roadmap
 
-## Status
-**Private preview foundation expanded; APK build and installation not yet verified.** The app is not yet connected to the production backend, owner admin dashboard, or website release feed. No signed production APK exists.
+## Current foundation
 
-## Private access status\n- App now displays a private-preview gate and links to the existing GhostCorp GitHub owner sign-in entry point.\n- This is not yet app authentication: web OAuth does not automatically create an Android app session. The app remains locked from GhostCorp services until a backend app-session exchange is implemented and verified.\n- Public release remains disabled by policy. A CI build or Git tag must never publish publicly by itself.\n- A 100-capability expansion catalogue is maintained in `docs/SPECTRE-100-CAPABILITY-CATALOGUE.md`; its entries are backlog items, not completed features.\n\n## Existing integration points
-- Backend: `koalstingkdelaney-gif/Ghostcorp` (FastAPI, owner-authenticated API patterns).
-- Website/admin: `koalstingkdelaney-gif/ghostcorpnet-site` (existing admin-app and GitHub Pages deployment).
-- Tool lifecycle: `docs/TOOL-TELEMETRY.md` defines metadata-only lifecycle events; it does not yet provide a live receiver.
+- Native Android Kotlin/Compose project with CameraX visible-scene preview.
+- Runtime camera permission; no background camera use or frame uploads.
+- Current phone network transport display.
+- Clear limitation notice: no Wi-Fi CSI sensing or through-wall imaging.
+- Private preview UI and website owner-sign-in entry point.
+- The website's GitHub OAuth browser session does not authenticate the native
+  app. App-bound device authorization is not implemented.
+- Android APK build/install has not yet been verified by a successful CI run.
 
-## Delivery phases
-1. **Android build foundation (this change):** native project, CameraX preview, current network status, CI artifact build.
-2. **Secure enrollment:** one-time enrollment, installation-scoped revocable credential, TLS-only API calls, owner-visible device inventory.
-3. **Backend integration:** device registration, heartbeat, bounded sensor events, app release metadata, audit trail and owner-only query endpoints. Reuse the existing owner authorization and store patterns; do not reuse the global admin token as an app credential.
-4. **Admin/website integration:** admin-only Spectre page, release metadata, APK checksum/signature display, update availability. Website never silently installs packages.
-5. **Motion detection:** on-device visible-scene frame analysis, opt-in event reporting, clear camera indicator and local processing by default.
-6. **Radio sensing research:** test actual chipset/driver support for CSI before implementing a reader. No claim of through-wall imaging without measured evidence.
+## Publication control contract
 
-## Security and privacy
-- Camera access only after Android runtime permission.
-- No background camera operation in the prototype.
-- No collection of images or frames to a server.
-- Do not enumerate networks or devices without authorization.
-- Device IDs should be pseudonymous; avoid collecting precise location by default.
-- App updates must use signed APKs, checksum verification and Android's user-approved package installer.
-- Never place owner/admin secrets in the APK or public website.
+The app must expose one mutually exclusive owner action based on a canonical
+backend state: PRIVATE shows Publish; PUBLISHED shows Unpublish. Successful
+publication updates the website from that same server-side record. Successful
+unpublication hides the public listing/download route and restores Publish.
+The app must wait for a confirmed API response before changing its displayed
+state. Publication is disabled until app authentication, signed release
+verification, server persistence, audit logging, website consumption, and
+security tests are complete. See SPECTRE-PRIVATE-RELEASE-POLICY.md.
 
-## Acceptance criteria before calling it operational
-- CI produces an installable APK and artifact is downloaded and installed on the target Android phone.
-- Production release is signed with a protected signing key; key is never committed.
-- Enrollment/revocation and event ingestion tests pass.
-- Owner dashboard shows only enrolled devices and truthful last-seen state.
-- Website release metadata points to the exact signed artifact and checksum.
-- Android update flow displays release notes and requires Android installation approval.
+## Capability catalogue
+
+The 100-item capability catalogue is a prioritized backlog, not a list of
+implemented capabilities. Each capability must be decomposed into an issue
+with owner, purpose, data collected, permissions, dependencies, tests,
+acceptance criteria, failure mode, cost, and status.
+
+## Next implementation sequence
+
+1. Device authorization and app-bound credentials.
+2. Canonical private/public release state and owner-only publish/unpublish API.
+3. Website release visibility driven by that API.
+4. Signed APK release pipeline and owner-approved Android update flow.
+5. Device inventory for explicitly enrolled/authorized nodes.
+6. On-device visible-scene motion detection, opt-in event reporting, and
+   privacy controls.
+7. Expand the remaining capability backlog in independently testable slices.
+
+Unavailable hardware/API capabilities remain BLOCKED. Do not simulate radio
+sensing, device discovery, or completed integrations.
