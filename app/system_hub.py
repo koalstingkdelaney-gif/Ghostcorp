@@ -45,6 +45,14 @@ class SystemHub:
         )
         """)
         self.conn.execute("CREATE INDEX IF NOT EXISTS idx_system_hub_seen ON system_hub_installations(last_seen_at)")
+        self.conn.execute("""
+        CREATE TABLE IF NOT EXISTS system_hub_pairing_codes (
+            code_hash TEXT PRIMARY KEY,
+            created_at INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL,
+            used_at INTEGER
+        )
+        """)
         self.conn.commit()
 
     def register(self, *, display_name: str, platform: str, app_version: str,
@@ -70,6 +78,69 @@ class SystemHub:
         return {"installation_id": installation_id, "installation_token": token,
                 "created_at": now, "channel": channel,
                 "note": "Save this token securely. It is returned only once."}
+
+    def create_pairing_code(self, ttl_seconds: int = 300) -> dict:
+        """Create a short-lived, one-use code for an owner-approved app enrollment."""
+        ttl = max(60, min(int(ttl_seconds), 600))
+        now = _now()
+        code = secrets.token_urlsafe(32)
+        self.conn.execute(
+            "DELETE FROM system_hub_pairing_codes WHERE expires_at < ? OR (used_at IS NOT NULL AND used_at < ?)",
+            (now, now - 3600),
+        )
+        self.conn.execute(
+            "INSERT INTO system_hub_pairing_codes (code_hash,created_at,expires_at,used_at) VALUES (?,?,?,NULL)",
+            (_hash(code), now, now + ttl),
+        )
+        self.conn.commit()
+        return {"pairing_code": code, "created_at": now, "expires_at": now + ttl,
+                "note": "One-use code. Share only with the device being enrolled."}
+
+    def register_with_pairing_code(self, *, pairing_code: str, display_name: str,
+                                   platform: str, app_version: str, consent: bool,
+                                   channel: str = "stable") -> dict:
+        """Atomically consume a one-use pairing code and create a scoped installation."""
+        if consent is not True:
+            raise ValueError("explicit telemetry consent is required")
+        if platform not in {"web", "windows", "macos", "linux", "android", "ios"}:
+            raise ValueError("unsupported platform")
+        if channel not in {"stable", "beta"}:
+            raise ValueError("unsupported channel")
+        if not isinstance(pairing_code, str) or not pairing_code.strip():
+            raise PermissionError("pairing code is invalid or expired")
+
+        now = _now()
+        installation_id = "gch_" + uuid.uuid4().hex
+        token = secrets.token_urlsafe(32)
+        try:
+            self.conn.execute("BEGIN IMMEDIATE")
+            row = self.conn.execute(
+                "SELECT expires_at,used_at FROM system_hub_pairing_codes WHERE code_hash=?",
+                (_hash(pairing_code.strip()),),
+            ).fetchone()
+            if not row or row["used_at"] is not None or row["expires_at"] <= now:
+                self.conn.rollback()
+                raise PermissionError("pairing code is invalid, expired or already used")
+            self.conn.execute(
+                "UPDATE system_hub_pairing_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL",
+                (now, _hash(pairing_code.strip())),
+            )
+            self.conn.execute(
+                """INSERT INTO system_hub_installations
+                (installation_id,token_hash,display_name,platform,app_version,channel,
+                 consented_at,created_at,last_seen_at,reported_state)
+                VALUES (?,?,?,?,?,?,?,?,?,'active')""",
+                (installation_id, _hash(token), display_name.strip()[:80] or "My device",
+                 platform, app_version[:40], channel, now, now, now),
+            )
+            self.conn.commit()
+        except Exception:
+            if self.conn.in_transaction:
+                self.conn.rollback()
+            raise
+        return {"installation_id": installation_id, "installation_token": token,
+                "created_at": now, "channel": channel,
+                "note": "Installation credential is returned once. Store it securely."}
 
     def _authorized(self, installation_id: str, token: str):
         row = self.conn.execute(

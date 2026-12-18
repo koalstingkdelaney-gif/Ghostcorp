@@ -56,3 +56,15 @@ A native desktop auto-updater is not included in this phase. Native installers r
 ## Advice endpoint follow-up
 
 A consent-required, stateless API for suggestions from browser-supplied connectivity, browser storage and latency observations exists locally. It does not optimize or inspect the device and the website has not been wired to it. See `docs/MESHTASTIC-AND-OPTIMIZER.md` for privacy, limitations and testing.
+
+
+## Native Android owner-approved enrollment
+
+The Spectre native client must not reuse the website's browser OAuth cookie as an app credential. The Android pairing flow uses two separate steps:
+
+1. An authenticated owner creates a one-use pairing code with `POST /api/system-hub/pairing-codes`. The route requires the existing federation-admin dependency and respects the global pause gate. The response includes the plaintext code once and an expiry timestamp; only its SHA-256 hash is stored.
+2. The owner enters that code in the Android app. The app submits explicit consent and installation metadata to `POST /api/system-hub/installations/enroll`. The backend atomically consumes the code and returns a random, installation-scoped token once.
+
+Pairing codes expire after 60–600 seconds (default 300), cannot be reused, and are consumed in a SQLite immediate transaction to prevent concurrent double enrollment. The installation token is stored only as a hash on the server. Heartbeats and self-removal continue to require the per-install token; owner fleet inventory and revocation remain admin-only.
+
+The enrollment endpoint does not grant owner/admin permissions and must not be used as a substitute for user authentication to business data. The Android client still needs secure local credential storage (Android Keystore), HTTPS endpoint configuration, explicit consent UI, enrollment/heartbeat/revocation tests, and deployed-backend verification before the app can be called connected. These endpoints are source code, not evidence of a deployed enrollment service.
