@@ -6,6 +6,9 @@ on:
   pull_request:
     paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
   workflow_dispatch:
+concurrency:
+  group: spectre-android-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
