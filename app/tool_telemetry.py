@@ -79,6 +79,10 @@ class ToolTelemetry:
         conn.execute("PRAGMA busy_timeout=15000")
         try:
             yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             conn.close()
 
@@ -202,7 +206,21 @@ class ToolTelemetry:
                                  "platform": platform}, separators=(",", ":"))),
                 )
             except sqlite3.IntegrityError:
-                return {"accepted": True, "duplicate": True, "event_id": str(event_id)}
+                existing = conn.execute(
+                    """SELECT event_type,tool_id,installation_id,origin,status,run_id,
+                              occurred_at,metadata_json
+                       FROM tool_telemetry_events WHERE event_id=?""",
+                    (str(event_id),),
+                ).fetchone()
+                expected = (
+                    event_type, tool_id, installation_id, origin, status, run_id,
+                    occurred_at,
+                    json.dumps({"tool_version": tool_version, "duration_ms": duration,
+                                "platform": platform}, separators=(",", ":")),
+                )
+                if existing and tuple(existing) == expected:
+                    return {"accepted": True, "duplicate": True, "event_id": str(event_id)}
+                raise TelemetryPolicyError("event_id conflicts with an existing event")
         return {"accepted": True, "duplicate": False, "event_id": str(event_id)}
 
     def summary(self, limit: int = 200) -> dict:
