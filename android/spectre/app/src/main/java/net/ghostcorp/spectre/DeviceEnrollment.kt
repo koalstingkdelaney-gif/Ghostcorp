@@ -162,6 +162,7 @@ internal object SystemHubClient {
     ): JSONObject {
         val connection = (URL(baseUrl + path).openConnection() as HttpsURLConnection).apply {
             requestMethod = method
+            instanceFollowRedirects = false
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/json")
