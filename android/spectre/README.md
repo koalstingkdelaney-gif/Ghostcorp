@@ -10,6 +10,7 @@ Native Android client for the GhostCorp owner workspace.
 - Existing GhostCorp VR world handoff.
 - Public Fayette County scanner-directory handoff; audio playback remains on the provider's page and is not represented as an in-app feed integration.
 - CameraX visible-scene preview only after the user opens Camera and grants permission; camera use is stopped when leaving the Camera screen.
+- User-triggered one-time foreground location in Maps and Radar, with Android permission prompts. Coordinates remain in app memory only and are not uploaded or persisted. No background location access.
 - Owner-approved System Hub enrollment client: HTTPS-only backend origin, one-use pairing code, explicit consent, Android Keystore AES-GCM credential storage, manual heartbeat and self-removal. No background heartbeat.
 - Honest connection states: live Jarvis service, native map tiles, satellite imagery, incident ingestion and agent workers are not connected until the corresponding backend/providers are configured and verified.
 - No background camera/microphone capture, face recognition, through-wall imaging, Wi-Fi CSI sensing, device enumeration or unsolicited telemetry.
@@ -42,6 +43,6 @@ Pairing codes expire after 60–600 seconds and cannot be reused. The installati
 
 ## Privacy and reliability
 
-Local notes are encrypted at rest with an Android Keystore AES-GCM key and can be deleted. Voice recognition is delegated to the speech-recognition service installed on Android; availability and offline behavior depend on that service. The app does not upload notes in this build. Camera use is visible and user-triggered. Installation credentials are encrypted at rest using Android Keystore and sent only over HTTPS with redirects disabled.
+Local notes are encrypted at rest with an Android Keystore AES-GCM key and can be deleted. Voice recognition is delegated to the speech-recognition service installed on Android; availability and offline behavior depend on that service. The app does not upload notes in this build. Camera use and location access are visible and user-triggered. Location is not sent to the backend or saved by this build. Installation credentials are encrypted at rest using Android Keystore and sent only over HTTPS with redirects disabled.
 
 Never embed owner tokens, provider credentials or signing keys in the APK or repository. Never download or execute an unsigned or unverified APK.
