@@ -82,8 +82,10 @@ def test_rejects_tampering_stale_signature_and_scope_mismatch(tmp_path):
     with pytest.raises(TelemetryPolicyError, match="timestamp"):
         telemetry.ingest(event, token=token, timestamp=str(int(time.time()) - 900),
                          signature=signature)
+    wrong_token_event, wrong_timestamp, wrong_signature = signed_event("wrong-token")
     with pytest.raises(TelemetryPolicyError, match="scope"):
-        telemetry.ingest(event, token="wrong-token", timestamp=timestamp, signature=signature)
+        telemetry.ingest(wrong_token_event, token="wrong-token",
+                         timestamp=wrong_timestamp, signature=wrong_signature)
 
 
 def test_revocation_blocks_future_events(tmp_path):
