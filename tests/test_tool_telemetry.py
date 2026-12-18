@@ -1,0 +1,102 @@
+import hashlib
+import hmac
+import json
+import time
+import uuid
+
+import pytest
+
+from app.tool_telemetry import TelemetryPolicyError, ToolTelemetry
+
+
+def signed_event(token, **overrides):
+    event = {
+        "schema_version": 1,
+        "event_id": str(uuid.uuid4()),
+        "event_type": "tool.run.completed",
+        "occurred_at": "2026-12-18T12:00:00+00:00",
+        "tool_id": "ghostcorp.sample",
+        "tool_version": "1.0.0",
+        "installation_id": "install-001",
+        "origin": "owner",
+        "status": "success",
+        "run_id": "run-001",
+        "duration_ms": 123,
+        "platform": "android",
+    }
+    event.update(overrides)
+    timestamp = str(int(time.time()))
+    body = json.dumps(event, separators=(",", ":"), sort_keys=True).encode()
+    signature = hmac.new(token.encode(), timestamp.encode() + b"." + body,
+                         hashlib.sha256).hexdigest()
+    return event, timestamp, signature
+
+
+def test_issue_store_hash_and_accept_signed_metadata_event(tmp_path):
+    telemetry = ToolTelemetry(str(tmp_path / "events.db"))
+    issued = telemetry.issue_token("ghostcorp.sample", "install-001")
+    token = issued["token"]
+    stored = telemetry._connect().execute(
+        "SELECT token_hash FROM tool_telemetry_tokens"
+    ).fetchone()[0]
+    assert stored == hashlib.sha256(token.encode()).hexdigest()
+    event, timestamp, signature = signed_event(token)
+    result = telemetry.ingest(event, token=token, timestamp=timestamp, signature=signature)
+    assert result["accepted"] is True
+    assert result["duplicate"] is False
+    assert telemetry.summary()["events_returned"] == 1
+
+
+def test_duplicate_event_is_idempotent(tmp_path):
+    telemetry = ToolTelemetry(str(tmp_path / "events.db"))
+    token = telemetry.issue_token("ghostcorp.sample", "install-001")["token"]
+    event, timestamp, signature = signed_event(token)
+    assert telemetry.ingest(event, token=token, timestamp=timestamp, signature=signature)["duplicate"] is False
+    assert telemetry.ingest(event, token=token, timestamp=timestamp, signature=signature)["duplicate"] is True
+    assert telemetry.summary()["events_returned"] == 1
+
+
+@pytest.mark.parametrize("change", [
+    {"origin": "unknown"},
+    {"event_type": "admin.payment.sent"},
+    {"schema_version": 2},
+    {"secret": "should-not-be-accepted"},
+    {"duration_ms": -1},
+])
+def test_rejects_invalid_or_unapproved_event_fields(tmp_path, change):
+    telemetry = ToolTelemetry(str(tmp_path / "events.db"))
+    token = telemetry.issue_token("ghostcorp.sample", "install-001")["token"]
+    event, timestamp, signature = signed_event(token, **change)
+    with pytest.raises(TelemetryPolicyError):
+        telemetry.ingest(event, token=token, timestamp=timestamp, signature=signature)
+
+
+def test_rejects_tampering_stale_signature_and_scope_mismatch(tmp_path):
+    telemetry = ToolTelemetry(str(tmp_path / "events.db"))
+    token = telemetry.issue_token("ghostcorp.sample", "install-001")["token"]
+    event, timestamp, signature = signed_event(token)
+    changed = dict(event, status="failure")
+    with pytest.raises(TelemetryPolicyError, match="signature"):
+        telemetry.ingest(changed, token=token, timestamp=timestamp, signature=signature)
+    with pytest.raises(TelemetryPolicyError, match="timestamp"):
+        telemetry.ingest(event, token=token, timestamp=str(int(time.time()) - 900),
+                         signature=signature)
+    with pytest.raises(TelemetryPolicyError, match="scope"):
+        telemetry.ingest(event, token="wrong-token", timestamp=timestamp, signature=signature)
+
+
+def test_revocation_blocks_future_events(tmp_path):
+    telemetry = ToolTelemetry(str(tmp_path / "events.db"))
+    token = telemetry.issue_token("ghostcorp.sample", "install-001")["token"]
+    event, timestamp, signature = signed_event(token)
+    assert telemetry.revoke_token("ghostcorp.sample", "install-001")
+    with pytest.raises(TelemetryPolicyError, match="revoked"):
+        telemetry.ingest(event, token=token, timestamp=timestamp, signature=signature)
+
+
+def test_summary_never_exposes_tokens(tmp_path):
+    telemetry = ToolTelemetry(str(tmp_path / "events.db"))
+    token = telemetry.issue_token("ghostcorp.sample", "install-001")["token"]
+    result = telemetry.summary()
+    assert token not in json.dumps(result)
+    assert result["installations"][0]["token_hash"] if "token_hash" in result["installations"][0] else True
