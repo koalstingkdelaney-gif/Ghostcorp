@@ -25,6 +25,10 @@ on:
       - "requirements-dev.txt"
       - "Dockerfile"
       - ".dockerignore"
+      - "docs/IDEA-TO-PRODUCTION.md"
+      - "CONTRIBUTING.md"
+      - "README.md"
+      - ".github/ISSUE_TEMPLATE/**"
       - ".github/workflows/tests.yml"
   schedule:
     - cron: "41 5 * * 1"
