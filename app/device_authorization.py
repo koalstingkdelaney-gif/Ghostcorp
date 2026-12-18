@@ -91,6 +91,7 @@ class DeviceAuthorization:
     def poll(self, device_code: str) -> dict:
         now = int(time.time())
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
                 """SELECT device_code_hash,expires_at,status,device_name,approved_by
                    FROM app_device_codes WHERE device_code_hash=?""",
