@@ -2,12 +2,11 @@ name: Spectre Android APK
 on:
   push:
     branches: [main]
+    tags: ['spectre-v*']
     paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
   pull_request:
     paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
   workflow_dispatch:
-  push:
-    tags: ['spectre-v*']
 permissions:
   contents: read
 jobs:
