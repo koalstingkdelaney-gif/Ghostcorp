@@ -535,3 +535,12 @@ freshly rerun or independently reverified in this update.
 - Current limitations: browser edition cannot inspect hardware temperatures, GPU utilization, OS processes, startup apps, drivers, fan curves or power plans. A signed native desktop companion is still planned. Device enrollment and fleet reporting require the backend to be deployed and reachable at the same origin/API route.
 - Verification: source and tests are committed to feature branches and awaiting pull-request CI. Tests have not yet been run in this authoring environment. No production deployment, live installation, live device heartbeat, or automatic update has been verified.
 - Security boundary: installation telemetry is opt-in and limited to installation metadata and active/idle heartbeats. Owner fleet endpoints use the existing owner-admin gate. Credentials are never returned again after enrollment; the user can remove their own record.
+
+
+## AI four-pillar foundation (2026-12-18)
+
+- **IN REVIEW:** added deterministic, bounded context selection in `app/context_compaction.py`. It retains pinned messages, prefers recent context, enforces size/count budgets, and reports an omitted-content fingerprint. It does not delete or rewrite durable source records and does not call a model.
+- Added `tests/test_context_compaction.py` for pinned-context safety, deterministic output, bounds, and UTF-8 token estimation. CI has not yet run on this branch.
+- Added `docs/AI-FOUR-PILLARS.md` to map the four capabilities to existing components and explicit implementation gates.
+- Sub-agent orchestration, efficiency telemetry/admission control, and the AI factory remain **PARTIAL/PLANNED**: existing queue, lifecycle, worker, optimizer, sandbox, workspace, and quarantine foundations are not equivalent to a deployed autonomous fleet or unattended factory.
+- No production model request is wired to compaction. No new worker, host, paid provider, deployment, or external side effect was enabled. $0 pre-revenue spend policy remains unchanged.
