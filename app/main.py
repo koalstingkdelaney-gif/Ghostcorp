@@ -1502,6 +1502,7 @@ def owner_action_center():
         "product_drafts": {"items": product_pipeline.list("ALL", 100)},
         "dream_artifacts": {"items": agent_lifecycle.artifacts("AWAITING_REVIEW", 100)},
         "artifacts": artifact_quarantine.list(100),
+        "telemetry": tool_telemetry.summary(100),
         "capability_status": {
             "owner_email_sign_in": owner_auth.configured(),
             "live_workers": False,
@@ -1702,3 +1703,66 @@ app.include_router(build_collection_trigger_router(collection_trigger_credential
 from .system_optimizer import build_optimizer_router
 
 app.include_router(build_optimizer_router())
+
+
+# Consent-scoped tool telemetry receiver. Events are records only: they never
+# enqueue tasks, authorize agents, trigger payments, or change release state.
+from .tool_telemetry import ToolTelemetry, TelemetryPolicyError
+
+tool_telemetry = ToolTelemetry(settings.db_path)
+
+
+class ToolTelemetryCredentialIn(BaseModel):
+    tool_id: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z0-9._:-]+$")
+    installation_id: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z0-9._:-]+$")
+
+
+@app.post("/api/telemetry/installations/issue",
+          dependencies=[Depends(require_federation_admin)])
+def telemetry_issue_installation(payload: ToolTelemetryCredentialIn):
+    """Issue a one-time scoped token after explicit owner authorization."""
+    guard_mutation()
+    try:
+        issued = tool_telemetry.issue_token(payload.tool_id, payload.installation_id)
+        store.log("federation_admin", "telemetry_token_issued",
+                  payload.tool_id + ":" + payload.installation_id)
+        return issued
+    except (ValueError, __import__("sqlite3").IntegrityError) as exc:
+        raise HTTPException(409, "telemetry credential already exists or input is invalid") from exc
+
+
+@app.post("/api/telemetry/events")
+def telemetry_ingest_event(payload: dict, authorization: str = Header(default=""),
+                           x_ghostcorp_timestamp: str = Header(default=""),
+                           x_ghostcorp_signature: str = Header(default="")):
+    """Accept only signed, bounded, schema-v1 operational metadata events."""
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(401, "scoped telemetry bearer token required")
+    try:
+        return tool_telemetry.ingest(
+            payload, token=token, timestamp=x_ghostcorp_timestamp,
+            signature=x_ghostcorp_signature,
+        )
+    except TelemetryPolicyError as exc:
+        raise HTTPException(401 if "credential" in str(exc) or "signature" in str(exc)
+                            or "timestamp" in str(exc) else 422, str(exc)) from exc
+
+
+@app.get("/api/telemetry/summary",
+         dependencies=[Depends(require_federation_admin)])
+def telemetry_summary(limit: int = 200):
+    return tool_telemetry.summary(limit)
+
+
+@app.post("/api/telemetry/installations/revoke",
+          dependencies=[Depends(require_federation_admin)])
+def telemetry_revoke_installation(payload: ToolTelemetryCredentialIn):
+    guard_mutation()
+    revoked = tool_telemetry.revoke_token(payload.tool_id, payload.installation_id)
+    if not revoked:
+        raise HTTPException(404, "active telemetry installation not found")
+    store.log("federation_admin", "telemetry_token_revoked",
+              payload.tool_id + ":" + payload.installation_id)
+    return {"revoked": True, "tool_id": payload.tool_id,
+            "installation_id": payload.installation_id}
