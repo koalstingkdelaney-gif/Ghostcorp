@@ -29,7 +29,7 @@ GitHub Actions builds a private debug APK artifact. A successful debug build is 
 3. In the app's Device tab, enter the backend's HTTPS origin and the one-use code, then explicitly consent.
 4. The app exchanges the code at `POST /api/system-hub/installations/enroll`, stores the returned per-installation token encrypted with Android Keystore, and offers manual heartbeat/removal controls.
 
-Pairing codes expire after 60–600 seconds and cannot be reused. The installation token grants only heartbeat and self-removal, not owner/admin access or access to business data. No background heartbeat is sent. The owner-facing pairing-code creation UI and live deployed-backend verification remain outstanding.
+Pairing codes expire after 60–600 seconds and cannot be reused. The installation token grants only heartbeat and self-removal, not owner/admin access or access to business data. No background heartbeat is sent. The owner pairing page source is in the website repository at `/device-pairing.html`; its live route, owner OAuth session and HTTPS API proxy still require deployment verification. Pairing-code revocation and live end-to-end enrollment tests remain outstanding.
 
 ## Integration roadmap
 
