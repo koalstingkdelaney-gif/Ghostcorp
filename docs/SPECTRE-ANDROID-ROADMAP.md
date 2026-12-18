@@ -26,6 +26,13 @@
 - Live incident analysis, shared knowledge graph and agent execution.
 - Production signing, signed update manifest and verified update lifecycle.
 
+## Native device enrollment progress
+
+- **Backend source implemented:** owner-admin-only `POST /api/system-hub/pairing-codes` issues a high-entropy, one-use pairing code with a bounded 60–600 second lifetime.
+- **Backend source implemented:** `POST /api/system-hub/installations/enroll` atomically consumes the code and issues an installation-scoped credential once. Only a SHA-256 hash of the code and installation token is persisted.
+- **Backend tests:** the pairing-code, consent, expiry, replay-protection, and enrollment tests passed in GitHub Actions at commit `e3dee701d7a7a7a1c9fa91ee9481ea236acfce9d`; the API route and backend container checks passed at commit `6f763032edee93faba80a27f3ebe3df36accb70a`.
+- **Still not complete:** Android pairing-code entry, configurable verified HTTPS API origin, Android Keystore-backed token storage, native heartbeat/revocation UI, and live deployed-backend verification.
+
 ## Security and publication contract
 
 The website's browser OAuth session does not authenticate the native app. Backend System Hub registration is currently behind the server mutation gate; do not call it from the APK without a short-lived owner-approved enrollment exchange. Credentials must be installation-scoped, revocable, stored in Android Keystore-backed storage, and never embedded in source or APK resources.
@@ -34,7 +41,7 @@ Publication remains disabled until authentication, signed release verification, 
 
 ## Next implementation sequence
 
-1. Add a backend-mediated, owner-approved native device authorization flow and Android Keystore storage.
+1. Add Android pairing-code entry, verified HTTPS API-origin configuration, and Android Keystore-backed credential storage for the implemented backend enrollment flow.
 2. Add authenticated read-only health/status endpoints for Jarvis, maps, global intelligence and agent workers.
 3. Connect Jarvis chat after endpoint and permission contracts are verified.
 4. Identify and connect the user's existing mapping implementation and licensed satellite providers.
