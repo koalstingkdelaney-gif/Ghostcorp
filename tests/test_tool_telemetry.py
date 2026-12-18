@@ -104,3 +104,40 @@ def test_summary_never_exposes_tokens(tmp_path):
     assert token not in json.dumps(result)
     assert "token" not in json.dumps(result)
     assert "token_hash" not in json.dumps(result)
+
+
+def test_event_persists_across_connections_and_idempotency_conflicts_are_rejected(tmp_path):
+    telemetry = ToolTelemetry(str(tmp_path / "events.db"))
+    token = telemetry.issue_token("ghostcorp.sample", "install-001")["token"]
+    event, timestamp, signature = signed_event(token)
+    accepted = telemetry.ingest(event, token=token, timestamp=timestamp, signature=signature)
+    assert accepted["accepted"] is True
+    assert accepted["duplicate"] is False
+
+    # An exact replay is idempotent, but reusing the UUID for changed content is not.
+    replay = telemetry.ingest(event, token=token, timestamp=timestamp, signature=signature)
+    assert replay["duplicate"] is True
+    changed = dict(event, status="failure")
+    changed_body = json.dumps(changed, separators=(",", ":"), sort_keys=True).encode()
+    changed_signature = hmac.new(
+        token.encode(), timestamp.encode() + b"." + changed_body, hashlib.sha256
+    ).hexdigest()
+    with pytest.raises(TelemetryPolicyError, match="conflicts"):
+        telemetry.ingest(changed, token=token, timestamp=timestamp, signature=changed_signature)
+
+    # A fresh connection must see the committed row.
+    with telemetry._connect() as conn:
+        rows = conn.execute(
+            "SELECT COUNT(*) FROM tool_telemetry_events WHERE event_id=?",
+            (event["event_id"],),
+        ).fetchone()[0]
+    assert rows == 1
+
+
+def test_revocation_persists_across_connections(tmp_path):
+    telemetry = ToolTelemetry(str(tmp_path / "events.db"))
+    token = telemetry.issue_token("ghostcorp.sample", "install-001")["token"]
+    assert telemetry.revoke_token("ghostcorp.sample", "install-001") is True
+    event, timestamp, signature = signed_event(token)
+    with pytest.raises(TelemetryPolicyError, match="revoked"):
+        telemetry.ingest(event, token=token, timestamp=timestamp, signature=signature)
