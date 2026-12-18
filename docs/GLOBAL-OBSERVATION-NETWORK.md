@@ -173,3 +173,26 @@ These labels are not a claim that GhostCorp has audited or certified a camera's 
 - Test that public users cannot enumerate private/restricted cameras, private coordinates, or protected stream endpoints; owner revocation must immediately stop access.
 - Test that S0, S3, S4, revoked, and pending sources cannot be ingested or rendered as playable feeds.
 - Do not scan, probe, exploit, or attempt to grade the security of third-party cameras. Security classification is evidence-based and non-invasive.
+
+## No external internet-account sign-in requirement
+
+GhostCorp must be usable without requiring the user to sign into Google, a social network, a camera vendor, a public-data provider, or another third-party internet account.
+
+- **Offline-first startup:** the installed app opens directly into its local workspace. It must not block startup behind an account screen, external OAuth flow, cloud identity provider, or mandatory online activation.
+- **Local operation:** keep the map shell, cached approved camera catalog, saved regions, settings, and previously downloaded open datasets available offline. Clearly timestamp cached information and mark feeds unavailable when the device has no network.
+- **Anonymous public discovery:** when a publisher provides an anonymous public catalog/API/feed and its terms allow the intended use, GhostCorp may retrieve it without asking the user to sign into that publisher. Do not circumvent a provider's login requirement or use another person's credentials.
+- **No forced GhostCorp cloud account for public browsing:** public camera metadata and permitted public feeds should be readable without a GhostCorp user account where the backend can safely expose them. Apply abuse controls and keep private records out of public responses.
+- **Private owner cameras:** private camera access still requires the camera owner/operator to authorize GhostCorp. Prefer a local owner-controlled pairing flow and locally held device key; do not require a third-party identity provider. If a camera vendor itself requires an account or cloud relay, mark that source as requiring external sign-in and leave it disconnected by default. Never silently reuse stored vendor sessions.
+- **Local app protection:** offer optional device-local PIN/biometric unlock for private GhostCorp workspace data. This is local device security, not an internet identity or remote sign-in requirement. Public map browsing remains available without unlocking private areas.
+- **Remote administration:** any remote control of private GhostCorp resources must use explicit owner-controlled cryptographic authorization, scoped keys, revocation, and audit. Do not weaken authorization merely to eliminate login screens.
+- **Network transparency:** show a clear offline/online indicator and explain when a feature needs connectivity. Do not imply that a live camera feed or fresh catalog can update with no network. Never send location or telemetry in the background without a clear opt-in.
+- **No hidden dependencies:** inventory app startup, analytics, crash reporting, maps, push notifications, update checks, and SDKs for mandatory external accounts or network calls. Disable or make optional any nonessential external sign-in or telemetry dependency.
+
+### No-account acceptance tests
+
+- Fresh install launches and opens the local workspace with airplane mode enabled and no account creation.
+- Public map shell, cached catalog, settings, and saved region remain usable offline with stale-data labels.
+- Public catalog discovery works anonymously only against sources that explicitly support anonymous access.
+- No third-party OAuth, social login, cloud activation, or external account prompt appears during startup or public browsing.
+- Private camera pairing fails closed until the verified owner explicitly authorizes it; a vendor account requirement is disclosed instead of bypassed.
+- Network inspection confirms no unexpected location, telemetry, credential, or private camera metadata transmission.
