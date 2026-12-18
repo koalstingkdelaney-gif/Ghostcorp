@@ -6,7 +6,7 @@ Native Android client for the GhostCorp owner workspace.
 
 - Native Android Kotlin/Compose application with Home, Jarvis, Maps, Radar, Hive, Camera and Device modules.
 - Device-local typed notes and voice-note transcription through the Android speech-recognition activity; up to 100 notes are encrypted at rest with a separate Android Keystore AES-GCM key and can be deleted.
-- Existing on-device WebGPU chat opened through the GhostCorp browser chat page.
+- Browser handoff to the existing small WebGPU starter chat. It is not Jarvis, has no business-data access or tools, requires WebGPU and an approximately 580 MB model download plus runtime files; mobile support is not yet verified.
 - Existing GhostCorp VR world handoff.
 - Public Fayette County scanner-directory handoff; audio playback remains on the provider's page and is not represented as an in-app feed integration.
 - CameraX visible-scene preview only after the user opens Camera and grants permission; camera use is stopped when leaving the Camera screen.
