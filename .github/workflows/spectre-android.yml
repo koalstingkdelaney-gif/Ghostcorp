@@ -1,0 +1,38 @@
+name: Spectre Android APK
+on:
+  push:
+    branches: [main]
+    paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
+  pull_request:
+    paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
+  workflow_dispatch:
+  push:
+    tags: ['spectre-v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build debug APK
+        working-directory: android/spectre
+        run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghostcorp-spectre-debug-apk
+          path: android/spectre/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Publish tagged APK release
+        if: startsWith(github.ref, 'refs/tags/spectre-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/spectre/app/build/outputs/apk/debug/app-debug.apk
+          generate_release_notes: true
