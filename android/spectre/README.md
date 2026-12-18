@@ -13,7 +13,7 @@ Native Android starter project for the phone-only Spectre client.
 Open this directory in Android Studio, or build with Gradle 8.9+ and JDK 17:
 `gradle assembleDebug`
 
-The GitHub Actions workflow builds an APK artifact on pushes affecting this project. A tagged release can publish the APK as a GitHub Release asset.
+The GitHub Actions workflow currently builds a private debug APK artifact only. It does not publish a release or install updates. See docs/SPECTRE-IN-APP-WORKSTATION.md for the planned in-app development workstation and validated update lifecycle.
 
 ## Integration roadmap
 1. Add a device enrollment flow using short-lived, revocable per-install credentials.
