@@ -37,7 +37,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 private const val OWNER_PORTAL = "https://ghostcorpnet.com"
-private const val SCANNER_DIRECTORY = "https://www.broadcastify.com/listen/ctid/713"
+private const val SCANNER_DIRECTORY = "https://status.broadcastify.com/listen/ctid/713"
 private const val PREFS = "spectre_local"
 private const val SYSTEM_HUB_URL_KEY = "system_hub_base_url"
 
