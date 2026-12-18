@@ -5,7 +5,7 @@ Native Android client for the GhostCorp owner workspace.
 ## Current scope (0.3.0)
 
 - Native Android Kotlin/Compose application with Home, Jarvis, Maps, Radar, Hive, Camera and Device modules.
-- Device-local typed notes and voice-note transcription through the Android speech-recognition activity; up to 100 notes are stored locally and can be deleted.
+- Device-local typed notes and voice-note transcription through the Android speech-recognition activity; up to 100 notes are encrypted at rest with a separate Android Keystore AES-GCM key and can be deleted.
 - Existing on-device WebGPU chat opened through the GhostCorp browser chat page.
 - Existing GhostCorp VR world handoff.
 - Public Fayette County scanner-directory handoff; audio playback remains on the provider's page and is not represented as an in-app feed integration.
@@ -42,6 +42,6 @@ Pairing codes expire after 60–600 seconds and cannot be reused. The installati
 
 ## Privacy and reliability
 
-Local notes are stored in app-private preferences and can be deleted. Voice recognition is delegated to the speech-recognition service installed on Android; availability and offline behavior depend on that service. The app does not upload notes in this build. Camera use is visible and user-triggered. Installation credentials are encrypted at rest using Android Keystore and sent only over HTTPS with redirects disabled.
+Local notes are encrypted at rest with an Android Keystore AES-GCM key and can be deleted. Voice recognition is delegated to the speech-recognition service installed on Android; availability and offline behavior depend on that service. The app does not upload notes in this build. Camera use is visible and user-triggered. Installation credentials are encrypted at rest using Android Keystore and sent only over HTTPS with redirects disabled.
 
 Never embed owner tokens, provider credentials or signing keys in the APK or repository. Never download or execute an unsigned or unverified APK.
