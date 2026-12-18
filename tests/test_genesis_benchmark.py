@@ -73,4 +73,6 @@ def test_cli_writes_report_and_enforces_threshold(tmp_path):
     source.write_text(json.dumps(dataset()), encoding="utf-8")
     assert main([str(source), "--minimum-score", "100", "--output", str(output)]) == 0
     assert json.loads(output.read_text(encoding="utf-8"))["score_percent"] == 100
-    assert main([str(source), "--minimum-score", "100.1"]) == 2
+    with pytest.raises(SystemExit) as error:
+        main([str(source), "--minimum-score", "100.1"])
+    assert error.value.code == 2
