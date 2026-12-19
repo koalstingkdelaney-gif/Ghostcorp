@@ -535,3 +535,12 @@ freshly rerun or independently reverified in this update.
 - Current limitations: browser edition cannot inspect hardware temperatures, GPU utilization, OS processes, startup apps, drivers, fan curves or power plans. A signed native desktop companion is still planned. Device enrollment and fleet reporting require the backend to be deployed and reachable at the same origin/API route.
 - Verification: source and tests are committed to feature branches and awaiting pull-request CI. Tests have not yet been run in this authoring environment. No production deployment, live installation, live device heartbeat, or automatic update has been verified.
 - Security boundary: installation telemetry is opt-in and limited to installation metadata and active/idle heartbeats. Owner fleet endpoints use the existing owner-admin gate. Credentials are never returned again after enrollment; the user can remove their own record.
+
+
+## Runtime configuration validation — 2026-12-13
+
+- Implemented on the open root-cause remediation branch `fix/root-cause-five`: `app/config.py` now parses environment values inside `load_settings()`, rejects non-finite/negative spend caps and unsupported payment modes, and requires owner OAuth/session configuration plus an absolute database path when `GHOSTCORP_ENV=production`.
+- Added `tests/test_config_validation.py` for safe defaults, invalid values, production misconfiguration, and synthetic valid production configuration. Test values are synthetic; no secrets or production credentials were read.
+- Commits: `6c5ca2e80a06e6f09fea5c93f420612d9bb0d255`, `9c3113abf30dbdfd4f62ea25c7a1157315db2820`, `0c5ddb5e11b9d884bafd3fc909bf60e63e7d6ead`.
+- Verification: GitHub Actions run `49178667933` was queued when inspected; no test or CI pass is claimed. Recheck its final result before treating this change as verified.
+- Not verified: actual production environment configuration, persistent mount identity, backend deployment, or runtime startup against a live host. This change does not enable payments, calling, SMS, or paid spend.
