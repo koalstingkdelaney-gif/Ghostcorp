@@ -11,7 +11,8 @@ Native Android client for the GhostCorp owner workspace.
 - Public Fayette County scanner-directory handoff; audio playback remains on the provider's page and is not represented as an in-app feed integration.
 - CameraX visible-scene preview only after the user opens Camera and grants permission; camera use is stopped when leaving the Camera screen.
 - User-triggered one-time foreground location in Maps and Radar, with Android permission prompts. Coordinates remain in app memory only and are not uploaded or persisted. No background location access.
-- Owner-approved System Hub enrollment client: HTTPS-only backend origin, one-use pairing code, explicit consent, Android Keystore AES-GCM credential storage, manual heartbeat and self-removal. No background heartbeat.
+- Owner-approved System Hub enrollment client: HTTPS-only backend origin, one-use pairing code, explicit consent, Android Keystore AES-GCM credential storage, manual heartbeat and self-removal. Enrollment and heartbeat remain consent-gated.
+- Persistent WorkManager backend-health checks are scheduled after the app's first launch, require network connectivity, and use a 15-minute minimum periodic interval. WorkManager persists the schedule across app process death and device restarts; Android may defer execution due to Doze, battery restrictions, OEM policies or force-stop. This is health monitoring, not a guarantee of uninterrupted execution or a background heartbeat.
 - Honest connection states: live Jarvis service, native map tiles, satellite imagery, incident ingestion and agent workers are not connected until the corresponding backend/providers are configured and verified.
 - No background camera/microphone capture, face recognition, through-wall imaging, Wi-Fi CSI sensing, device enumeration or unsolicited telemetry.
 
@@ -22,6 +23,12 @@ Build with Gradle 8.9+ and JDK 17 from this directory:
 `gradle assembleDebug`
 
 GitHub Actions builds a private debug APK artifact. A successful debug build is not a signed production release and does not verify installation on a physical Android device. Android package installation and updates require the user's approval through the supported package installer.
+
+## 24/7 availability model
+
+Spectre schedules bounded, network-constrained backend health checks with Android WorkManager. The scheduler survives ordinary process termination and reschedules after reboot. The Android OS controls the exact execution time; periodic work is not real-time and may be delayed. A user force-stop prevents background work until the app is launched again. Continuous, latency-sensitive agent execution belongs on the separately hosted GhostCorp backend/worker fleet, not inside a phone process. No always-on backend host or worker fleet is claimed by this Android feature.
+
+The periodic worker performs only a read-only HTTPS health request. It does not send installation heartbeats, access owner/business APIs, collect sensors, or execute queued agent tasks. Background heartbeats remain disabled until a separate explicit consent design and implementation are reviewed.
 
 ## Device enrollment
 
