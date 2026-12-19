@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
                 background = Color(0xFF0C1018), surface = Color(0xFF1B2634)
             )) {
                 SpectreApp(
-                    network = networkSummary(this@MainActivity), cameraGranted = cameraGranted,
+                    network = networkSummary(this@MainActivity), backendStatus = backendStatus, cameraGranted = cameraGranted,
                     notes = voiceNotes,
                     locationStatus = locationStatus,
                     onRequestLocation = { requestLocation() },
@@ -406,7 +406,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SpectreApp(
-    network: String, cameraGranted: Boolean, notes: List<String>, locationStatus: String,
+    network: String, backendStatus: String, cameraGranted: Boolean, notes: List<String>, locationStatus: String,
     onRequestLocation: () -> Unit,
     onRequestCamera: () -> Unit, onVoiceNote: () -> Unit,
     onOpenScanner: () -> Unit, onOwnerSignIn: () -> Unit, onOpenLocalChat: () -> Unit, onOpenVrWorld: () -> Unit, onOpenPairingPage: () -> Unit,
