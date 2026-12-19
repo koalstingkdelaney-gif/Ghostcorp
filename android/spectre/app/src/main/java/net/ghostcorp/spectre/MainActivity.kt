@@ -154,6 +154,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         checkBackendConnection()
+        SpectreBackgroundWork.schedule(this)
     }
 
     private fun checkBackendConnection() {
