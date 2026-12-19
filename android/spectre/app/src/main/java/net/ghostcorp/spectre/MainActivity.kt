@@ -509,7 +509,7 @@ private fun DeviceScreen(
 
 @Composable
 private fun HomeScreen(network: String, backendStatus: String, onOwnerSignIn: () -> Unit) {
-    SectionCard("System status", "Phone connectivity: $network\nGhostCorp backend: not connected in this build\nOwner app session: not enrolled") {
+    SectionCard("System status", "Phone connectivity: $network\nGhostCorp backend: $backendStatus\nOwner app session: device enrollment is ${if (deviceEnrolled) "active" else "not configured"}") {
         Text("Website browser sign-in does not authenticate this Android installation. Device authorization is still required.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
         Button(onClick = onOwnerSignIn) { Text("Open GhostCorp owner sign-in") }
     }
