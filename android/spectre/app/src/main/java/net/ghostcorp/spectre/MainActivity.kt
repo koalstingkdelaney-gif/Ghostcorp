@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import java.util.Locale
+import java.util.Date
 import java.util.concurrent.Executors
 
 private const val OWNER_PORTAL = "https://ghostcorpnet.com"
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private var voiceNotes by mutableStateOf(listOf<String>())
     private var apiBaseUrl by mutableStateOf("")
     private var backendStatus by mutableStateOf("Checking GhostCorp backend…")
+    private var backgroundHealthStatus by mutableStateOf("No background check recorded yet")
     private var deviceStatus by mutableStateOf("Not enrolled")
     private var deviceEnrolled by mutableStateOf(false)
     private var deviceBusy by mutableStateOf(false)
@@ -109,6 +111,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         apiBaseUrl = localPrefs.getString(SYSTEM_HUB_URL_KEY, OWNER_PORTAL).orEmpty()
+        refreshBackgroundHealthStatus()
         localPrefs.edit().putString(SYSTEM_HUB_URL_KEY, apiBaseUrl).apply()
         deviceEnrolled = InstallationCredentialStore.load(this) != null
         deviceStatus = if (deviceEnrolled) "Installation credential is stored in Android Keystore" else "This phone is not enrolled"
@@ -118,7 +121,8 @@ class MainActivity : ComponentActivity() {
                 background = Color(0xFF0C1018), surface = Color(0xFF1B2634)
             )) {
                 SpectreApp(
-                    network = networkSummary(this@MainActivity), backendStatus = backendStatus, cameraGranted = cameraGranted,
+                    network = networkSummary(this@MainActivity), backendStatus = backendStatus,
+                    backgroundHealthStatus = backgroundHealthStatus, cameraGranted = cameraGranted,
                     notes = voiceNotes,
                     locationStatus = locationStatus,
                     onRequestLocation = { requestLocation() },
@@ -155,6 +159,22 @@ class MainActivity : ComponentActivity() {
         }
         checkBackendConnection()
         SpectreBackgroundWork.schedule(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshBackgroundHealthStatus()
+    }
+
+    private fun refreshBackgroundHealthStatus() {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val result = prefs.getString(BACKEND_HEALTH_LAST_RESULT_KEY, null)
+        val checkedAt = prefs.getLong(BACKEND_HEALTH_LAST_CHECKED_KEY, 0L)
+        backgroundHealthStatus = if (result == null || checkedAt <= 0L) {
+            "No background check recorded yet"
+        } else {
+            "$result • ${Date(checkedAt)}"
+        }
     }
 
     private fun checkBackendConnection() {
@@ -407,7 +427,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SpectreApp(
-    network: String, backendStatus: String, cameraGranted: Boolean, notes: List<String>, locationStatus: String,
+    network: String, backendStatus: String, backgroundHealthStatus: String,
+    cameraGranted: Boolean, notes: List<String>, locationStatus: String,
     onRequestLocation: () -> Unit,
     onRequestCamera: () -> Unit, onVoiceNote: () -> Unit,
     onOpenScanner: () -> Unit, onOwnerSignIn: () -> Unit, onOpenLocalChat: () -> Unit, onOpenVrWorld: () -> Unit, onOpenPairingPage: () -> Unit,
@@ -443,7 +464,7 @@ private fun SpectreApp(
             Text("GHOSTCORP SPECTRE", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF75E0C0))
             Text("OWNER APP PREVIEW • ANDROID", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
             when (selected) {
-                Module.HOME -> HomeScreen(network, backendStatus, onOwnerSignIn)
+                Module.HOME -> HomeScreen(network, backendStatus, backgroundHealthStatus, onOwnerSignIn)
                 Module.JARVIS -> JarvisScreen(notes, onVoiceNote, onSaveNote, onDeleteNotes, onExportNotes, onImportNotes, onOpenLocalChat)
                 Module.MAPS -> MapsScreen(locationStatus, onRequestLocation, onOpenVrWorld)
                 Module.RADAR -> RadarScreen(locationStatus, onRequestLocation, onOpenScanner)
@@ -509,8 +530,8 @@ private fun DeviceScreen(
 }
 
 @Composable
-private fun HomeScreen(network: String, backendStatus: String, onOwnerSignIn: () -> Unit) {
-    SectionCard("System status", "Phone connectivity: $network\nGhostCorp backend: $backendStatus\nOwner app session: not enrolled") {
+private fun HomeScreen(network: String, backendStatus: String, backgroundHealthStatus: String, onOwnerSignIn: () -> Unit) {
+    SectionCard("System status", "Phone connectivity: $network\nGhostCorp backend: $backendStatus\nBackground health check: $backgroundHealthStatus\nOwner app session: not enrolled") {
         Text("Website browser sign-in does not authenticate this Android installation. Device authorization is still required.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
         Button(onClick = onOwnerSignIn) { Text("Open GhostCorp owner sign-in") }
     }
