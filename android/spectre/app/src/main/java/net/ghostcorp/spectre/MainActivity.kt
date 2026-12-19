@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     private var locationStatus by mutableStateOf("Location not requested")
     private var voiceNotes by mutableStateOf(listOf<String>())
     private var apiBaseUrl by mutableStateOf("")
+    private var backendStatus by mutableStateOf("Checking GhostCorp backend…")
     private var deviceStatus by mutableStateOf("Not enrolled")
     private var deviceEnrolled by mutableStateOf(false)
     private var deviceBusy by mutableStateOf(false)
@@ -107,7 +108,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        apiBaseUrl = localPrefs.getString(SYSTEM_HUB_URL_KEY, "").orEmpty()
+        apiBaseUrl = localPrefs.getString(SYSTEM_HUB_URL_KEY, OWNER_PORTAL).orEmpty()
+        localPrefs.edit().putString(SYSTEM_HUB_URL_KEY, apiBaseUrl).apply()
         deviceEnrolled = InstallationCredentialStore.load(this) != null
         deviceStatus = if (deviceEnrolled) "Installation credential is stored in Android Keystore" else "This phone is not enrolled"
         setContent {
@@ -149,6 +151,28 @@ class MainActivity : ComponentActivity() {
                     onExportNotes = { exportNotesLauncher.launch("ghostcorp-spectre-notes.json") },
                     onImportNotes = { importNotesLauncher.launch(arrayOf("application/json", "text/json")) }
                 )
+            }
+        }
+        checkBackendConnection()
+    }
+
+    private fun checkBackendConnection() {
+        val base = SystemHubClient.normalizeBaseUrl(apiBaseUrl)
+        if (base == null) {
+            backendStatus = "Backend URL is invalid"
+            return
+        }
+        backendStatus = "Checking GhostCorp…"
+        deviceExecutor.execute {
+            try {
+                val healthy = SystemHubClient.health(base)
+                runOnUiThread {
+                    backendStatus = if (healthy) "Connected • backend health verified" else "Backend responded but health was not confirmed"
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    backendStatus = "Offline • retry on next app launch"
+                }
             }
         }
     }
@@ -418,7 +442,7 @@ private fun SpectreApp(
             Text("GHOSTCORP SPECTRE", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF75E0C0))
             Text("OWNER APP PREVIEW • ANDROID", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
             when (selected) {
-                Module.HOME -> HomeScreen(network, onOwnerSignIn)
+                Module.HOME -> HomeScreen(network, backendStatus, onOwnerSignIn)
                 Module.JARVIS -> JarvisScreen(notes, onVoiceNote, onSaveNote, onDeleteNotes, onExportNotes, onImportNotes, onOpenLocalChat)
                 Module.MAPS -> MapsScreen(locationStatus, onRequestLocation, onOpenVrWorld)
                 Module.RADAR -> RadarScreen(locationStatus, onRequestLocation, onOpenScanner)
@@ -484,7 +508,7 @@ private fun DeviceScreen(
 }
 
 @Composable
-private fun HomeScreen(network: String, onOwnerSignIn: () -> Unit) {
+private fun HomeScreen(network: String, backendStatus: String, onOwnerSignIn: () -> Unit) {
     SectionCard("System status", "Phone connectivity: $network\nGhostCorp backend: not connected in this build\nOwner app session: not enrolled") {
         Text("Website browser sign-in does not authenticate this Android installation. Device authorization is still required.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
         Button(onClick = onOwnerSignIn) { Text("Open GhostCorp owner sign-in") }
