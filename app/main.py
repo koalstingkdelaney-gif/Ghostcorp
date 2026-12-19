@@ -1702,3 +1702,11 @@ app.include_router(build_collection_trigger_router(collection_trigger_credential
 from .system_optimizer import build_optimizer_router
 
 app.include_router(build_optimizer_router())
+
+# Public, provenance-aware ALPR catalogue. GPS from visitors is never persisted.
+from .camera_intelligence import CameraCatalogue, build_camera_router
+
+camera_catalogue = CameraCatalogue(settings.db_path)
+app.include_router(build_camera_router(camera_catalogue, require_federation_admin,
+                                       guard_mutation, ai_registry_actor))
+
