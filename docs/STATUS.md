@@ -535,3 +535,31 @@ freshly rerun or independently reverified in this update.
 - Current limitations: browser edition cannot inspect hardware temperatures, GPU utilization, OS processes, startup apps, drivers, fan curves or power plans. A signed native desktop companion is still planned. Device enrollment and fleet reporting require the backend to be deployed and reachable at the same origin/API route.
 - Verification: source and tests are committed to feature branches and awaiting pull-request CI. Tests have not yet been run in this authoring environment. No production deployment, live installation, live device heartbeat, or automatic update has been verified.
 - Security boundary: installation telemetry is opt-in and limited to installation metadata and active/idle heartbeats. Owner fleet endpoints use the existing owner-admin gate. Credentials are never returned again after enrollment; the user can remove their own record.
+
+
+## Repository verification update — 2026-12-05
+
+### Backend main and reviewed feature branch
+
+- Default branch inspected at `17ae90fb828095e2e54cc5a1837774f77dc0edbf`.
+- PR #21, `Add governed Ollama inventory and free-first hosting assessment`, is OPEN and NOT MERGED. Its head is `27352987f34ae56fee2fb958c726706c893c7212`.
+- GitHub Actions run [47528531977](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/47528531977) completed successfully on that exact PR head. The Python test/container job and mock-only Meshtastic contract job both passed.
+- PR #21 reports 336 Python tests passing locally; CI job success independently verifies the workflow completed, but the test count is taken from the PR's recorded local run, not inferred from the Actions summary.
+- PR #21 adds a default-off, owner-only local Ollama inventory and bounded local gateway transport hardening. Inventory is discovery only; it does not authorize inference or start a model.
+- PR #21 adds a mock-only Meshtastic adapter contract test. No radio hardware or community device was used.
+- Hosting research is documentation only. No provider was selected, no account or paid resource was created, and no deployment was performed.
+
+### Current verified deployment boundary
+
+- The website repository's latest inspected main commit is `0ca5b82cf8cd85d0d2129ebc068f600d8bdaaabc`.
+- GitHub Actions runs [47583614359](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/actions/runs/47583614359) (VR smoke checks), [47583613308](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/actions/runs/47583613308) (Pages build), and [47583614399](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/actions/runs/47583614399) (Pages deployment workflow) completed successfully on that commit.
+- These results verify repository workflow outcomes only. They do not verify physical Quest hardware, a deployed private backend, authenticated owner sessions, live AI inference, or production business operations.
+
+### Still blocked / not verified
+
+- SQLite remains the active source of truth; actual host inventory and production Supabase credentials are not verified here.
+- No Supabase data import, dual-write, database switch or cutover is authorized.
+- No Ollama daemon/model was verified running; no agent worker or always-on service is established by PR #21.
+- No live Meshtastic radio or external contributor compute is enrolled.
+- The System Hub PWA and installation fleet still require a reachable authenticated backend and physical device testing.
+- Historical entries above remain historical unless explicitly superseded by a dated verification entry. Do not treat a branch implementation as merged or deployed.
