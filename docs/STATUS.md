@@ -503,6 +503,254 @@ freshly rerun or independently reverified in this update.
   the host against its configured `AGENCY_DB_PATH`.
 
 
+## Parallel migration-manifest and backup/restore work (2026-11-30)
+
+- Created branch `safety/migration-manifest-backup-restore` from `main`.
+- Added `scripts/migration_manifest.py`, which consumes the existing read-only
+  inventory JSON and produces a redacted table/count manifest. It does not open
+  SQLite, read row values, contact Supabase, or import records.
+- Added `tests/test_migration_manifest.py` for mapping coverage, fail-closed
+  safety markers, invalid counts, and duplicate-table rejection.
+- Added `docs/MIGRATION-DRY-RUN-BACKUP-RESTORE.md` with invocation steps,
+  manifest interpretation, and a disposable-database restore-verification
+  procedure for the existing age-encrypted backup script.
+- Commits on this branch: `efd15e9` (manifest), `5966478` (tests),
+  `41ca84c` (verification guide).
+- These new tests have **not yet been run**. No CI result is claimed.
+- No live SQLite file was accessed; actual table counts remain unknown.
+- No production backup, off-host copy, independent application restore,
+  Supabase import, dual-write, or cutover has occurred.
+- Next: run CI on this branch, correct any failures, then exercise backup and
+  restore using disposable synthetic data. Obtain authorized backend-host
+  access before reporting live inventory results.
+
+## VR world track
+
+- Existing repository status describes persistent VR-agent/world API
+  foundations, but no verified current build/deployment of the full
+  Meta Quest 3 world is established by this update.
+- The VR build has not been changed in this parallel work increment.
+- Next VR work remains to inspect the current website/VR repository state,
+  verify the current Quest entry point and build pipeline, then implement
+  the next isolated visual/interaction increment without claiming a headset
+  deployment until tested on the device.
+
+
+### Migration manifest and backup hardening verification (2026-11-30)
+
+- Hardened `scripts/migration_manifest.py`: requires the inventory's valid
+  lowercase SHA-256 fingerprint; rejects boolean/negative row counts, duplicate
+  names, empty/oversized table names, and control characters; emits a
+  deterministic manifest fingerprint. It remains a pure transformation of
+  inventory JSON and has no database or network client.
+- Hardened `scripts/backup_db.py`: publishes encrypted backup objects and
+  manifests through same-directory atomic renames, applies private 0600
+  permissions, uses microsecond timestamp names to avoid same-second
+  collisions, publishes the manifest only after the encrypted object, and
+  rejects invalid retention values.
+- Expanded synthetic tests for deterministic fingerprints, malformed inputs,
+  atomic publication, permissions, and mocked age command orchestration.
+  The age executable itself and a real age keypair were not exercised by the
+  mocked orchestration test.
+- An intermediate CI run on commit `5ea119e` found one test-fixture defect:
+  the supposed control character was represented as a literal backslash-n.
+  Corrected the fixture in commit `d98ae7d`.
+- GitHub Actions run
+  [46467158541](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46467158541)
+  completed successfully on `d98ae7d89d92124d133aeab9b44b2855d123100d`:
+  **208 passed, 1 non-fatal Starlette/httpx deprecation warning**; backend
+  container build and persistent-data `/health` smoke test passed.
+- The backup tests use disposable synthetic SQLite files. They do not prove
+  an independently restored production backup or a real encrypted backup
+  with the owner's recipient.
+- No live SQLite host access, real inventory, production backup, off-host
+  copy, Supabase data import, dual-write, or cutover occurred. SQLite remains
+  the active source of truth.
+
+### Parallel VR flight-control increment (2026-11-30)
+
+- In `koalstingkdelaney-gif/ghostcorpnet-site`, added a visible flight-mode
+  toggle to the existing Three.js/WebXR scene, with desktop F-key toggle and
+  Space/Ctrl vertical controls, plus Quest right-stick ascent/descent while
+  preserving snap turning and grounded movement.
+- Updated the static smoke checker to assert the current public live-feed
+  contract and the new flight-control input markers. This also addresses the
+  existing main-branch smoke failure caused by obsolete private-auth markers.
+- Site PR
+  [#11](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/pull/11)
+  remains draft and unmerged. VR smoke run
+  [46467070249](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/actions/runs/46467070249)
+  passed on the flight-control branch. A subsequent checker-only assertion
+  run is recorded separately; no headset test or production deployment is
+  claimed.
+- The initial flight PR based on an earlier main commit was closed as obsolete;
+  the current PR is based on the latest main commit.
+
+
+## Synthetic migration preflight and bounded status inventory (2026-11-30)
+
+- Extended `app/sqlite_inventory.py` to report bounded aggregate counts for
+  SQLite columns named `status` or `mode`. Short enum-like strings are shown
+  with counts; nulls are counted; unusual, long, and non-text values are
+  represented by a redaction marker and SHA-256 digest. At most 64 distinct
+  values are emitted per column. No customer, task, agent, ledger, or audit
+  payloads are returned.
+- Extended `scripts/migration_manifest.py` with explicit source-column
+  policies, intentionally excluded credential/lease columns, unmapped and
+  missing expected columns, observed status enum findings, and missing source
+  foreign-key declaration checks.
+- Added fixed synthetic fixtures for division, agent/lifecycle, task, and audit
+  mapping. They exercise unknown statuses, claimed-task quarantine, malformed
+  JSON, oversized payloads, and orphan references. The manifest emits aggregate
+  counts and deterministic canonical SHA-256 checksums of the redacted
+  synthetic mappings only. It reports zero live source rows read and no row
+  payloads emitted.
+- GitHub Actions run
+  [46540388912](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46540388912)
+  completed successfully on code/test commit
+  `1a9ca7df6573e9213a73b9c8e226de5fb73ab3ca`: **211 tests passed, 1
+  non-fatal Starlette/httpx deprecation warning**; backend container build
+  passed; persistent-data `/health` smoke test passed.
+- The first inventory test run after adding status summaries failed because a
+  prior privacy assertion expected all status values to be absent. The test was
+  corrected to allow only the bounded enum-like status value and verify that
+  unusual strings remain redacted. The subsequent full run above passed.
+- Current work remains on draft PR
+  [#6](https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/6); it has not
+  been merged or deployed.
+- **LIVE HOST INVENTORY NOT RUN:** no authorized backend-host filesystem access
+  or configured database file was available. All row validation uses synthetic
+  fixtures. No production backup, independent restore, Supabase import,
+  dual-write, or cutover occurred. SQLite remains the active source of truth.
+- Next: perform the independent restore test against a disposable SQLite
+  database with a test-only age keypair, then add deterministic idempotency and
+  reconciliation checks. Real host inventory and any destination write remain
+  blocked pending access and separate explicit owner approval.
+
+
+## Isolated encrypted SQLite restore verification (2026-11-30)
+
+- Added `restore_backup` to `scripts/backup_db.py` and the
+  `scripts/restore_db.py` operator command. Restore requires an existing
+  encrypted backup and age identity, validates the decrypted SQLite file,
+  writes to a new destination using a same-directory temporary file and
+  no-overwrite atomic hard-link publication, applies mode 0600, and verifies
+  the published destination again. Existing destinations are rejected.
+- Hardened snapshot path handling: source files must be regular non-symlinks,
+  snapshot destinations must be new, and SQLite read-only URIs safely encode
+  paths. The active source database is never a restore target because any
+  existing destination is refused.
+- Added optional explicit `AGE_IDENTITY_FILE` support to backup round-trip
+  verification. The private identity remains outside Git and is never printed.
+- Added CI installation of the open-source `age` utility and real integration
+  tests that generate an ephemeral CI-only keypair with `age-keygen`, create
+  a backup from synthetic SQLite data, restore to a separate path, verify
+  integrity and record content, confirm source bytes/hash remain unchanged,
+  reject attempts to overwrite either an existing restore destination or the
+  active source, and reject invalid encrypted input without creating a target.
+- GitHub Actions run
+  [46540965021](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46540965021)
+  completed successfully on commit
+  `86ae8b9059af4aa5b9a05763be03c5a65df2eaf3`: **215 tests passed, 1
+  non-fatal Starlette/httpx deprecation warning**; backend container build
+  and persistent-data `/health` smoke test passed.
+- Two intermediate CI attempts failed because the real backup integration
+  test had not yet supplied the newly supported identity file to the backup
+  verifier. The test now passes the generated ephemeral identity explicitly;
+  the full run above is the verified result.
+- The restore test is synthetic CI verification only. No production backup,
+  production restore, off-host copy, live SQLite inventory, Supabase import,
+  dual-write, or cutover occurred. SQLite remains the active source of truth.
+- Next: add deterministic idempotency/reconciliation checks across divisions,
+  agents/lifecycle, tasks and audit events. Real host inventory and any
+  destination writes remain blocked pending authorized host access and
+  separate explicit owner approval.
+
+
+## Synthetic idempotency and reconciliation-key checks (2026-11-30)
+
+- Extended the synthetic migration preflight with source-key uniqueness and
+  completeness checks for division slugs, agent machine IDs, lifecycle machine
+  IDs, task source IDs/task keys, and audit event IDs.
+- The report exposes only missing-key counts, duplicate-key counts, unique-key
+  counts, and READY/BLOCKED state; it does not emit the key values. Any missing
+  or duplicate source identity blocks synthetic idempotency readiness.
+- Existing aggregate row counts, missing-reference counts, invalid status/JSON
+  counts, payload-size violations, claimed-task quarantine counts, and
+  canonical synthetic checksums remain in the same manifest.
+- GitHub Actions run
+  [46541251312](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46541251312)
+  completed successfully on commit
+  `eb181ea4676cd87a033758a8cca0b07117253e16`: **216 tests passed, 1
+  non-fatal Starlette/httpx deprecation warning**; backend container build and
+  persistent-data `/health` smoke test passed. The workflow also installed
+  `age` and ran the disposable real-key backup/restore integration tests.
+- **Scope remains synthetic:** this verifies deterministic source-key rules,
+  not parity against an actual Supabase destination. Destination-side
+  reconciliation and idempotent import behavior remain unimplemented because
+  no live import is authorized or configured.
+- Next: add destination-schema contract checks and table-by-table count/checksum
+  reconciliation using synthetic destination fixtures, then prepare a manual
+  approval checklist. No live data migration or database switch is authorized.
+
+
+## Website/VR CI cross-check (2026-11-30)
+
+- Latest inspected website/VR main commit: `488cb79999dc44dde0452ecd82e2769e4ac284e3`.
+- Main-branch VR static smoke run
+  [46537786866](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/actions/runs/46537786866)
+  failed because the checker still requires obsolete owner-session/private
+  snapshot markers (`/auth/me`, `OWNER_SESSION_REQUIRED`, and the old
+  backend agent snapshot contract), while the current public VR bridge consumes
+  the sanitized public live-feed contract.
+- The separate GitHub Pages build/deployment workflow
+  [46537786332](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/actions/runs/46537786332)
+  succeeded. This automation run made no website changes and did not trigger a
+  deployment.
+- Existing draft PR
+  [#11](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/pull/11)
+  contains the flight controls and updated smoke assertions; its recorded VR
+  smoke run [46467070249](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/actions/runs/46467070249)
+  passed on its branch. That PR is based on an older main commit and must be
+  refreshed and reverified before it can resolve the current main check.
+- No website/VR files were changed in this run. Quest 3 device testing,
+  authenticated private owner operations, and production VR integration remain
+  unverified.
+
+## Synthetic destination schema and parity reconciliation (2026-12-01)
+
+- Extended the existing scripts/migration_manifest.py with an offline
+  destination-schema contract mirrored from the two checked-in Supabase SQL
+  migrations. It validates required columns, types, nullability, natural-key
+  constraints, partial unique indexes, foreign keys, enum values, text bounds,
+  numeric ranges, RLS enablement, zero browser-role privileges/policies, and
+  service_role-only server access. Unknown tables/columns and schema drift block readiness.
+- Added deterministic UUIDv5 synthetic destination fixtures and
+  reconcile_synthetic_destination() for divisions, agents, lifecycle,
+  tasks, and audit events. It compares aggregate counts and canonical
+  checksums and reports duplicate/missing keys, orphan foreign keys,
+  credential hashes, and active leases without emitting row payloads.
+- The manifest always keeps migration_ready=false. The normal CLI does not
+  contact Supabase; destination schema validation is NOT_RUN unless an
+  offline schema descriptor is explicitly supplied.
+- Implemented in code; CI verified on draft PR #6. GitHub Actions run
+  [46769871834](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/46769871834)
+  passed on 7b10e201244fe83c90bf257e09ccabfdbd58ca68: 223 tests passed,
+  backend container build passed, and persistent-data /data smoke test
+  passed. One non-fatal warning remains.
+- Partially implemented: synthetic destination parity and schema-drift
+  detection are covered. A schema descriptor from the actual Supabase
+  project and a live configured-host inventory have not been verified.
+- Blocked: authorized backend-host filesystem access and verified
+  production Supabase server credentials are unavailable. No live schema
+  introspection, source row export, destination import, dual write, database
+  switch, or cutover was performed. SQLite remains the active source of truth;
+  the four Supabase core tables remain empty per the last verified inspection.
+- Next: obtain an authorized offline destination-schema descriptor and
+  run the inventory on the configured host. Only after all offline gates pass
+  should the manual owner-approval checklist be prepared. Live writes and
+  cutover still require a separate explicit owner approval in chat.
+
 ## Public website identity cleanup (2026-11-30)
 
 - Updated the existing `ghostcorpnet-site/index.html` homepage metadata to use the GhostCorpNet organization name consistently in the document title, Open Graph site name, and Schema.org organization name.

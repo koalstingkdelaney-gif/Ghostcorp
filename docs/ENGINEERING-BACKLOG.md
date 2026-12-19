@@ -2,7 +2,6 @@
 
 **Purpose:** a reviewable, dependency-aware engineering queue that expands the existing 1,200-item capability catalogue toward the 50,000-idea ambition without duplicate filler. Each record is an atomic deliverable with a testable acceptance condition and explicit security check. Catalogue ideas remain PLANNED until implementation, tests and deployment evidence exist.
 
-
 ## Repository-first execution protocol
 
 This protocol applies to every GhostCorp engineering task and every agent handoff.
@@ -18,6 +17,33 @@ This protocol applies to every GhostCorp engineering task and every agent handof
 The two primary repositories are `koalstingkdelaney-gif/Ghostcorp` (backend and business APIs) and `koalstingkdelaney-gif/ghostcorpnet-site` (website, VR client, and shared site backend). Check both before assigning ownership of a change. Keep their existing boundaries and documented API contracts intact.
 
 ## Priority order
+
+### P0 — Supabase migration safety
+
+#### GC-DATA-INV-01 — Configured SQLite schema and status inventory
+- **Status:** IMPLEMENTED IN CODE; LIVE HOST INVENTORY BLOCKED
+- **Dependencies:** authorized access to the configured backend host and its existing `AGENCY_DB_PATH`.
+- **Acceptance:** report SQLite version metadata, schema objects, columns, indexes, foreign keys, aggregate counts, and bounded status/mode value counts; identify unmapped tables/columns without returning row payloads or filesystem paths.
+- **Security checks:** read-only URI and `query_only`; no database creation; no row payloads, credentials, customer values, or raw unusual status strings; fail closed on missing, symlink, or unreadable databases.
+
+#### GC-DATA-MAN-01 — Synthetic migration preflight manifest
+- **Status:** IMPLEMENTED IN CODE; CI VERIFIED ON DRAFT PR
+- **Dependencies:** read-only SQLite inventory; pure division, agent, lifecycle, task, and audit planners.
+- **Acceptance:** deterministic aggregate manifest reports unmapped tables/columns/statuses, missing source FK declarations, synthetic invalid statuses/JSON/payload sizes/orphan references, claimed-task quarantine counts, and canonical SHA-256 fixture checksums.
+- **Security checks:** synthetic fixtures only; zero live row reads; no row payloads in output; never contact Supabase or import records; unknown states remain review findings.
+
+#### GC-DATA-REC-01 — Independent isolated backup restore
+- **Status:** IMPLEMENTED IN CODE; REAL-AGE CI VERIFIED ON DRAFT PR
+- **Dependencies:** disposable SQLite fixture; locally available `age` utility; test-only keypair; isolated restore path.
+- **Acceptance:** create an encrypted backup from disposable data, decrypt to a separate new path, run SQLite integrity checks, and compare application-level counts without opening or overwriting the active source.
+- **Security checks:** test key only; no production recipient or data; no restore into the configured source path; private file permissions; remove disposable artifacts after verification.
+
+#### GC-DATA-RECON-01 — Idempotent source/destination reconciliation
+- **Status:** PARTIAL — offline destination schema contract and synthetic parity implemented; CI verified; live destination/host reconciliation blocked
+- **Progress:** the offline contract mirrors the checked-in Supabase migrations and checks required columns, types, nullability, natural-key constraints, partial unique indexes, foreign keys, enum values, text bounds, numeric ranges, RLS enablement, no browser-role access/policies, and service_role-only access. Deterministic UUIDv5 destination fixtures exercise divisions, agents, lifecycle, tasks, and audit events; aggregate counts/checksums, missing/duplicate keys, orphan references, credential hashes, and active leases are checked without emitting row payloads.
+- **Dependencies:** approved source mapping contract; checked-in destination migration DDL; independently verified synthetic backup/restore (CI verified); authorized offline destination-schema descriptor and configured backend-host inventory (not yet available).
+- **Acceptance:** repeated synthetic dry-runs produce identical canonical checksums; all five entity projections reconcile; required natural keys are unique/non-empty; foreign-key closure holds; schema descriptor matches every required column/type/nullability/index/FK/check; report contains aggregate counts and checksums only. The manifest must keep migration_ready=false.
+- **Security checks:** no live row reads, Supabase calls, dual writes, or imports in the offline planner; token hashes are never copied; task leases are cleared; unknown fields/statuses and schema drift block readiness; separate explicit owner approval is required before any live destination write, database switch, or cutover.
 
 ### P0 — Artifact quarantine completion and recovery
 

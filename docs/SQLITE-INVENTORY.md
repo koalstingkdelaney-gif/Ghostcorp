@@ -23,6 +23,7 @@ database path, read row values, or modify the source. It reports:
 - tables, columns, nullability, hashed default definitions, primary-key positions and hidden/generated columns
 - indexes and foreign-key declarations
 - aggregate row counts
+- bounded distinct-value/count summaries for columns named `status` or `mode`
 - hashes of schema definitions and a deterministic fingerprint over schema
   metadata plus table counts
 
@@ -49,7 +50,12 @@ It also does not discover other SQLite files elsewhere on a host.
 
 - Existing regular files only; `:memory:`, missing files and symbolic links are rejected.
 - SQLite URI `mode=ro` plus `PRAGMA query_only=ON`; no schema or data writes.
-- No customer, agent, task, ledger, token, or audit row values are returned.
+- No customer, agent, task, ledger, token, or audit payload/details are returned.
+- Status/mode values are grouped with counts. Only short enum-like text values
+  are shown; nulls are counted, and unusual, long, or non-text values are
+  replaced with a SHA-256 digest and a redaction marker.
+- The status summary is bounded to 64 distinct values per column and reports
+  when additional distinct values were omitted.
 - No automatic endpoint or remote host scan is added.
 - The live host inventory remains **NOT RUN** until an authorized operator
   runs the command against the actual configured database.

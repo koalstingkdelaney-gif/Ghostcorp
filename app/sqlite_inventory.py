@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -27,6 +28,49 @@ def _pragma_rows(connection: sqlite3.Connection, pragma: str, name: str) -> list
     # Identifiers are escaped as SQLite identifiers, never interpolated raw.
     cursor = connection.execute(f"PRAGMA {pragma}({_identifier(name)})")
     return [dict(row) for row in cursor.fetchall()]
+
+
+def _status_summary(connection: sqlite3.Connection, table: str, column: str) -> dict[str, Any]:
+    """Return bounded enum-like aggregates, never arbitrary status text."""
+    quoted_table = _identifier(table)
+    quoted_column = _identifier(column)
+    rows = connection.execute(
+        f"""SELECT typeof({quoted_column}) AS sqlite_type,
+                   CAST({quoted_column} AS TEXT) AS raw_value,
+                   COUNT(*) AS row_count
+            FROM {quoted_table}
+            GROUP BY typeof({quoted_column}), {quoted_column}
+            ORDER BY sqlite_type, raw_value
+            LIMIT 65"""
+    ).fetchall()
+    values = []
+    for row in rows[:64]:
+        raw = row["raw_value"]
+        sqlite_type = row["sqlite_type"]
+        item: dict[str, Any] = {
+            "sqlite_type": sqlite_type,
+            "row_count": int(row["row_count"]),
+        }
+        if sqlite_type == "null":
+            item["value"] = None
+        elif (
+            sqlite_type == "text"
+            and isinstance(raw, str)
+            and re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", raw)
+        ):
+            item["value"] = raw
+        else:
+            raw_bytes = str(raw).encode("utf-8", errors="replace")
+            item["value"] = "[REDACTED_NON_ENUM]"
+            item["value_sha256"] = hashlib.sha256(raw_bytes).hexdigest()
+            item["redacted"] = True
+        values.append(item)
+    return {
+        "column": column,
+        "distinct_value_count": len(rows),
+        "values": values,
+        "truncated": len(rows) > 64,
+    }
 
 
 def inventory_sqlite(db_path: str | os.PathLike[str]) -> dict[str, Any]:
@@ -132,6 +176,11 @@ def inventory_sqlite(db_path: str | os.PathLike[str]) -> dict[str, Any]:
                 "columns": columns,
                 "indexes": sorted(indexes, key=lambda value: value["name"]),
                 "foreign_keys": foreign_keys,
+                "status_values": [
+                    _status_summary(connection, table_name, col["name"])
+                    for col in columns
+                    if str(col["name"]).lower() in {"status", "mode"}
+                ],
             })
 
         fingerprint_input = {
