@@ -14,7 +14,7 @@ private const val SPECTRE_PREFS = "spectre_local"
 private const val SYSTEM_HUB_URL_KEY = "system_hub_base_url"
 private const val BACKEND_HEALTH_WORK = "ghostcorp_backend_health"
 
-internal class BackendHealthWorker(
+class BackendHealthWorker(
     context: Context,
     params: WorkerParameters
 ) : Worker(context, params) {
@@ -30,7 +30,7 @@ internal class BackendHealthWorker(
     }
 }
 
-internal object SpectreBackgroundWork {
+object SpectreBackgroundWork {
     fun schedule(context: Context) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
