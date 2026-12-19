@@ -20,6 +20,7 @@ in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdela
 - [Open-source tools and a realistic revenue path](docs/OPEN-SOURCE-AND-REVENUE.md)
 - [Customer intake and payment operations](docs/NATIONAL-CUSTOMER-OPERATIONS.md)
 - [Security intelligence, cloud and VR status](docs/SECURITY-INTELLIGENCE-AND-CLOUD.md)
+- [Public camera intelligence and ALPR catalogue](docs/PUBLIC-CAMERA-INTELLIGENCE.md)
 - [Architecture and operational limits](docs/ai-intelligence/repository-inventory.md)
 
 This repository currently has no declared license; do not assume public code is
