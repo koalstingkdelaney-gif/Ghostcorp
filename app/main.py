@@ -1591,6 +1591,19 @@ class SystemHubHeartbeatIn(BaseModel):
     app_version: str = Field(min_length=1, max_length=40)
 
 
+class SystemHubPairingCodeIn(BaseModel):
+    ttl_seconds: int = Field(default=300, ge=60, le=600)
+
+
+class SystemHubEnrollIn(BaseModel):
+    pairing_code: str = Field(min_length=20, max_length=128)
+    display_name: str = Field(default="My Android device", max_length=80)
+    platform: str = Field(default="android", min_length=2, max_length=20)
+    app_version: str = Field(min_length=1, max_length=40)
+    channel: str = Field(default="stable", pattern=r"^(stable|beta)$")
+    consent: bool
+
+
 @app.get("/api/system-hub/status")
 def system_hub_status():
     return {
@@ -1603,6 +1616,35 @@ def system_hub_status():
         "desktop_companion": "planned",
         "telemetry": "explicit_opt_in",
     }
+
+
+@app.post("/api/system-hub/pairing-codes",
+          dependencies=[Depends(require_federation_admin)])
+def system_hub_create_pairing_code(payload: SystemHubPairingCodeIn):
+    guard_mutation()
+    result = system_hub.create_pairing_code(payload.ttl_seconds)
+    store.log("system_hub", "pairing_code_created", "owner_approved_device_enrollment")
+    return result
+
+
+@app.post("/api/system-hub/installations/enroll")
+def system_hub_enroll(payload: SystemHubEnrollIn):
+    guard_mutation()
+    try:
+        result = system_hub.register_with_pairing_code(
+            pairing_code=payload.pairing_code,
+            display_name=payload.display_name,
+            platform=payload.platform,
+            app_version=payload.app_version,
+            channel=payload.channel,
+            consent=payload.consent,
+        )
+        store.log("system_hub", "installation_enrolled", result["installation_id"])
+        return result
+    except PermissionError as exc:
+        raise HTTPException(401, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.post("/api/system-hub/installations/register")

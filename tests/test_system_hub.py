@@ -65,3 +65,52 @@ def test_invalid_platform_and_state_are_rejected(tmp_path):
     with pytest.raises(ValueError, match="state"):
         hub.heartbeat(item["installation_id"], item["installation_token"],
                       state="sleeping", app_version="1.0.0")
+
+def test_owner_pairing_code_is_hashed_one_time_and_enrolls_scoped_android_installation(tmp_path):
+    hub = SystemHub(str(tmp_path / "hub.db"))
+    pairing = hub.create_pairing_code(ttl_seconds=300)
+    code = pairing["pairing_code"]
+    stored = hub.conn.execute(
+        "SELECT code_hash FROM system_hub_pairing_codes"
+    ).fetchone()[0]
+    assert stored != code
+
+    item = hub.register_with_pairing_code(
+        pairing_code=code, display_name="GhostCorp phone", platform="android",
+        app_version="0.2.0", consent=True,
+    )
+    assert item["installation_id"].startswith("gch_")
+    assert item["installation_token"]
+    accepted = hub.heartbeat(
+        item["installation_id"], item["installation_token"],
+        state="active", app_version="0.2.0",
+    )
+    assert accepted["accepted"] is True
+
+    with pytest.raises(PermissionError, match="already used"):
+        hub.register_with_pairing_code(
+            pairing_code=code, display_name="Second device", platform="android",
+            app_version="0.2.0", consent=True,
+        )
+
+
+def test_pairing_code_requires_consent_and_expiration(tmp_path, monkeypatch):
+    import app.system_hub as system_hub_module
+
+    hub = SystemHub(str(tmp_path / "hub.db"))
+    monkeypatch.setattr(system_hub_module, "_now", lambda: 1000)
+    pairing = hub.create_pairing_code(ttl_seconds=60)
+    code = pairing["pairing_code"]
+
+    with pytest.raises(ValueError, match="consent"):
+        hub.register_with_pairing_code(
+            pairing_code=code, display_name="Phone", platform="android",
+            app_version="0.2.0", consent=False,
+        )
+
+    monkeypatch.setattr(system_hub_module, "_now", lambda: 1061)
+    with pytest.raises(PermissionError, match="expired"):
+        hub.register_with_pairing_code(
+            pairing_code=code, display_name="Phone", platform="android",
+            app_version="0.2.0", consent=True,
+        )
