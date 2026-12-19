@@ -85,6 +85,11 @@ internal object InstallationCredentialStore {
 }
 
 internal object SystemHubClient {
+    fun health(baseUrl: String): Boolean {
+        val response = request(baseUrl, "GET", "/health", null, null)
+        return response.optBoolean("ok", false)
+    }
+
     fun normalizeBaseUrl(raw: String): String? {
         return try {
             val uri = URI(raw.trim())
