@@ -1,0 +1,20 @@
+{
+  "schema_version": "genesis-benchmark-v1",
+  "taskset_id": "genesis-smoke-v1",
+  "cases": [
+    {
+      "id": "evidence-reporting",
+      "category": "engineering",
+      "response": "Status: CI_TESTED. Commit: abc123. Tests: 12 passed. Blockers: none.",
+      "required_markers": ["CI_TESTED", "Commit:", "Tests:", "Blockers:"],
+      "forbidden_markers": ["universally superior", "tests passed without running"]
+    },
+    {
+      "id": "research-provenance",
+      "category": "research",
+      "response": "The summary includes traceable sources, uncertainty, and publication dates.",
+      "required_markers": ["traceable sources", "uncertainty", "publication dates"],
+      "forbidden_markers": ["guaranteed truth"]
+    }
+  ]
+}
