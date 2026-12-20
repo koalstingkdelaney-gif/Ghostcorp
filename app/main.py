@@ -6,6 +6,7 @@ pipelines. Calling/SMS endpoints exist only to return the disabled state.
 """
 from fastapi import FastAPI, HTTPException, Header, Depends, Cookie, Request, Query
 from fastapi.responses import RedirectResponse, Response
+from fastapi.middleware.cors import CORSMiddleware
 from urllib.parse import parse_qs
 from pydantic import BaseModel, Field
 
@@ -83,6 +84,13 @@ def require_federation_admin(
 
 
 app = FastAPI(title="GhostCorp Web Agency", version=__version__)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[os.environ.get("GHOSTCORP_SITE_ORIGIN", "https://ghostcorpnet.com").rstrip("/")],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
+)
 
 
 @app.middleware("http")
