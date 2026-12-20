@@ -111,7 +111,6 @@ def test_agency_store_persists_email_free_prospect_and_never_assumes_contact_con
         def __init__(self):
             self.calls = []
             self.responses = [
-                Response([]),  # email suppression lookup
                 Response([]),  # prospect suppression lookup
                 Response([{"id": 17, "name": "Local Contractor"}]),
             ]
