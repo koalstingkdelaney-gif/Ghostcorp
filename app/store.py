@@ -63,6 +63,11 @@ CREATE TABLE IF NOT EXISTS suppressions (
     reason TEXT DEFAULT '',
     at TEXT DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS prospect_suppressions (
+    prospect_key TEXT PRIMARY KEY,
+    reason TEXT DEFAULT '',
+    at TEXT DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS proposals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     lead_id INTEGER NOT NULL,
@@ -182,12 +187,28 @@ class Store:
         ).fetchone()
         return row is not None
 
+    def suppress_prospect(self, prospect_key: str, reason: str = "") -> None:
+        key = (prospect_key or "").strip()
+        if not key:
+            return
+        self.conn.execute(
+            "INSERT OR IGNORE INTO prospect_suppressions (prospect_key, reason, at) VALUES (?,?,?)",
+            (key, reason, _now()),
+        )
+        self.conn.commit()
+
+    def is_prospect_suppressed(self, prospect_key: str) -> bool:
+        key = (prospect_key or "").strip()
+        if not key:
+            return False
+        return self.conn.execute(
+            "SELECT 1 FROM prospect_suppressions WHERE prospect_key=?", (key,)
+        ).fetchone() is not None
+
     def add_lead(self, lead: dict) -> str:
         """Returns added, duplicate, suppressed, or rejected."""
         email = (lead.get("email") or "").strip().lower() or None
         permission = lead.get("contact_permission") or "not_recorded"
-        if permission == "opted_out" or self.is_suppressed(email or ""):
-            return "suppressed"
         name = (lead.get("name") or "").strip()
         city = (lead.get("city") or "").strip()
         prospect_key = (lead.get("prospect_key") or "").strip()
@@ -197,6 +218,13 @@ class Store:
             prospect_key = hashlib.sha256(raw.encode("utf-8")).hexdigest()
         if not name:
             return "rejected"
+        if permission == "opted_out":
+            if email:
+                self.suppress(email, "explicit opt-out")
+            self.suppress_prospect(prospect_key, "explicit opt-out")
+            return "suppressed"
+        if self.is_suppressed(email or "") or self.is_prospect_suppressed(prospect_key):
+            return "suppressed"
         contact_url = (lead.get("contact_url") or "").strip()
         public_phone = (lead.get("public_phone") or "").strip()
         channel = lead.get("contact_channel") or (
