@@ -56,7 +56,7 @@ class SupabaseCoreStore:
                 headers=headers, timeout=self.timeout_seconds, **kwargs
             )
         else:
-            with httpx.Client(timeout=self.timeout_seconds) as client:
+            with httpx.Client(timeout=self.timeout_seconds, follow_redirects=False, trust_env=False) as client:
                 response = client.request(
                     method, self.url + "/rest/v1/" + path,
                     headers=headers, **kwargs
@@ -134,6 +134,11 @@ class SupabaseAgencyStore(SupabaseCoreStore):
     Only the backend service-role credential may construct this adapter.
     Tables are private by RLS and have no anon/authenticated policies.
     """
+
+    def health(self) -> dict:
+        """Check the private agency CRM tables without returning row data."""
+        self._request("GET", "gc_agency_leads?select=id&limit=1")
+        return {"configured": True, "reachable": True, "schema": "ghostcorp_agency_v1"}
 
     @staticmethod
     def _rows(response):
@@ -354,7 +359,7 @@ class SupabaseAgencyStore(SupabaseCoreStore):
             "PATCH", "gc_agency_jobs",
             params={"id": "eq." + str(int(job_id))},
             headers={"Content-Type": "application/json", "Prefer": "return=minimal"},
-            json={"status": status, "result": result},
+            json={"status": status, "result": result, "updated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()},
         )
 
     def log(self, actor: str, action: str, detail: str = "") -> None:
