@@ -1,0 +1,88 @@
+name: GhostCorp daily public prospect discovery
+
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+    inputs:
+      city:
+        description: "City to search"
+        required: false
+        default: "Connersville"
+        type: string
+      state:
+        description: "US state name"
+        required: false
+        default: "Indiana"
+        type: string
+      limit:
+        description: "Maximum number of listings (1-50)"
+        required: false
+        default: "25"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghostcorp-daily-public-prospect-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check backend configuration
+        id: preflight
+        env:
+          API_URL: ${{ vars.GHOSTCORP_API_URL }}
+          OWNER_TOKEN: ${{ secrets.GHOSTCORP_OWNER_TOKEN }}
+        shell: bash
+        run: |
+          if [[ -z "$API_URL" || -z "$OWNER_TOKEN" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Discovery skipped: configure GHOSTCORP_API_URL and GHOSTCORP_OWNER_TOKEN after the backend is deployed."
+            exit 0
+          fi
+          if [[ ! "$API_URL" =~ ^https://[^/]+/?$ ]]; then
+            echo "GHOSTCORP_API_URL must be an HTTPS origin with no path."
+            exit 1
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Import public business listings
+        if: steps.preflight.outputs.configured == 'true'
+        env:
+          API_URL: ${{ vars.GHOSTCORP_API_URL }}
+          OWNER_TOKEN: ${{ secrets.GHOSTCORP_OWNER_TOKEN }}
+          CITY_INPUT: ${{ inputs.city }}
+          STATE_INPUT: ${{ inputs.state }}
+          LIMIT_INPUT: ${{ inputs.limit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          CITY="${CITY_INPUT:-Connersville}"
+          STATE="${STATE_INPUT:-Indiana}"
+          LIMIT="${LIMIT_INPUT:-25}"
+          if [[ ! "$LIMIT" =~ ^[0-9]+$ ]] || (( LIMIT < 1 || LIMIT > 50 )); then
+            echo "limit must be an integer between 1 and 50"
+            exit 1
+          fi
+          PAYLOAD="$(jq -n --arg city "$CITY" --arg state "$STATE" --argjson limit "$LIMIT" '{city:$city,state:$state,limit:$limit}')"
+          HTTP_STATUS="$(curl --silent --show-error --output response.json --write-out '%{http_code}' \
+            --connect-timeout 5 --max-time 45 \
+            --request POST "$API_URL/api/discovery/openstreetmap" \
+            --header "Content-Type: application/json" \
+            --header "X-Federation-Admin: $OWNER_TOKEN" \
+            --data "$PAYLOAD")"
+          if [[ "$HTTP_STATUS" != "200" ]]; then
+            echo "Discovery endpoint returned HTTP $HTTP_STATUS"
+            exit 1
+          fi
+          jq -e '.import.counts' response.json >/dev/null
+          jq -r '"Discovery complete: added=" + (.import.counts.added|tostring) +
+            ", duplicate=" + (.import.counts.duplicate|tostring) +
+            ", suppressed=" + (.import.counts.suppressed|tostring) +
+            ", rejected=" + (.import.counts.rejected|tostring)' response.json
+          echo "No outbound communication was sent."
