@@ -75,6 +75,12 @@ class PlatformRegistry:
                 VALUES(?,?,?,?,?,?,?,?,?)""",
                 (slug, title, status, "Initial capability record; status reflects repository implementation, not deployment.",
                  _now(), json.dumps([]), json.dumps([]), "", "Review dependencies and deployment prerequisites."))
+        # Normalize legacy ambiguous states; the registry foundation is not a
+        # deployed distributed-compute fleet or a live financial integration.
+        self.conn.execute(
+            """UPDATE platform_capabilities SET status='IN_PROGRESS', updated_at=?
+            WHERE slug IN ('distributed-compute','finance-controls') AND status='PARTIAL'""",
+            (_now(),))
         self.conn.commit()
 
     def capabilities(self):
