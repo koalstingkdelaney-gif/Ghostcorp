@@ -56,6 +56,30 @@ def test_rejects_out_of_range_coordinates(tmp_path):
     client,_=make_client(tmp_path)
     assert client.post("/api/v1/cameras/import",json={"records":[record(latitude=91)]}).status_code==422
 
-def test_public_read_endpoint_does_not_require_owner_auth(tmp_path):
+def test_read_endpoint_accepts_explicit_permissive_test_gate(tmp_path):
     client,_=make_client(tmp_path)
     assert client.get("/api/v1/cameras").status_code==200
+
+
+def test_camera_api_requires_owner_and_keeps_data_private(tmp_path, monkeypatch):
+    from app import main
+    from fastapi import FastAPI
+    monkeypatch.setattr(main, "FEDERATION_ADMIN_TOKEN", "synthetic-camera-owner")
+    monkeypatch.setattr(main.settings, "paused", False)
+    catalogue = CameraCatalogue(str(tmp_path / "camera-private.db"))
+    api = FastAPI()
+    api.include_router(build_camera_router(catalogue, main.require_federation_admin,
+                                           main.guard_mutation, main.ai_registry_actor))
+    client = TestClient(api)
+    owner = {"X-Federation-Admin": "synthetic-camera-owner"}
+    for method, path in [("GET", "/api/v1/cameras"), ("POST", "/api/v1/cameras/import")]:
+        denied = client.request(method, path, json={"records": [record()]} if method == "POST" else None)
+        assert denied.status_code == 403
+        assert denied.headers["cache-control"] == "no-store"
+    assert client.post("/api/v1/cameras/import", headers=owner, json={"records": [record()]}).status_code == 200
+    result = client.get("/api/v1/cameras", headers=owner)
+    assert result.status_code == 200 and result.headers["cache-control"] == "no-store"
+    assert result.json()["public_distribution"] == "not enabled"
+    assert "not been independently verified" in result.json()["verification"]
+    monkeypatch.setattr(main.settings, "paused", True)
+    assert client.post("/api/v1/cameras/import", headers=owner, json={"records": [record()]}).status_code == 503

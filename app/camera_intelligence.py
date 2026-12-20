@@ -14,6 +14,8 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 
+from .ai_intelligence import PrivateValidationRoute
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS public_camera_locations (
  id TEXT PRIMARY KEY,
@@ -136,7 +138,8 @@ class CameraCatalogue:
             return [dict(row) for row in conn.execute(sql,params)]
 
 def build_camera_router(catalogue, owner_gate, pause_gate, actor_for_request):
-    router=APIRouter(prefix="/api/v1/cameras",tags=["Public camera transparency"])
+    router=APIRouter(prefix="/api/v1/cameras",tags=["Public camera transparency"],
+                     dependencies=[Depends(owner_gate)], route_class=PrivateValidationRoute)
 
     @router.get("")
     def list_cameras(south: float | None = Query(None, ge=-90, le=90),
@@ -152,9 +155,11 @@ def build_camera_router(catalogue, owner_gate, pause_gate, actor_for_request):
         items=catalogue.list_records(south,west,north,east,limit)
         return {"items":items,"count":len(items),"limit":limit,
                 "scope":"publicly documented records only",
-                "location_tracking":"not performed"}
+                "location_tracking":"not performed",
+                "verification":"source details are owner-supplied and have not been independently verified",
+                "public_distribution":"not enabled"}
 
-    @router.post("/import",dependencies=[Depends(owner_gate)])
+    @router.post("/import")
     def import_cameras(payload: CameraBatchIn, request: Request):
         pause_gate()
         try:

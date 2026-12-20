@@ -205,6 +205,42 @@ class WebsiteServiceWorkflow:
                 "automatic_send_enabled": False, "automatic_payment_enabled": False,
                 "note": "Drafts require owner review; legacy records have unrecorded consent."}
 
+    def next_step(self, request_id: int, *, now: int | None = None) -> dict:
+        """Offer an owner-only, read-only next step; never contact or transact."""
+        row = self.conn.execute(
+            """SELECT r.id,r.status,r.token_expires_at,i.consent_recorded
+               FROM website_service_requests r
+               LEFT JOIN website_service_intake i ON i.request_id=r.id
+               WHERE r.id=?""", (int(request_id),),
+        ).fetchone()
+        if not row:
+            raise LookupError("service request not found")
+        status = row["status"]
+        steps = {
+            "RECEIVED": ("review_request", "Review the request and decide whether an authorized audit is appropriate."),
+            "AUDITED": ("review_audit", "Review the audit evidence before preparing a proposal."),
+            "PROPOSAL_READY": ("review_proposal", "Review the proposal and obtain customer approval through the existing workflow."),
+            "AWAITING_CUSTOMER_APPROVAL": ("await_decision", "Wait for the customer's decision; do not assume approval."),
+            "CUSTOMER_APPROVED": ("verify_payment", "Verify the payment and purchaser before beginning work through the existing delivery gate."),
+            "CUSTOMER_DECLINED": ("respect_decline", "Respect the customer's decision; do not treat this request as a sale."),
+            "IN_PROGRESS": ("review_delivery", "Review the work and existing payment status before recording delivery."),
+            "DELIVERED": ("review_completion", "Review the completed delivery record; do not assume a review or referral was requested."),
+        }
+        action, summary = steps.get(status, ("manual_review", "Unrecognized request status; review manually before taking action."))
+        current_time = int(time.time()) if now is None else now
+        if status == "AWAITING_CUSTOMER_APPROVAL" and row["token_expires_at"] < current_time:
+            action = "approval_link_expired"
+            summary = "The approval link has expired; review the request manually. No customer approval is implied."
+        consent = {1: "recorded", 0: "not_recorded"}.get(row["consent_recorded"], "unknown")
+        return {
+            "request_id": row["id"], "status": status,
+            "contact_permission": consent,
+            "next_action": action, "guidance": summary,
+            "cautions": ["Check the current permission and applicable rules before any contact; recorded consent can change.",
+                         "Customer approval and payment must be verified separately before delivery."],
+            "automatic_contact": False, "automatic_payment": False, "automatic_execution": False,
+        }
+
     def record_audit(self, request_id: int, audit: dict) -> dict:
         item = self.get(request_id)
         if not item:

@@ -29,7 +29,7 @@ requirements. Review the license before redistributing a combined database.
 
 ## API
 
-- `GET /api/v1/cameras`: public, read-only catalogue.
+- `GET /api/v1/cameras`: owner-authenticated, read-only catalogue; public distribution is disabled pending review.
 - `GET /api/v1/cameras?south=...&west=...&north=...&east=...`: bounding-box
   query for viewport-based map loading.
 - `POST /api/v1/cameras/import`: owner-authenticated batch upsert; maximum
@@ -42,10 +42,8 @@ source ID updates that record rather than duplicating it. Imports are audited.
 
 ## Confidence and safety rules
 
-- `official_record` means the source is an official record, not proof the
-  camera is still operating.
-- `community_confirmed` means a community contributor reported seeing it;
-  it does not prove the device is powered on or connected.
+- `official_record` is an owner-supplied claim that the source is an official record; it is not independently checked and does not prove the camera is still operating.
+- `community_confirmed` is an owner-supplied claim that a community contributor reported seeing it; it is not independently checked and does not prove the device is powered on or connected.
 - `reported` and `unverified` remain visibly uncertain.
 - Never infer a camera is absent because no point appears on the map.
 - Do not expose private camera feeds, plate reads, vehicle identities, or
