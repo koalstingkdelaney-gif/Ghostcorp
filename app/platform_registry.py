@@ -19,7 +19,7 @@ def _now():
 
 CAPABILITIES = [
     ("infrastructure-discovery", "Discover permitted free infrastructure", "PLANNED"),
-    ("distributed-compute", "Opt-in contributor compute registry", "PARTIAL"),
+    ("distributed-compute", "Opt-in contributor compute registry", "IN_PROGRESS"),
     ("corporate-partnerships", "Corporate compute partnership pipeline", "PLANNED"),
     ("mesh-communications", "Meshtastic low-bandwidth communications adapter", "PLANNED"),
     ("persistent-memory", "Durable vector and knowledge-graph memory", "PLANNED"),
@@ -27,7 +27,7 @@ CAPABILITIES = [
     ("model-operations", "Local model catalogue and resource-aware routing", "PLANNED"),
     ("business-communications", "Authorized email and customer communication", "PLANNED"),
     ("security-recovery", "Security monitoring and recovery workflows", "PLANNED"),
-    ("finance-controls", "Ledger, budget and payout approval controls", "PARTIAL"),
+    ("finance-controls", "Ledger, budget and payout approval controls", "IN_PROGRESS"),
     ("vr-business-console", "VR headquarters business console", "PLANNED"),
     ("disaster-recovery", "Backup, failover and recovery verification", "PLANNED"),
 ]
@@ -43,7 +43,11 @@ class PlatformRegistry:
         self.conn.executescript("""
         CREATE TABLE IF NOT EXISTS platform_capabilities(
           slug TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
-          detail TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL
+          detail TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL,
+          dependencies TEXT NOT NULL DEFAULT '[]',
+          permissions TEXT NOT NULL DEFAULT '[]',
+          last_test TEXT NOT NULL DEFAULT '',
+          owner_action TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS compute_contributors(
           node_id TEXT PRIMARY KEY, display_name TEXT NOT NULL,
@@ -52,20 +56,39 @@ class PlatformRegistry:
           last_seen TEXT NOT NULL DEFAULT '', metrics TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL
         );
         """)
+        capability_columns = {row[1] for row in self.conn.execute('PRAGMA table_info(platform_capabilities)')}
+        for name, declaration in (
+            ("dependencies", "TEXT NOT NULL DEFAULT '[]'"),
+            ("permissions", "TEXT NOT NULL DEFAULT '[]'"),
+            ("last_test", "TEXT NOT NULL DEFAULT ''"),
+            ("owner_action", "TEXT NOT NULL DEFAULT ''"),
+        ):
+            if name not in capability_columns:
+                self.conn.execute(f"ALTER TABLE platform_capabilities ADD COLUMN {name} {declaration}")
         columns = {row[1] for row in self.conn.execute('PRAGMA table_info(compute_contributors)')}
         if 'metrics' not in columns:
             self.conn.execute("ALTER TABLE compute_contributors ADD COLUMN metrics TEXT NOT NULL DEFAULT '{}'")
         for slug, title, status in CAPABILITIES:
             self.conn.execute(
-                "INSERT OR IGNORE INTO platform_capabilities VALUES(?,?,?,?,?)",
-                (slug, title, status, "Initial platform capability tracking record.", _now()))
+                """INSERT OR IGNORE INTO platform_capabilities
+                (slug,title,status,detail,updated_at,dependencies,permissions,last_test,owner_action)
+                VALUES(?,?,?,?,?,?,?,?,?)""",
+                (slug, title, status, "Initial capability record; status reflects repository implementation, not deployment.",
+                 _now(), json.dumps([]), json.dumps([]), "", "Review dependencies and deployment prerequisites."))
         self.conn.commit()
 
     def capabilities(self):
         rows = self.conn.execute(
-            "SELECT slug,title,status,detail,updated_at FROM platform_capabilities ORDER BY slug"
+            """SELECT slug,title,status,detail,updated_at,dependencies,permissions,last_test,owner_action
+            FROM platform_capabilities ORDER BY slug"""
         ).fetchall()
-        return [dict(r) for r in rows]
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["dependencies"] = json.loads(item["dependencies"])
+            item["permissions"] = json.loads(item["permissions"])
+            result.append(item)
+        return result
 
     def enroll(self, display_name, consent_version, resources):
         display_name = str(display_name).strip()
