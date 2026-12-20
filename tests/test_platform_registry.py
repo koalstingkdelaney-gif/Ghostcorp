@@ -1,4 +1,5 @@
 import pytest
+import sqlite3
 
 from app.platform_registry import PlatformRegistry
 
@@ -99,3 +100,33 @@ def test_two_coordinators_cannot_approve_same_node_twice(tmp_path):
     registry.revoke(node_id)
     with pytest.raises(ValueError):
         peers[0].approve(node_id)
+
+
+
+def test_legacy_capability_schema_is_upgraded_and_partial_states_normalized(tmp_path):
+    path = tmp_path / "legacy-platform.db"
+    conn = sqlite3.connect(path)
+    conn.execute("""CREATE TABLE platform_capabilities(
+        slug TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
+        detail TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL
+    )""")
+    conn.execute("""INSERT INTO platform_capabilities
+        (slug,title,status,detail,updated_at)
+        VALUES('distributed-compute','Opt-in contributor compute registry','PARTIAL','legacy','2026-11-01T00:00:00Z')""")
+    conn.execute("""CREATE TABLE compute_contributors(
+        node_id TEXT PRIMARY KEY, display_name TEXT NOT NULL,
+        consent_version TEXT NOT NULL, resources TEXT NOT NULL,
+        status TEXT NOT NULL, token_hash TEXT NOT NULL DEFAULT '',
+        last_seen TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+    )""")
+    conn.commit()
+    conn.close()
+
+    registry = PlatformRegistry(str(path))
+    capability = next(item for item in registry.capabilities()
+                      if item["slug"] == "distributed-compute")
+    assert capability["status"] == "IN_PROGRESS"
+    assert capability["dependencies"] == []
+    assert capability["permissions"] == []
+    assert capability["last_test"] == ""
+    assert capability["owner_action"]
