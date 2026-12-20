@@ -57,7 +57,7 @@ def test_contact_form_or_phone_only_prospects_are_accepted_without_fake_email():
     lead = store.leads()[0]
     assert lead["email"] is None
     assert lead["public_phone"] == "(765) 555-0123"
-    assert lead["contact_channel"] == "web"
+    assert lead["contact_channel"] == "phone"
     assert lead["contact_permission"] == "not_recorded"
 
 
