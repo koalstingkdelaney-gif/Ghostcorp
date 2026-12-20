@@ -66,7 +66,7 @@ def test_no_contact_details_are_not_invented_and_same_business_deduplicates():
     item = valid_record(email="", public_phone="", contact_url="")
     assert ingest_results(store, [item], "approved-search")["counts"]["added"] == 1
     assert ingest_results(store, [item], "approved-search")["counts"]["duplicate"] == 1
-    assert next(row for row in store.leads() if row["name"] == "Phone Only Prospect")["email"] is None
+    assert next(row for row in store.leads() if row["name"] == "Example Roofing")["email"] is None
     assert store.leads()[0]["contact_channel"] == "none"
 
 
@@ -77,7 +77,7 @@ def test_invalid_contact_url_and_opted_out_record_are_rejected_or_suppressed():
     result = ingest_results(store, [valid_record(email="", contact_permission="opted_out")], "approved-search")
     assert result["counts"]["suppressed"] == 1
     assert store.leads() == []
-    repeated = ingest_results(store, [valid_record(name="Opted out", email="", contact_permission="not_recorded")], "approved-search")
+    repeated = ingest_results(store, [valid_record(email="", contact_permission="not_recorded")], "approved-search")
     assert repeated["counts"]["suppressed"] == 1
 
 
