@@ -126,3 +126,251 @@ class SupabaseCoreStore:
             "destination_counts": counts,
             "all_counts_available": all(value is not None for value in counts.values()),
         }
+
+
+class SupabaseAgencyStore(SupabaseCoreStore):
+    """PostgREST-backed implementation of the agency CRM Store interface.
+
+    Only the backend service-role credential may construct this adapter.
+    Tables are private by RLS and have no anon/authenticated policies.
+    """
+
+    @staticmethod
+    def _rows(response):
+        rows = response.json()
+        if not isinstance(rows, list):
+            raise RuntimeError("Supabase returned an unexpected table response")
+        return rows
+
+    @staticmethod
+    def _lead(row):
+        result = dict(row)
+        result["score_reasons"] = __import__("json").dumps(result.get("score_reasons") or [])
+        result["audit"] = __import__("json").dumps(result.get("audit") or {}) if result.get("audit") is not None else ""
+        result["evidence_json"] = __import__("json").dumps(result.get("evidence_json") or [])
+        return result
+
+    def _count(self, table: str, filters: dict | None = None) -> int:
+        params = {"select": "id", "limit": "0"}
+        params.update(filters or {})
+        response = self._request(
+            "GET", table,
+            params=params,
+            headers={"Prefer": "count=exact", "Range": "0-0"},
+        )
+        content_range = response.headers.get("content-range", "")
+        total = content_range.rsplit("/", 1)[-1] if "/" in content_range else ""
+        return int(total) if total.isdigit() else 0
+
+    def suppress(self, email: str, reason: str = "") -> None:
+        normalized = (email or "").strip().lower()
+        if not normalized:
+            return
+        self._request(
+            "POST", "gc_agency_suppressions",
+            params={"on_conflict": "email"},
+            headers={"Content-Type": "application/json",
+                     "Prefer": "resolution=merge-duplicates,return=minimal"},
+            json={"email": normalized, "reason": reason},
+        )
+
+    def is_suppressed(self, email: str) -> bool:
+        normalized = (email or "").strip().lower()
+        if not normalized:
+            return False
+        rows = self._rows(self._request(
+            "GET", "gc_agency_suppressions",
+            params={"select": "email", "email": "eq." + normalized, "limit": "1"},
+        ))
+        return bool(rows)
+
+    def suppress_prospect(self, prospect_key: str, reason: str = "") -> None:
+        key = (prospect_key or "").strip()
+        if not key:
+            return
+        self._request(
+            "POST", "gc_agency_prospect_suppressions",
+            params={"on_conflict": "prospect_key"},
+            headers={"Content-Type": "application/json",
+                     "Prefer": "resolution=merge-duplicates,return=minimal"},
+            json={"prospect_key": key, "reason": reason},
+        )
+
+    def is_prospect_suppressed(self, prospect_key: str) -> bool:
+        key = (prospect_key or "").strip()
+        if not key:
+            return False
+        rows = self._rows(self._request(
+            "GET", "gc_agency_prospect_suppressions",
+            params={"select": "prospect_key", "prospect_key": "eq." + key, "limit": "1"},
+        ))
+        return bool(rows)
+
+    def add_lead(self, lead: dict) -> str:
+        import hashlib
+        email = (lead.get("email") or "").strip().lower() or None
+        permission = lead.get("contact_permission") or "not_recorded"
+        name = (lead.get("name") or "").strip()
+        city = (lead.get("city") or "").strip()
+        prospect_key = (lead.get("prospect_key") or "").strip()
+        if not prospect_key:
+            raw = "|".join((name.casefold(), city.casefold(),
+                            (lead.get("source_url") or "").casefold()))
+            prospect_key = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        if not name:
+            return "rejected"
+        if permission == "opted_out":
+            if email:
+                self.suppress(email, "explicit opt-out")
+            self.suppress_prospect(prospect_key, "explicit opt-out")
+            return "suppressed"
+        if self.is_suppressed(email or "") or self.is_prospect_suppressed(prospect_key):
+            return "suppressed"
+        import json
+        payload = {
+            "name": name[:200], "email": email, "city": city[:120],
+            "vertical": (lead.get("vertical") or "")[:120],
+            "service": (lead.get("service") or "")[:120],
+            "source_url": (lead.get("source_url") or "")[:2048],
+            "source": (lead.get("source") or "")[:120],
+            "score": int(lead.get("score", 0)),
+            "score_reasons": lead.get("score_reasons", []),
+            "status": lead.get("status", "ready"),
+            "public_phone": (lead.get("public_phone") or "")[:60],
+            "contact_url": (lead.get("contact_url") or "")[:2048],
+            "contact_channel": lead.get("contact_channel") or (
+                "email" if email else "phone" if lead.get("public_phone") else
+                "web" if lead.get("contact_url") else "none"
+            ),
+            "contact_permission": permission,
+            "prospect_key": prospect_key,
+            "evidence_json": lead.get("evidence", []),
+            "source_collected_at": (lead.get("source_collected_at") or "")[:40],
+        }
+        try:
+            response = self._request(
+                "POST", "gc_agency_leads",
+                headers={"Content-Type": "application/json", "Prefer": "return=representation"},
+                json=payload,
+            )
+            return "added" if self._rows(response) else "duplicate"
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 409:
+                return "duplicate"
+            raise
+
+    def leads(self, limit: int = 5000):
+        rows = self._rows(self._request(
+            "GET", "gc_agency_leads",
+            params={"select": "*", "order": "score.desc,id.asc",
+                    "limit": str(max(1, min(int(limit), 5000)))},
+        ))
+        return [self._lead(row) for row in rows]
+
+    def lead(self, lead_id: int):
+        rows = self._rows(self._request(
+            "GET", "gc_agency_leads",
+            params={"select": "*", "id": "eq." + str(int(lead_id)), "limit": "1"},
+        ))
+        return self._lead(rows[0]) if rows else None
+
+    def set_audit(self, lead_id: int, audit: dict) -> None:
+        self._request(
+            "PATCH", "gc_agency_leads",
+            params={"id": "eq." + str(int(lead_id))},
+            headers={"Content-Type": "application/json", "Prefer": "return=minimal"},
+            json={"audit": audit},
+        )
+
+    def qualify_lead(self, lead_id: int, service: str, score: int, reasons: list[str]) -> bool:
+        rows = self._rows(self._request(
+            "PATCH", "gc_agency_leads",
+            params={"id": "eq." + str(int(lead_id))},
+            headers={"Content-Type": "application/json", "Prefer": "return=representation"},
+            json={"service": service, "score": int(score),
+                  "score_reasons": reasons, "status": "qualified"},
+        ))
+        return bool(rows)
+
+    def update_lead_score(self, lead_id: int, score: int, reasons: list[str]) -> bool:
+        rows = self._rows(self._request(
+            "PATCH", "gc_agency_leads",
+            params={"id": "eq." + str(int(lead_id))},
+            headers={"Content-Type": "application/json", "Prefer": "return=representation"},
+            json={"score": int(score), "score_reasons": reasons},
+        ))
+        return bool(rows)
+
+    def add_proposal(self, lead_id: int, package: str, upfront: int, monthly: int, body: str) -> int:
+        rows = self._rows(self._request(
+            "POST", "gc_agency_proposals",
+            headers={"Content-Type": "application/json", "Prefer": "return=representation"},
+            json={"lead_id": int(lead_id), "package": package,
+                  "total_upfront_usd": int(upfront), "monthly_usd": int(monthly),
+                  "body": body, "status": "draft"},
+        ))
+        if len(rows) != 1:
+            raise RuntimeError("Supabase did not return the created proposal")
+        return int(rows[0]["id"])
+
+    def proposals(self):
+        return self._rows(self._request(
+            "GET", "gc_agency_proposals",
+            params={"select": "*", "order": "id.desc"},
+        ))
+
+    def enqueue(self, kind: str, key: str, payload: dict) -> str:
+        import json
+        if not key or len(key) > 120 or not isinstance(payload, dict) or len(json.dumps(payload).encode("utf-8")) > 65536:
+            raise ValueError("invalid or oversized job")
+        try:
+            rows = self._rows(self._request(
+                "POST", "gc_agency_jobs",
+                params={"on_conflict": "idempotency_key"},
+                headers={"Content-Type": "application/json",
+                         "Prefer": "resolution=ignore-duplicates,return=representation"},
+                json={"kind": kind, "idempotency_key": key, "payload": payload,
+                      "status": "pending"},
+            ))
+            return "queued" if rows else "duplicate"
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 409:
+                return "duplicate"
+            raise
+
+    def pending_jobs(self, limit: int = 50):
+        rows = self._rows(self._request(
+            "GET", "gc_agency_jobs",
+            params={"select": "*", "status": "eq.pending",
+                    "order": "id.asc", "limit": str(max(1, min(int(limit), 100)))},
+        ))
+        import json
+        for row in rows:
+            row["payload"] = json.dumps(row.get("payload") or {})
+        return rows
+
+    def finish_job(self, job_id: int, status: str, result: str = "") -> None:
+        self._request(
+            "PATCH", "gc_agency_jobs",
+            params={"id": "eq." + str(int(job_id))},
+            headers={"Content-Type": "application/json", "Prefer": "return=minimal"},
+            json={"status": status, "result": result},
+        )
+
+    def log(self, actor: str, action: str, detail: str = "") -> None:
+        self._request(
+            "POST", "gc_agency_audit_log",
+            headers={"Content-Type": "application/json", "Prefer": "return=minimal"},
+            json={"actor": actor, "action": action, "detail": detail},
+        )
+
+    def summary(self) -> dict:
+        return {
+            "leads_total": self._count("gc_agency_leads"),
+            "leads_ready": self._count("gc_agency_leads", {"status": "eq.ready"}),
+            "leads_audited": self._count("gc_agency_leads", {"audit": "not.is.null"}),
+            "proposals_drafted": self._count("gc_agency_proposals"),
+            "suppressions": self._count("gc_agency_suppressions"),
+            "jobs_pending": self._count("gc_agency_jobs", {"status": "eq.pending"}),
+            "jobs_done": self._count("gc_agency_jobs", {"status": "eq.done"}),
+        }
