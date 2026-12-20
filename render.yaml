@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: ghostcorp-api
+    runtime: docker
+    region: ohio
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /ready
+    autoDeploy: true
+    envVars:
+      - key: AGENCY_STORE_BACKEND
+        value: supabase
+      - key: SUPABASE_URL
+        value: https://kzvqvdryhnshzfrqbhnz.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: AGENCY_DB_PATH
+        value: /tmp/agency.db
+      - key: AGENCY_PAUSED
+        sync: false
+      - key: AGENCY_SPEND_CAP_USD
+        value: "0"
+      - key: PAYMENTS_MODE
+        value: disabled
+      - key: CALLING_ENABLED
+        value: "0"
+      - key: SMS_ENABLED
+        value: "0"
+      - key: FEDERATION_ADMIN_TOKEN
+        sync: false
+      - key: GITHUB_OAUTH_CLIENT_ID
+        sync: false
+      - key: GITHUB_OAUTH_CLIENT_SECRET
+        sync: false
+      - key: OWNER_GITHUB_LOGIN
+        value: koalstingkdelaney-gif
+      - key: GHOSTCORP_OWNER_EMAIL
+        sync: false
+      - key: OWNER_SESSION_SECRET
+        sync: false
+      - key: GITHUB_OAUTH_REDIRECT_URI
+        value: https://api.ghostcorpnet.com/auth/github/callback
+      - key: GHOSTCORP_SITE_ORIGIN
+        value: https://ghostcorpnet.com
