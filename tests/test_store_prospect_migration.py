@@ -34,7 +34,7 @@ def test_legacy_email_required_database_migrates_without_losing_leads_or_proposa
     assert store.add_lead({"name": "Phone Only Prospect", "city": "Connersville",
         "source_url": "https://www.openstreetmap.org/node/1",
         "public_phone": "(765) 555-0123", "contact_permission": "not_recorded"}) == "added"
-    assert store.leads()[0]["email"] is None
+    assert next(row for row in store.leads() if row["name"] == "Phone Only Prospect")["email"] is None
     store.conn.close()
 
 
