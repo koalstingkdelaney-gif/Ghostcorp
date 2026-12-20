@@ -24,6 +24,7 @@ class Settings:
     existing_optouts_path: str = os.environ.get("EXISTING_OPTOUTS_PATH", "")
     supabase_url: str = os.environ.get("SUPABASE_URL", "")
     supabase_service_role_key: str = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+    agency_store_backend: str = os.environ.get("AGENCY_STORE_BACKEND", "sqlite")
 
 
 def load_settings() -> Settings:
@@ -38,4 +39,5 @@ def load_settings() -> Settings:
         existing_optouts_path=os.environ.get("EXISTING_OPTOUTS_PATH", ""),
         supabase_url=os.environ.get("SUPABASE_URL", ""),
         supabase_service_role_key=os.environ.get("SUPABASE_SERVICE_ROLE_KEY", ""),
+        agency_store_backend=os.environ.get("AGENCY_STORE_BACKEND", "sqlite"),
     )
