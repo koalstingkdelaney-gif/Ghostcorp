@@ -102,3 +102,93 @@ def test_migration_preflight_marks_unknown_counts_incomplete():
     result = store.migration_preflight()
     assert result["all_counts_available"] is False
     assert set(result["destination_counts"].values()) == {None}
+
+
+def test_agency_store_persists_email_free_prospect_and_never_assumes_contact_consent():
+    from app.supabase_store import SupabaseAgencyStore
+
+    class SequenceClient:
+        def __init__(self):
+            self.calls = []
+            self.responses = [
+                Response([]),  # email suppression lookup
+                Response([]),  # prospect suppression lookup
+                Response([{"id": 17, "name": "Local Contractor"}]),
+            ]
+        def request(self, method, url, **kwargs):
+            self.calls.append((method, url, kwargs))
+            return self.responses.pop(0)
+
+    client = SequenceClient()
+    store = SupabaseAgencyStore("https://example.supabase.co", "service-secret", client=client)
+    result = store.add_lead({
+        "name": "Local Contractor",
+        "city": "Connersville",
+        "public_phone": "(765) 555-0123",
+        "contact_url": "https://example.org/contact",
+        "source_url": "https://www.openstreetmap.org/node/123",
+        "contact_permission": "not_recorded",
+    })
+    assert result == "added"
+    payload = client.calls[-1][2]["json"]
+    assert payload["email"] is None
+    assert payload["contact_permission"] == "not_recorded"
+    assert payload["public_phone"] == "(765) 555-0123"
+    assert payload["prospect_key"]
+
+
+def test_agency_store_lead_reads_restore_json_fields_for_existing_interface():
+    from app.supabase_store import SupabaseAgencyStore
+
+    client = FakeClient(Response([{
+        "id": 5, "name": "Example", "email": None, "score_reasons": ["reason"],
+        "audit": {"status": "checked"}, "evidence_json": [{"source": "osm"}],
+    }]))
+    store = SupabaseAgencyStore("https://example.supabase.co", "secret", client=client)
+    lead = store.lead(5)
+    import json
+    assert json.loads(lead["score_reasons"]) == ["reason"]
+    assert json.loads(lead["audit"]) == {"status": "checked"}
+    assert json.loads(lead["evidence_json"]) == [{"source": "osm"}]
+
+
+def test_agency_store_drafts_proposal_and_updates_job_state():
+    from app.supabase_store import SupabaseAgencyStore
+
+    class SequenceClient:
+        def __init__(self):
+            self.calls = []
+            self.responses = [
+                Response([{"id": 41}]),
+                Response([]),
+            ]
+        def request(self, method, url, **kwargs):
+            self.calls.append((method, url, kwargs))
+            return self.responses.pop(0)
+
+    client = SequenceClient()
+    store = SupabaseAgencyStore("https://example.supabase.co", "secret", client=client)
+    proposal_id = store.add_proposal(5, "AI Front Desk", 299, 149, "Draft only")
+    assert proposal_id == 41
+    assert client.calls[0][1].endswith("/gc_agency_proposals")
+    store.finish_job(9, "done")
+    assert client.calls[1][0] == "PATCH"
+    assert client.calls[1][2]["json"] == {"status": "done", "result": ""}
+
+
+def test_agency_store_uses_idempotency_for_jobs():
+    from app.supabase_store import SupabaseAgencyStore
+
+    class SequenceClient:
+        def __init__(self):
+            self.calls = []
+            self.responses = [Response([{"id": 8}]), Response([])]
+        def request(self, method, url, **kwargs):
+            self.calls.append((method, url, kwargs))
+            return self.responses.pop(0)
+
+    client = SequenceClient()
+    store = SupabaseAgencyStore("https://example.supabase.co", "secret", client=client)
+    assert store.enqueue("audit_lead", "same-key", {"lead_id": 5}) == "queued"
+    assert store.enqueue("audit_lead", "same-key", {"lead_id": 5}) == "duplicate"
+    assert client.calls[0][2]["params"]["on_conflict"] == "idempotency_key"
