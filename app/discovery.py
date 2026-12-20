@@ -26,7 +26,7 @@ MAX_OVERPASS_BYTES = 2 * 1024 * 1024
 MAX_OVERPASS_ELEMENTS = 50
 OVERPASS_MIN_INTERVAL_SECONDS = 15 * 60
 _OVERPASS_LOCK = threading.Lock()
-_LAST_OVERPASS_QUERY_AT = 0.0
+_LAST_OVERPASS_QUERY_AT: float | None = None
 
 
 class DiscoveryRecordError(ValueError):
@@ -150,7 +150,8 @@ def fetch_openstreetmap_businesses(
     query = build_overpass_query(city, state, limit)
     with _OVERPASS_LOCK:
         now = time.monotonic()
-        if now - _LAST_OVERPASS_QUERY_AT < OVERPASS_MIN_INTERVAL_SECONDS:
+        if (_LAST_OVERPASS_QUERY_AT is not None
+                and now - _LAST_OVERPASS_QUERY_AT < OVERPASS_MIN_INTERVAL_SECONDS):
             raise DiscoveryRecordError("OpenStreetMap discovery is rate-limited to one query every 15 minutes per worker")
         _LAST_OVERPASS_QUERY_AT = now
     try:
