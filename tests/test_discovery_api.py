@@ -49,3 +49,19 @@ def test_openstreetmap_discovery_is_owner_gated_and_imports_only_review_records(
     assert lead["email"] is None
     assert lead["public_phone"] == "(765) 555-0123"
     assert lead["contact_permission"] == "not_recorded"
+
+
+def test_owner_dashboard_cors_is_exact_origin_and_credentialed():
+    client = TestClient(main.app)
+    response = client.options(
+        "/api/leads",
+        headers={
+            "Origin": "https://ghostcorpnet.com",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "content-type,x-csrf-token",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "https://ghostcorpnet.com"
+    assert response.headers["access-control-allow-credentials"] == "true"
+    assert "https://ghostcorpnet.com" != "*"

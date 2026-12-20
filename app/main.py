@@ -4,8 +4,10 @@ Outbound communications are disabled at this layer too: there is no send
 endpoint that can fire. Proposals are drafts for the existing gated
 pipelines. Calling/SMS endpoints exist only to return the disabled state.
 """
+import os
 from fastapi import FastAPI, HTTPException, Header, Depends, Cookie, Request, Query
 from fastapi.responses import RedirectResponse, Response
+from fastapi.middleware.cors import CORSMiddleware
 from urllib.parse import parse_qs
 from pydantic import BaseModel, Field
 
@@ -19,13 +21,22 @@ from .jobs import run_pending
 from .proposals import PACKAGES, build_proposal
 from .scoring import score_lead
 from .store import Store
+from .supabase_store import SupabaseAgencyStore
 from .customer_feedback import CustomerFeedback, FeedbackError
 from .product_pipeline import ProductPipeline, ProductPipelineError
 from .gumroad import GumroadSales, GumroadError
 from .service_workflow import WebsiteServiceWorkflow, ServiceWorkflowError
 
 settings = load_settings()
-store = Store(settings.db_path)
+if settings.agency_store_backend.strip().lower() == "supabase":
+    store = SupabaseAgencyStore(
+        url=settings.supabase_url,
+        service_role_key=settings.supabase_service_role_key,
+    )
+elif settings.agency_store_backend.strip().lower() == "sqlite":
+    store = Store(settings.db_path)
+else:
+    raise RuntimeError("AGENCY_STORE_BACKEND must be sqlite or supabase")
 customer_feedback = CustomerFeedback(settings.db_path)
 product_pipeline = ProductPipeline(settings.db_path)
 gumroad_sales = GumroadSales(settings.db_path)
@@ -74,6 +85,13 @@ def require_federation_admin(
 
 
 app = FastAPI(title="GhostCorp Web Agency", version=__version__)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[os.environ.get("GHOSTCORP_SITE_ORIGIN", "https://ghostcorpnet.com").rstrip("/")],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
+)
 
 
 @app.middleware("http")

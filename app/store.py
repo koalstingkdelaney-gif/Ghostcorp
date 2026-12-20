@@ -278,6 +278,14 @@ class Store:
         self.conn.commit()
         return cur.rowcount == 1
 
+    def update_lead_score(self, lead_id: int, score: int, reasons: list[str]) -> bool:
+        cur = self.conn.execute(
+            "UPDATE leads SET score=?, score_reasons=? WHERE id=?",
+            (int(score), json.dumps(reasons), lead_id),
+        )
+        self.conn.commit()
+        return cur.rowcount == 1
+
     def add_proposal(self, lead_id: int, package: str, upfront: int, monthly: int, body: str) -> int:
         cur = self.conn.execute(
             """INSERT INTO proposals (lead_id, package, total_upfront_usd, monthly_usd, body, created_at)
