@@ -4,6 +4,7 @@ Outbound communications are disabled at this layer too: there is no send
 endpoint that can fire. Proposals are drafts for the existing gated
 pipelines. Calling/SMS endpoints exist only to return the disabled state.
 """
+import os
 from fastapi import FastAPI, HTTPException, Header, Depends, Cookie, Request, Query
 from fastapi.responses import RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
