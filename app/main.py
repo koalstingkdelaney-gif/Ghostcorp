@@ -1751,3 +1751,10 @@ def ollama_inventory_config():
 ollama_inventory = OllamaInventory(ai_registry)
 app.include_router(build_ollama_inventory_router(ollama_inventory, require_federation_admin,
                                                 guard_mutation, ai_registry_actor, ollama_inventory_config))
+
+
+# Existing main-branch public-camera catalogue, private pending source review.
+from .camera_intelligence import CameraCatalogue, build_camera_router
+camera_catalogue = CameraCatalogue(settings.db_path)
+app.include_router(build_camera_router(camera_catalogue, require_federation_admin,
+                                       guard_mutation, ai_registry_actor))
