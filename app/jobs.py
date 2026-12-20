@@ -26,11 +26,7 @@ def run_pending(store, limit: int = 50) -> dict:
             elif job["kind"] == "rescore_lead":
                 lead = store.lead(payload["lead_id"])
                 score, reasons = score_lead(lead)
-                store.conn.execute(
-                    "UPDATE leads SET score=?, score_reasons=? WHERE id=?",
-                    (score, json.dumps(reasons), lead["id"]),
-                )
-                store.conn.commit()
+                store.update_lead_score(lead["id"], score, reasons)
             else:
                 raise ValueError(f"unknown job kind {job['kind']}")
             store.finish_job(job["id"], "done")
