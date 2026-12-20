@@ -8,3 +8,8 @@ data/
 
 # Encrypted runtime backups must never enter Git
 backups/
+
+# Local build deliverables must not be committed.
+local-artifacts/
+android/spectre/.gradle/
+android/spectre/local.properties
