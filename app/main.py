@@ -188,6 +188,10 @@ class OpenStreetMapDiscoveryIn(BaseModel):
     limit: int = Field(default=50, ge=1, le=50)
 
 
+class LeadQualificationIn(BaseModel):
+    service: str = Field(pattern=r"^(AI Website|AI Front Desk|Property Video Walkthroughs)$")
+
+
 class PublicProblemSubmissionIn(BaseModel):
     problem: str = Field(min_length=20, max_length=2000)
     context: str = Field(default="", max_length=1500)
@@ -662,6 +666,21 @@ def discover_openstreetmap_businesses(payload: OpenStreetMapDiscoveryIn):
 @app.get("/api/leads", dependencies=[Depends(require_federation_admin)])
 def list_leads(limit: int = 200):
     return store.leads(max(1, min(limit, 5000)))
+
+
+@app.post("/api/leads/{lead_id}/qualify", dependencies=[Depends(require_federation_admin)])
+def qualify_lead(lead_id: int, payload: LeadQualificationIn):
+    guard_mutation()
+    lead = store.lead(lead_id)
+    if not lead:
+        raise HTTPException(404, "lead not found")
+    score, reasons = score_lead({**lead, "service": payload.service})
+    store.qualify_lead(lead_id, payload.service, score, reasons)
+    store.log("federation_admin", "lead_qualified",
+              f"lead_id={lead_id}; service={payload.service}")
+    return {"lead_id": lead_id, "service": payload.service,
+            "score": score, "reasons": reasons, "status": "qualified",
+            "outbound_contact": "disabled"}
 
 
 @app.post("/api/leads/{lead_id}/audit", dependencies=[Depends(require_federation_admin)])
