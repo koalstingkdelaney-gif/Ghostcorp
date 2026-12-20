@@ -11,7 +11,7 @@ silently falling back to ephemeral local storage.
 
 ## Migration
 
-Apply `supabase/migrations/20261220190000_create_ghostcorp_agency_store.sql`
+Apply `supabase/migrations/20261220180412_create_ghostcorp_agency_store.sql`
 to the existing GhostCorp project only after reviewing the target project and
 taking a backup. The migration creates namespaced tables and indexes; it does
 not modify or drop existing tables. All new public-schema tables have RLS
