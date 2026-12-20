@@ -7,7 +7,13 @@ def test_capability_catalogue_is_trackable_and_not_claimed_live(tmp_path):
     registry = PlatformRegistry(str(tmp_path / "platform.db"))
     items = registry.capabilities()
     assert len(items) == 12
-    assert all(item["status"] in {"PLANNED", "PARTIAL", "IMPLEMENTED"} for item in items)
+    allowed = {"PLANNED", "IN_PROGRESS", "IMPLEMENTED", "CI_TESTED", "DEVICE_VERIFIED",
+               "DEPLOYED", "OPERATIONAL", "BLOCKED", "REGRESSED"}
+    assert all(item["status"] in allowed for item in items)
+    assert all(isinstance(item["dependencies"], list) for item in items)
+    assert all(isinstance(item["permissions"], list) for item in items)
+    assert all("last_test" in item and "owner_action" in item for item in items)
+    assert {item["slug"]: item["status"] for item in items}["distributed-compute"] == "IN_PROGRESS"
 
 
 def test_contributor_requires_review_and_token_is_revocable(tmp_path):
