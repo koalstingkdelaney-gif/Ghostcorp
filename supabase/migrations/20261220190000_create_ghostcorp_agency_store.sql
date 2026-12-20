@@ -86,12 +86,12 @@ alter table public.gc_agency_proposals enable row level security;
 alter table public.gc_agency_jobs enable row level security;
 alter table public.gc_agency_audit_log enable row level security;
 
-revoke all on public.gc_agency_leads from anon, authenticated;
-revoke all on public.gc_agency_suppressions from anon, authenticated;
-revoke all on public.gc_agency_prospect_suppressions from anon, authenticated;
-revoke all on public.gc_agency_proposals from anon, authenticated;
-revoke all on public.gc_agency_jobs from anon, authenticated;
-revoke all on public.gc_agency_audit_log from anon, authenticated;
+revoke all on public.gc_agency_leads from public, anon, authenticated;
+revoke all on public.gc_agency_suppressions from public, anon, authenticated;
+revoke all on public.gc_agency_prospect_suppressions from public, anon, authenticated;
+revoke all on public.gc_agency_proposals from public, anon, authenticated;
+revoke all on public.gc_agency_jobs from public, anon, authenticated;
+revoke all on public.gc_agency_audit_log from public, anon, authenticated;
 
 grant usage on schema public to service_role;
 grant select, insert, update, delete on public.gc_agency_leads to service_role;
@@ -100,4 +100,8 @@ grant select, insert, update, delete on public.gc_agency_prospect_suppressions t
 grant select, insert, update, delete on public.gc_agency_proposals to service_role;
 grant select, insert, update, delete on public.gc_agency_jobs to service_role;
 grant select, insert, update, delete on public.gc_agency_audit_log to service_role;
+revoke all on sequence public.gc_agency_leads_id_seq from public, anon, authenticated;
+revoke all on sequence public.gc_agency_proposals_id_seq from public, anon, authenticated;
+revoke all on sequence public.gc_agency_jobs_id_seq from public, anon, authenticated;
+revoke all on sequence public.gc_agency_audit_log_id_seq from public, anon, authenticated;
 grant usage, select on all sequences in schema public to service_role;
