@@ -172,7 +172,9 @@ def test_agency_store_drafts_proposal_and_updates_job_state():
     assert client.calls[0][1].endswith("/gc_agency_proposals")
     store.finish_job(9, "done")
     assert client.calls[1][0] == "PATCH"
-    assert client.calls[1][2]["json"] == {"status": "done", "result": ""}
+    assert client.calls[1][2]["json"]["status"] == "done"
+    assert client.calls[1][2]["json"]["result"] == ""
+    assert client.calls[1][2]["json"]["updated_at"]
 
 
 def test_agency_store_uses_idempotency_for_jobs():
