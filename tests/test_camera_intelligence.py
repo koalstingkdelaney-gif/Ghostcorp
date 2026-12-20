@@ -56,7 +56,7 @@ def test_rejects_out_of_range_coordinates(tmp_path):
     client,_=make_client(tmp_path)
     assert client.post("/api/v1/cameras/import",json={"records":[record(latitude=91)]}).status_code==422
 
-def test_public_read_endpoint_does_not_require_owner_auth(tmp_path):
+def test_read_endpoint_accepts_explicit_permissive_test_gate(tmp_path):
     client,_=make_client(tmp_path)
     assert client.get("/api/v1/cameras").status_code==200
 
