@@ -13,7 +13,7 @@ from . import __version__
 from .audit_site import audit_website
 from .comms import CommsDisabled, DisabledCommsProvider
 from .config import load_settings
-from .discovery import DiscoveryRecordError, ingest_results
+from .discovery import DiscoveryRecordError, ingest_results, fetch_openstreetmap_businesses
 from .governor import SpendGovernor
 from .jobs import run_pending
 from .proposals import PACKAGES, build_proposal
@@ -165,18 +165,27 @@ def guard_mutation():
 
 
 class LeadIn(BaseModel):
-    name: str
-    email: str
-    city: str = ""
-    vertical: str = ""
-    service: str = ""
-    source_url: str = ""
-    source: str = "api"
+    name: str = Field(min_length=1, max_length=200)
+    email: str = Field(default="", max_length=320)
+    city: str = Field(default="", max_length=120)
+    vertical: str = Field(default="", max_length=120)
+    service: str = Field(default="", max_length=120)
+    source_url: str = Field(default="", max_length=2048)
+    source: str = Field(default="api", max_length=120)
+    public_phone: str = Field(default="", max_length=60)
+    contact_url: str = Field(default="", max_length=2048)
+    contact_permission: str = Field(default="not_recorded", pattern=r"^(not_recorded|explicit_opt_in|opted_out)$")
 
 
 class DiscoveryImportIn(BaseModel):
     provider: str = Field(min_length=1, max_length=80)
     results: list[dict] = Field(max_length=100)
+
+
+class OpenStreetMapDiscoveryIn(BaseModel):
+    city: str = Field(min_length=2, max_length=80)
+    state: str = Field(default="Indiana", min_length=2, max_length=80)
+    limit: int = Field(default=50, ge=1, le=50)
 
 
 class PublicProblemSubmissionIn(BaseModel):
@@ -619,10 +628,33 @@ def add_lead(lead: LeadIn):
 
 @app.post("/api/discovery/import", dependencies=[Depends(require_federation_admin)])
 def import_discovery_results(payload: DiscoveryImportIn):
-    """Import structured results from an approved provider adapter; no scraping."""
+    """Import structured results from an approved provider adapter."""
     guard_mutation()
     try:
         return ingest_results(store, payload.results, payload.provider)
+    except DiscoveryRecordError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/discovery/openstreetmap", dependencies=[Depends(require_federation_admin)])
+def discover_openstreetmap_businesses(payload: OpenStreetMapDiscoveryIn):
+    """Discover a small, owner-requested public business list from OpenStreetMap."""
+    guard_mutation()
+    try:
+        result = fetch_openstreetmap_businesses(payload.city, payload.state, payload.limit)
+        imported = ingest_results(store, result["results"], result["provider"])
+        store.log("federation_admin", "openstreetmap_discovery",
+                  f"city={payload.city}; imported={imported['counts']}")
+        return {
+            "provider": result["provider"],
+            "city": result["city"],
+            "state": result["state"],
+            "osm_base": result["osm_base"],
+            "attribution": result["attribution"],
+            "import": imported,
+            "contact_permission": "not_recorded",
+            "outbound_contact": "disabled",
+        }
     except DiscoveryRecordError as exc:
         raise HTTPException(422, str(exc)) from exc
 
