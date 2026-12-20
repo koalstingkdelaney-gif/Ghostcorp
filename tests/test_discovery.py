@@ -66,7 +66,7 @@ def test_no_contact_details_are_not_invented_and_same_business_deduplicates():
     item = valid_record(email="", public_phone="", contact_url="")
     assert ingest_results(store, [item], "approved-search")["counts"]["added"] == 1
     assert ingest_results(store, [item], "approved-search")["counts"]["duplicate"] == 1
-    assert store.leads()[0]["email"] is None
+    assert next(row for row in store.leads() if row["name"] == "Phone Only Prospect")["email"] is None
     assert store.leads()[0]["contact_channel"] == "none"
 
 
@@ -77,6 +77,8 @@ def test_invalid_contact_url_and_opted_out_record_are_rejected_or_suppressed():
     result = ingest_results(store, [valid_record(email="", contact_permission="opted_out")], "approved-search")
     assert result["counts"]["suppressed"] == 1
     assert store.leads() == []
+    repeated = ingest_results(store, [valid_record(name="Opted out", email="", contact_permission="not_recorded")], "approved-search")
+    assert repeated["counts"]["suppressed"] == 1
 
 
 def test_overpass_query_is_bounded_and_rejects_query_injection():
@@ -100,7 +102,7 @@ def test_openstreetmap_adapter_maps_public_tags_and_keeps_consent_unknown(monkey
         assert "Connersville" in body["data"][0]
         assert request.headers["user-agent"] == discovery.OVERPASS_USER_AGENT
         return httpx.Response(200, json=payload)
-    monkeypatch.setattr(discovery, "_LAST_OVERPASS_QUERY_AT", 0.0)
+    monkeypatch.setattr(discovery, "_LAST_OVERPASS_QUERY_AT", None)
     result = fetch_openstreetmap_businesses("Connersville", "Indiana", 10,
         transport=httpx.MockTransport(handler))
     assert result["attribution"] == "© OpenStreetMap contributors, ODbL 1.0"
