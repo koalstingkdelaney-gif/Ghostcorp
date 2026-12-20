@@ -19,13 +19,22 @@ from .jobs import run_pending
 from .proposals import PACKAGES, build_proposal
 from .scoring import score_lead
 from .store import Store
+from .supabase_store import SupabaseAgencyStore
 from .customer_feedback import CustomerFeedback, FeedbackError
 from .product_pipeline import ProductPipeline, ProductPipelineError
 from .gumroad import GumroadSales, GumroadError
 from .service_workflow import WebsiteServiceWorkflow, ServiceWorkflowError
 
 settings = load_settings()
-store = Store(settings.db_path)
+if settings.agency_store_backend.strip().lower() == "supabase":
+    store = SupabaseAgencyStore(
+        url=settings.supabase_url,
+        service_role_key=settings.supabase_service_role_key,
+    )
+elif settings.agency_store_backend.strip().lower() == "sqlite":
+    store = Store(settings.db_path)
+else:
+    raise RuntimeError("AGENCY_STORE_BACKEND must be sqlite or supabase")
 customer_feedback = CustomerFeedback(settings.db_path)
 product_pipeline = ProductPipeline(settings.db_path)
 gumroad_sales = GumroadSales(settings.db_path)
