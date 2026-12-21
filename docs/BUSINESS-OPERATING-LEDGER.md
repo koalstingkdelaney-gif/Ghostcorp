@@ -11,12 +11,12 @@
 
 This is the best current candidate, not yet a proven winner. It matches existing backend foundations for website auditing, proposal drafting, a fixed rate card, customer requests, and approval-gated delivery. It addresses a clearly described customer problem already recorded in `docs/REAL-WORLD-PROBLEM-SOLUTIONS.md`: small businesses lose opportunities when sites are slow, broken, unclear, or difficult to use on phones.
 
-**Do not sell or claim capabilities that are not verified.** The website audit workflow still needs egress controls/security review before accepting arbitrary user-submitted URLs. A live customer workflow and accessibility test suite remain incomplete, and no production host or live revenue has been verified.
+**Do not sell or claim capabilities that are not verified.** The audit transport already validates public DNS answers and pins each socket to the validated numeric IP; redirects are re-resolved. Existing local tests cover DNS rebinding and mixed public/private answers. Network egress controls remain defense in depth before arbitrary customer URLs are accepted. A new fail-closed robots.txt fix and regression tests are in draft PR #88; CI is pending. A live customer workflow and accessibility test suite remain incomplete, and no production host or live revenue has been verified.
 
 ## Evidence and assumptions
 
 ### Verified from current repository source
-- The backend contains a website-audit foundation with URL/redirect checks, response size/time limits, and basic robots.txt handling. The README flags DNS rebinding risk and says network egress controls are needed before untrusted exposure.
+- The backend contains a bounded website-audit transport with URL/redirect checks, response size/time limits, public-address validation, connection-time DNS pinning, proxy bypass, and TLS hostname verification. `tests/test_audit_transport.py` covers pinned resolution, redirects, mixed public/private DNS, proxy bypass and TLS verification. The former README DNS-rebinding warning was stale; it is corrected in PR #88. A robots.txt fail-open condition was found and is being corrected in PR #88. Network egress controls remain defense in depth before untrusted exposure.
 - Proposal drafts use an existing fixed rate card; proposals are drafts and sending remains gated.
 - A customer service workflow exists in source: an owner triggers an audit, drafts a proposal, and manually shares a one-time customer approval link. Delivery is gated on customer acceptance and a provider-verified Gumroad sale mapped to the exact service product.
 - Gumroad checkout exists as a separate store route. The backend sales verifier is documented as read-only and requires private provider configuration. No live token, production Ping, live checkout, refunds, fee reconciliation, or payout flow has been verified.
@@ -62,7 +62,7 @@ Initial scope hypothesis: one public homepage plus up to four linked public page
 | Priority | Task | Acceptance evidence | State |
 |---|---|---|---|
 | P0 | Recheck current deployment, public site, Gumroad product links and backend runtime | Current dated evidence; distinguish live from source-only | DISCOVERED |
-| P0 | Audit URL fetcher and close DNS rebinding/egress gap | Regression tests for resolved-address pinning and blocked private/link-local destinations | BLOCKED pending implementation/security review |
+| P0 | Verify audit transport and enforce robots.txt fail-closed policy; retain network egress controls as defense in depth | Existing DNS-pinning tests plus PR #88 robots 4xx/5xx/network-failure tests pass in CI; egress controls documented before public arbitrary-URL exposure | IN_PROGRESS in PR #88; CI pending |
 | P0 | Inspect fixed rate card and existing public service claims | Exact source paths, current scope and price units | IN_PROGRESS |
 | P1 | Build a repeatable safe sample audit report | Report from controlled authorized test target with evidence and limitations | PLANNED |
 | P1 | Measure delivery time and free-resource cost | Reproducible timing/resource log | PLANNED |
