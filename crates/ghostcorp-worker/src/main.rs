@@ -57,7 +57,10 @@ fn post_json(
 
 fn is_supported_health_check(task_type: &str, payload: &Value) -> bool {
     task_type == "worker_health_check"
-        && payload.as_object().map(|value| value.is_empty()).unwrap_or(false)
+        && payload
+            .as_object()
+            .map(|value| value.is_empty())
+            .unwrap_or(false)
 }
 
 fn process_one(client: &Client, base: &str, token: &str) -> Result<bool, Box<dyn Error>> {
@@ -133,6 +136,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(20))
         .https_only(false)
+        .redirect(reqwest::redirect::Policy::none())
         .build()?;
 
     eprintln!("GhostCorp Rust worker started; polling the authenticated task API.");
@@ -158,8 +162,14 @@ mod tests {
     fn health_check_requires_exact_type_and_empty_object_payload() {
         assert!(is_supported_health_check("worker_health_check", &json!({})));
         assert!(!is_supported_health_check("research_summary", &json!({})));
-        assert!(!is_supported_health_check("worker_health_check", &json!({"command": "ignored"})));
-        assert!(!is_supported_health_check("worker_health_check", &json!("not-an-object")));
+        assert!(!is_supported_health_check(
+            "worker_health_check",
+            &json!({"command": "ignored"})
+        ));
+        assert!(!is_supported_health_check(
+            "worker_health_check",
+            &json!("not-an-object")
+        ));
     }
 
     #[test]
