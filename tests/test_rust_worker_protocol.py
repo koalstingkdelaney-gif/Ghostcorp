@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -51,3 +52,10 @@ def test_worker_protocol_rejects_payload_over_limit(tmp_path):
     claimed["payload"] = {"data": "x" * (64 * 1024)}
     with pytest.raises(ValueError):
         validate_worker_task(claimed)
+
+
+def test_shared_rust_fixture_matches_python_contract():
+    fixture = Path(__file__).parent / "fixtures" / "worker_task_v1.json"
+    task = json.loads(fixture.read_text(encoding="utf-8"))
+    assert validate_worker_task(task) == task
+    assert json.loads(encode_worker_task(task)) == task
