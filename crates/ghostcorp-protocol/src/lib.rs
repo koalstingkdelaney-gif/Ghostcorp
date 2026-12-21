@@ -231,7 +231,7 @@ mod tests {
         let original = envelope();
         let encoded = serde_json::to_vec(&original).unwrap();
         let decoded = decode_envelope(&encoded).unwrap();
-        assert_eq!(decoded, original);
+        assert!(decoded == original);
     }
 
     #[test]
