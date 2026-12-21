@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "policy": {
+    "public_sources_only": true,
+    "automatic_collection_enabled": false,
+    "require_exact_https_url": true,
+    "never_probe_mesh_devices": true,
+    "never_collect_member_identifiers_or_precise_node_locations": true
+  },
+  "sources": [
+    {
+      "id": "nyc-mesh-status",
+      "name": "NYC Mesh public status history",
+      "source_url": "https://status.nycmesh.net/",
+      "format": "public_html_status_history",
+      "feed_url": null,
+      "collection": "manual_review_only",
+      "reason": "Public incident history is verified; no supported RSS or Atom endpoint was confirmed.",
+      "allowed_fields": ["incident_text", "published_at", "public_status"],
+      "evidence_default": "PUBLICLY_REPORTED"
+    },
+    {
+      "id": "oki-mesh-api-docs",
+      "name": "OKI Mesh CoreScope API documentation",
+      "source_url": "https://docs.okimesh.org/books/oki-mesh-alliance/page/api-documentation",
+      "format": "documentation",
+      "feed_url": null,
+      "collection": "manual_review_only",
+      "reason": "Public API contract is documented; live API base URL and operator permission for GhostCorp collection are not yet verified.",
+      "allowed_fields": ["documented_endpoint_contract", "aggregate_health_field_names"],
+      "evidence_default": "PUBLICLY_REPORTED"
+    },
+    {
+      "id": "oki-mesh-faq",
+      "name": "OKI Mesh public FAQ",
+      "source_url": "https://docs.okimesh.org/books/oki-mesh-alliance/page/faq",
+      "format": "documentation",
+      "feed_url": null,
+      "collection": "manual_review_only",
+      "reason": "Public troubleshooting guidance; not an incident feed.",
+      "allowed_fields": ["published_troubleshooting_guidance"],
+      "evidence_default": "PUBLICLY_REPORTED"
+    },
+    {
+      "id": "peoples-open-monitor",
+      "name": "People's Open public network monitor",
+      "source_url": "https://peoplesopen.net/monitor",
+      "format": "public_monitor",
+      "feed_url": null,
+      "collection": "manual_review_only",
+      "reason": "Public monitor is linked by the operator, but its machine-readable interface could not be verified.",
+      "allowed_fields": ["public_aggregate_status_only"],
+      "evidence_default": "PUBLICLY_REPORTED"
+    }
+  ]
+}
