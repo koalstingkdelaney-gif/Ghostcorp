@@ -14,7 +14,7 @@ def main():
     records = parse_public_feed(args.feed.read_bytes(), source_url=args.source_url)
     payload = json.dumps({"count": len(records), "records": records}, indent=2, ensure_ascii=False)
     if args.output:
-        args.output.write_text(payload + "\\n", encoding="utf-8")
+        args.output.write_text(payload + "\n", encoding="utf-8")
     else:
         print(payload)
 
