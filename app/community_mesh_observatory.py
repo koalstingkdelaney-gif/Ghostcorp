@@ -43,7 +43,7 @@ def _plain_text(value):
         text = " ".join(parser.parts)
     except Exception:
         text = value or ""
-    return re.sub(r"\\s+", " ", text).strip()[:MAX_TEXT_CHARS]
+    return re.sub(r"\s+", " ", text).strip()[:MAX_TEXT_CHARS]
 
 def _local_name(tag):
     return tag.rsplit("}", 1)[-1].lower()
