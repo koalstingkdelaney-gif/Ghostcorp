@@ -38,7 +38,16 @@ This is the canonical index for repositories that contribute to, support, or are
 | [ghostcorp-gta-vi-learn](https://github.com/koalstingkdelaney-gif/ghostcorp-gta-vi-learn) | Separate game-learning/file-sync work with its own commits. | Keep isolated from the business backend. |
 | [ghost-appxxx](https://github.com/koalstingkdelaney-gif/ghost-appxxx) | See quarantine entry above. | No direct production connection. |
 
-Other repositories named `requirements.txt` and `-.github-workflows-ai_generator.yml-` appear to be standalone artifact repositories, not platform services. They should be reconciled into the appropriate project only after their contents and purpose are reviewed.
+## Uncertain repositories requiring owner-purpose review
+
+| Repository | Verified contents | Classification and decision |
+|---|---|---|
+| [`-.github-workflows-ai_generator.yml-`](https://github.com/koalstingkdelaney-gif/-.github-workflows-ai_generator.yml-) | README contains only the repository heading; a `tools/` directory and `.github/` exist. | **Uncertain / review required.** Inventory only until the intended product and executable paths are established. |
+| [`requirements.txt`](https://github.com/koalstingkdelaney-gif/requirements.txt) | Minimal `app.py`, `render.yaml`, `requirements.txt`, and title-only README. | **Uncertain / quarantined.** Do not connect or deploy until purpose, dependencies, ownership, security and tests are reviewed. |
+
+The private [`ghostcorp-gta-vi-learn`](https://github.com/koalstingkdelaney-gif/ghostcorp-gta-vi-learn) repository is classified as **unrelated private game-learning archive** and remains isolated from the business backend and customer data.
+
+**Inventory checkpoint (2026-12-21):** the connected GitHub listing returned 17 repositories for `koalstingkdelaney-gif`; all 17 are now classified across core, supporting, reference-only, quarantined, uncertain, or unrelated categories in the canonical work ledger. This is an inventory classification, not a security review of every file.
 
 ## Integration rules
 
