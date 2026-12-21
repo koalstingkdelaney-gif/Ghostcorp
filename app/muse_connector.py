@@ -21,7 +21,7 @@ class MuseTaskIn(BaseModel):
     prompt: str = Field(min_length=20, max_length=3000)
 
 
-def create_muse_connector_router(agent_runtime, federation, guard_mutation, store):
+def create_muse_connector_router(agent_runtime, federation, guard_mutation, store, is_paused):
     router = APIRouter(prefix="/api/muse", tags=["Muse Connector"])
 
     def authenticate(x_muse_connector_key: str = Header(default="", alias="X-Muse-Connector-Key")):
@@ -114,7 +114,7 @@ def create_muse_connector_router(agent_runtime, federation, guard_mutation, stor
             "connector": "ghostcorp-muse-bridge",
             "status": "configured",
             "write_enabled": write_enabled(),
-            "agency_paused": bool(getattr(__import__("app.main", fromlist=["settings"]), "settings").paused),
+            "agency_paused": bool(is_paused()),
             "runtime": agent_runtime.status(),
             "capabilities": ["read_status", "list_divisions"] + (["queue_internal_research"] if write_enabled() else []),
         }
