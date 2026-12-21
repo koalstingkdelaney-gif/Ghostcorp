@@ -1,6 +1,6 @@
 # Rust adoption plan
 
-**Status:** PR #80 contains an isolated Rust protocol crate, a strict Python wire-contract adapter, machine-authenticated claim/complete endpoints, bounded lease renewal/failure handling, and owner-gated machine credential rotation/revocation. Rotation returns the new token once, while the registry stores only its hash. Unit tests cover queue ownership, lifecycle gating, lease operations, and credential invalidation. The existing Python queue remains authoritative. No Rust worker executable is deployed or connected to production.
+**Status:** The branch contains the Rust protocol crate, a strict Python wire-contract adapter, machine-authenticated claim/complete/renew/fail endpoints, owner-gated machine credential rotation/revocation, and an initial Rust worker executable. The worker polls the existing Python queue over HTTPS, completes only `worker_health_check`, and fails unsupported task types closed. It is not yet deployed or verified against a live backend. The existing Python queue remains authoritative.
 
 ## Language boundaries
 
@@ -17,7 +17,7 @@ C and C++ are not required for new components unless a specific platform SDK or 
 2. Add Python/Rust parity fixtures for valid, invalid, oversized and unknown-version envelopes. (Python adapter and claim-shape tests are present; cross-language fixture execution remains next.)
 3. Expose the existing Python queue through authenticated machine-worker claim/complete endpoints and add bounded lease renewal/failure endpoints. (Implemented; division-scoped claims require WORKING lifecycle, completion requires the live lease owner, and runtime responses are marked no-store.)
 4. Add owner-gated machine credential rotation and revocation. (Implemented in this branch; returned tokens are one-time responses and only hashes are persisted.) Add cancellation and cross-language parity fixtures before production worker use.
-5. Add a Rust worker executable for allowlisted non-sensitive tasks only. No arbitrary shell execution.
+5. Add a Rust worker executable for allowlisted non-sensitive tasks only. (Initial executable implemented for `worker_health_check`; unsupported task types are returned to the queue.) No arbitrary shell execution.
 6. Add resource ceilings, sandbox isolation, signed release artifacts, SBOM and dependency/license checks.
 7. Benchmark throughput, memory, startup time and failure recovery against the current Python worker.
 8. Promote components only after CI, security review, rollback tests and deployment evidence.
@@ -35,6 +35,8 @@ C and C++ are not required for new components unless a specific platform SDK or 
 ## Acceptance criteria
 
 - Rust and Python implementations accept/reject identical protocol fixtures.
+- Rust worker builds as part of the workspace and authenticates only with a provisioned machine token.
+- Worker completes only its explicitly implemented `worker_health_check` task and fails unknown task types closed.
 - Unknown schema versions and unknown task kinds fail closed.
 - Payload, concurrency, CPU, memory, disk and runtime limits are enforced.
 - Duplicate delivery is idempotent; expired leases cannot complete work.
