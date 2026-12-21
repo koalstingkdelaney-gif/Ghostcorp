@@ -84,7 +84,7 @@ def test_non_200_does_not_echo_provider_body():
 
 def test_owner_only_routes_and_dispatch(monkeypatch):
     monkeypatch.setattr("app.openrouter_gateway.OpenRouterGateway.dispatch",
-                        lambda self, **kwargs: {"status": "completed", "results": []})
+                        lambda self, **kwargs: {"status": "completed", "results": [], "result_count": 1, "completed_count": 1, "failed_count": 0})
     gateway = OpenRouterGateway(enabled=True, api_key="test-key")
     app = FastAPI()
     audit = []
