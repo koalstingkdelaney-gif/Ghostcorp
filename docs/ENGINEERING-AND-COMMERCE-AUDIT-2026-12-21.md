@@ -78,3 +78,11 @@ The audit found duplicate `os` imports and a mid-module `secrets` import in `app
 ## Release decision
 
 **Not approved for live commerce or unattended payouts.** Continue development in tests/sandbox. No production deployment, payment acceptance, Cash App connection, revenue, or bank deposit is claimed by this audit.
+
+## Follow-on implementation — read-only Gumroad catalog inventory
+
+Commit `23832440987ae6eb7385e4b77457bf825b90c517` adds a bounded read-only Gumroad product-catalog request to the existing `GumroadSales` adapter. Commit `6befa64bb8b3e5bc2ec5dcbeabec747670bd721b` exposes it at owner-authenticated `GET /api/gumroad/products`, and commit `06ec01a709d61271387b5c74f3818e1de4c0fcc3` adds adapter and route tests.
+
+The catalog response is allowlisted to product ID, permalink, name, raw price, currency, publication flag, and URL. It does not expose buyer data or provider credentials. The endpoint is inventory-only: it does not create, edit, publish, disable, or delete products. It does not infer that an approved GhostCorp draft exists on Gumroad. Price values remain raw pending a verified provider-unit contract.
+
+CI was triggered for the latest commit; its final result must be checked before treating these changes as verified. The live-commerce release decision remains unchanged: no checkout, settlement ledger, payout, Cash App destination verification, or bank-deposit reconciliation is enabled.
