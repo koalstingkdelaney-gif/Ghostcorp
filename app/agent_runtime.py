@@ -200,6 +200,27 @@ class AgentRuntime:
         return expires_at if cur.rowcount == 1 else None
 
     @_synchronized
+    def release_lease(self, agent, task_id, lease_token, reason="worker shutdown"):
+        """Return a live owned lease without counting shutdown as an execution failure."""
+        if not isinstance(reason, str):
+            raise ValueError("release reason must be text")
+        safe_reason = reason[:1000]
+        digest = hashlib.sha256(lease_token.encode()).hexdigest()
+        now = int(time.time())
+        cur = self.conn.execute(
+            """UPDATE agent_tasks SET status='queued',claimed_by='',
+               lease_token_hash='',lease_until=0,
+               attempt_count=CASE WHEN attempt_count>0 THEN attempt_count-1 ELSE 0 END,
+               last_error=?,updated_at=?
+               WHERE id=? AND division_slug=? AND claimed_by=? AND lease_token_hash=?
+               AND status='claimed' AND lease_until>=?""",
+            (safe_reason, _now(), task_id, agent["division_slug"],
+             agent["machine_id"], digest, now)
+        )
+        self.conn.commit()
+        return cur.rowcount == 1
+
+    @_synchronized
     def fail(self, agent, task_id, lease_token, error):
         """Release a failed task for bounded retry or dead-letter it.
 
