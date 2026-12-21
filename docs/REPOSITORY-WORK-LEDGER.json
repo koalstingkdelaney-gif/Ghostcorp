@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-21",
+  "source_of_truth": "koalstingkdelaney-gif/Ghostcorp",
+  "repositories": [
+    {
+      "name": "Ghostcorp",
+      "role": "canonical_backend",
+      "state": "core",
+      "manifest": ".ghostcorp/repository.json",
+      "automation": ".github/workflows/ghostcorp-integrity.yml",
+      "task_mode": "engineering + CI + cross-repo orchestration"
+    },
+    {
+      "name": "ghostcorpnet-site",
+      "role": "primary_website",
+      "state": "core",
+      "manifest": ".ghostcorp/repository.json",
+      "automation": ".github/workflows/ghostcorp-integrity.yml",
+      "task_mode": "website engineering + CI"
+    },
+    {
+      "name": "Ghostcorpnet.com",
+      "role": "business_product_and_worker",
+      "state": "supporting",
+      "manifest": ".ghostcorp/repository.json",
+      "automation": ".github/workflows/ghostcorp-integrity.yml",
+      "task_mode": "product/worker engineering + CI"
+    },
+    {
+      "name": "ghostcorp-ideas",
+      "role": "ideas_and_prototype_catalogue",
+      "state": "supporting_read_only",
+      "manifest": ".ghostcorp/repository.json",
+      "automation": ".github/workflows/ghostcorp-integrity.yml",
+      "task_mode": "read-only idea review + CI"
+    },
+    {
+      "name": "ghostcorp-authorized-network-inventory",
+      "role": "authorized_security_inventory",
+      "state": "supporting_review_required",
+      "manifest": ".ghostcorp/repository.json",
+      "automation": ".github/workflows/ghostcorp-integrity.yml",
+      "task_mode": "defensive security module review + CI"
+    },
+    {
+      "name": "agent-governance-templates",
+      "role": "governance_templates",
+      "state": "supporting_review_required",
+      "manifest": ".ghostcorp/repository.json",
+      "automation": ".github/workflows/ghostcorp-integrity.yml",
+      "task_mode": "policy/template review + CI"
+    },
+    {
+      "name": "ghost-app",
+      "role": "legacy_android_and_utility_prototypes",
+      "state": "quarantined",
+      "manifest": ".ghostcorp/repository.json",
+      "automation": ".github/workflows/ghostcorp-integrity.yml",
+      "task_mode": "review and test only"
+    },
+    {
+      "name": "ghost-appxxx",
+      "role": "omni_hive_prototype",
+      "state": "quarantined",
+      "manifest": ".ghostcorp/repository.json",
+      "automation": ".github/workflows/ghostcorp-integrity.yml",
+      "task_mode": "review and test only"
+    },
+    {
+      "name": "ghost-swarm-right-one",
+      "role": "legacy_agent_router",
+      "state": "quarantined",
+      "manifest": ".ghostcorp/repository.json",
+      "automation": ".github/workflows/ghostcorp-integrity.yml",
+      "task_mode": "review and test only"
+    },
+    {
+      "name": "E.D.I.T.H",
+      "role": "private_product_prototype",
+      "state": "quarantined_private",
+      "manifest": ".ghostcorp/repository.json",
+      "automation": ".github/workflows/ghostcorp-integrity.yml",
+      "task_mode": "private review and test only"
+    },
+    {
+      "name": "ghost-swarm",
+      "role": "empty_reserved_repository",
+      "state": "blocked_empty",
+      "manifest": ".ghostcorp/repository.json",
+      "automation": ".github/workflows/ghostcorp-integrity.yml",
+      "task_mode": "inventory only"
+    }
+  ],
+  "task_record_schema": [
+    "task_id",
+    "repository",
+    "branch",
+    "baseline_sha",
+    "task_description",
+    "source_or_trigger",
+    "assigned_worker",
+    "started_at",
+    "status",
+    "test_command",
+    "test_result",
+    "result_sha",
+    "pull_request",
+    "destination_repository",
+    "destination_path",
+    "dependencies",
+    "rollback_ref",
+    "last_updated"
+  ],
+  "safety_rules": [
+    "read-only discovery by default",
+    "isolated branches for changes",
+    "pull request only",
+    "no auto-merge",
+    "no force push",
+    "no secrets in files",
+    "no production deploy or migration",
+    "no paid spend",
+    "no destructive change",
+    "quarantine repositories remain non-executable until review"
+  ],
+  "note": "Repository manifests and links are source-control coordination, not proof of live runtime/API integration. CI workflows currently validate metadata and git diff integrity only; they do not certify app behavior."
+}
