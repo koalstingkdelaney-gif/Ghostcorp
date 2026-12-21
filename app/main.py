@@ -1868,6 +1868,3 @@ camera_catalogue = CameraCatalogue(settings.db_path)
 app.include_router(build_camera_router(camera_catalogue, require_federation_admin,
                                        guard_mutation, ai_registry_actor))
 
-# Authenticated worker lease maintenance; owner/admin credentials are not accepted.
-from .agent_worker_api import build_agent_worker_router
-app.include_router(build_agent_worker_router(agent_runtime, require_agent, guard_mutation))
