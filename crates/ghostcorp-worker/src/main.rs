@@ -174,7 +174,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_supported_health_check, read_bounded, validate_base_url, MAX_API_RESPONSE_BYTES};
+    use super::{
+        is_supported_health_check, read_bounded, validate_base_url, MAX_API_RESPONSE_BYTES,
+    };
     use serde_json::json;
 
     #[test]
