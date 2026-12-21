@@ -284,7 +284,7 @@ mod tests {
         let original = worker_task();
         let encoded = serde_json::to_vec(&original).unwrap();
         let decoded = decode_worker_task(&encoded).unwrap();
-        assert_eq!(decoded, original);
+        assert!(decoded == original);
     }
 
     #[test]
