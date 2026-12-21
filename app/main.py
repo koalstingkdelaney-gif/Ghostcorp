@@ -904,6 +904,32 @@ def owner_provision_agent(payload: OwnerAgentProvisionIn):
         raise HTTPException(409, str(exc)) from exc
 
 
+@app.post("/api/owner/agents/{machine_id}/rotate-credential",
+          dependencies=[Depends(require_federation_admin)])
+def owner_rotate_agent_credential(machine_id: str):
+    guard_mutation()
+    try:
+        result = federation.rotate_agent_token(machine_id)
+        # This is the only response containing the new raw token. Never log it.
+        store.log("federation_admin", "owner_agent_credential_rotated", machine_id)
+        return result
+    except (ValueError, LookupError) as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/api/owner/agents/{machine_id}/revoke",
+          dependencies=[Depends(require_federation_admin)])
+def owner_revoke_agent(machine_id: str):
+    guard_mutation()
+    try:
+        result = federation.revoke_agent(machine_id)
+        if result["status"] == "REVOKED":
+            store.log("federation_admin", "owner_agent_revoked", machine_id)
+        return result
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
 @app.get("/api/owner/agents",
          dependencies=[Depends(require_federation_admin)])
 def owner_list_agents():
