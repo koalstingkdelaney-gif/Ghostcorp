@@ -53,3 +53,14 @@ Other repositories named `requirements.txt` and `-.github-workflows-ai_generator
 ## Verification boundary
 
 This index was assembled from repository listings, recent commit history, README/status files, sampled source files and repository directory contents. The review did **not** execute the repositories' test suites, inspect every file, configure credentials, deploy services, or establish live API connections. The statuses above are source-level classifications, not production certification.
+
+
+## Repository-wide automation and physical source-control links
+
+Every business/product/application repository in the current account inventory now has a `.ghostcorp/repository.json` manifest linking it to the canonical backend and primary website, and a repository-local `.github/workflows/ghostcorp-integrity.yml` workflow. These are committed source-control links and safety checks, not claims of live API/runtime connectivity.
+
+The canonical work ledger is [`docs/REPOSITORY-WORK-LEDGER.json`](REPOSITORY-WORK-LEDGER.json). It classifies the in-scope repositories, their roles, automated work scope, task-record fields, and quarantine state. The daily GhostCorp autonomous engineering automation has also been expanded to discover and inspect every repository in this inventory, distribute safe work fairly across them, and record branch/baseline/result/destination/rollback evidence. It must not create busywork where no safe task exists.
+
+Repository-local integrity workflows run on pushes, pull requests, manual dispatch, and daily schedule. They have read-only repository permissions, validate the local manifest, and check patch integrity. They do not edit source code, merge changes, deploy, access secrets, or certify runtime behavior.
+
+**Quarantine remains active:** `ghost-app`, `ghost-appxxx`, `ghost-swarm-right-one`, and `E.D.I.T.H` receive inventory and safe review automation only. `ghost-swarm` is empty and remains inventory-only. Research catalogues and unrelated game repositories are tracked separately and do not receive business-code automation.
