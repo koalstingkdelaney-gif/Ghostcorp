@@ -397,8 +397,7 @@ def record_product_validation(product_id: int, payload: ProductValidationIn):
         result = product_pipeline.record_validation(
             product_id, payload.checks, payload.evidence_summary)
         store.log("federation_admin", "product_validation_recorded", str(product_id))
-        return result
-    except LookupError as exc:
+        return result    except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ProductPipelineError as exc:
         raise HTTPException(409, str(exc)) from exc
@@ -798,7 +797,6 @@ def federation_create_agent(payload: MachineAgentIn):
         raise HTTPException(400, str(exc)) from exc
 
 from .ledger import SimulationLedger
-
 ledger = SimulationLedger(settings.db_path)
 
 
@@ -1197,7 +1195,6 @@ def lifecycle_dream_artifacts(status: str = "AWAITING_REVIEW", limit: int = 100)
     if status not in {"AWAITING_REVIEW", "APPROVED", "REJECTED"}:
         raise HTTPException(422, "invalid artifact review status")
     return {"items": agent_lifecycle.artifacts(status, limit)}
-
 @app.post("/api/lifecycle/dream-artifacts/{artifact_id}/review",
           dependencies=[__import__("fastapi").Depends(require_federation_admin)])
 def lifecycle_review_dream_artifact(artifact_id: int, payload: DreamArtifactReviewIn):
@@ -1597,8 +1594,7 @@ def owner_action_center():
             "local_model_backend": "DISABLED_UNLESS_CONFIGURED",
             "gumroad_live_verification": gumroad_sales.configured(),
             "production_deployment": False,
-        },
-    }
+        },    }
 
 
 @app.get("/api/integrations/supabase/status",
@@ -1827,3 +1823,7 @@ from .camera_intelligence import CameraCatalogue, build_camera_router
 camera_catalogue = CameraCatalogue(settings.db_path)
 app.include_router(build_camera_router(camera_catalogue, require_federation_admin,
                                        guard_mutation, ai_registry_actor))
+
+# Authenticated worker lease maintenance; owner/admin credentials are not accepted.
+from .agent_worker_api import build_agent_worker_router
+app.include_router(build_agent_worker_router(agent_runtime, require_agent, guard_mutation))
