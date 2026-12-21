@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0.0",
+  "repository": "Ghostcorp",
+  "owner": "koalstingkdelaney-gif",
+  "role": "canonical_backend",
+  "connection": {
+    "state": "core",
+    "canonical_backend": "koalstingkdelaney-gif/Ghostcorp",
+    "primary_website": "koalstingkdelaney-gif/ghostcorpnet-site",
+    "integration_mode": "versioned_api_or_reviewed_package",
+    "runtime_connected": false
+  },
+  "automation": {
+    "scope": [
+      "backend",
+      "Jarvis orchestration",
+      "AI Hive registry and task execution",
+      "governance",
+      "audit",
+      "shared APIs",
+      "cross-repository work ledger",
+      "security and tests"
+    ],
+    "checks": "python",
+    "scheduled_integrity_check": true,
+    "engineering_cycle": "GhostCorp autonomous engineering & Spectre",
+    "write_mode": "pull_request_only",
+    "auto_merge": false,
+    "paid_spend": "disabled",
+    "production_deploy": false,
+    "destructive_operations": false,
+    "secret_sharing": false
+  },
+  "core_links": [
+    "koalstingkdelaney-gif/Ghostcorp",
+    "koalstingkdelaney-gif/ghostcorpnet-site"
+  ],
+  "dependencies": [],
+  "work_ledger": {
+    "repository": "koalstingkdelaney-gif/Ghostcorp",
+    "path": "docs/REPOSITORY-WORK-LEDGER.json",
+    "task_fields": [
+      "task_id",
+      "repository",
+      "branch",
+      "baseline_sha",
+      "task",
+      "assigned_worker",
+      "started_at",
+      "status",
+      "test_command",
+      "test_result",
+      "result_sha",
+      "pull_request",
+      "destination_path",
+      "rollback_ref"
+    ]
+  },
+  "status": "inventory_classified_not_runtime_certified",
+  "owner_controls": {
+    "pause_authority": "GhostCorp owner",
+    "approval_required": [
+      "production_deploy",
+      "production_migration",
+      "paid_spend",
+      "money_movement",
+      "external_publishing",
+      "destructive_change",
+      "private_customer_data"
+    ]
+  },
+  "exclusions": [
+    "No automatic merges",
+    "No force pushes",
+    "No direct production database writes",
+    "No credentials in repository files",
+    "No bypass of provider limits or consent"
+  ]
+}
