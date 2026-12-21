@@ -1,4 +1,6 @@
 """Owner-only HTTP routes for the initial free-only AI Hive dispatch."""
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,7 +14,7 @@ class HiveDispatchInput(BaseModel):
     privacy_class: str = Field(default="public", pattern=r"^public$")
 
 
-def build_router(gateway: OpenRouterGateway, owner_gate, pause_gate, actor_for_request):
+def build_router(gateway: OpenRouterGateway, owner_gate, pause_gate, actor_for_request, audit_event):
     router = APIRouter(
         prefix="/api/v1/ai/hive",
         tags=["AI Hive"],
@@ -34,9 +36,15 @@ def build_router(gateway: OpenRouterGateway, owner_gate, pause_gate, actor_for_r
             )
         except OpenRouterPolicyError as exc:
             raise HTTPException(409, str(exc)) from exc
-        # Actor identity is deliberately not included in the prompt or provider
-        # request. The caller can correlate this operation from the API logs.
-        result["actor"] = actor_for_request(request)
+        # Persist metadata only. Never write prompts or model output to the
+        # general audit log; either may contain sensitive user content.
+        actor = actor_for_request(request)
+        correlation_id = str(uuid.uuid4())
+        audit_event(actor, "ai_hive.parallel_dispatch",
+                    f"correlation={correlation_id};models={result['result_count']};"
+                    f"completed={result['completed_count']};failed={result['failed_count']}")
+        result["actor"] = actor
+        result["correlation_id"] = correlation_id
         return result
 
     return router
