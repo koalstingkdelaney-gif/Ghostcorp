@@ -87,8 +87,10 @@ def test_owner_only_routes_and_dispatch(monkeypatch):
                         lambda self, **kwargs: {"status": "completed", "results": []})
     gateway = OpenRouterGateway(enabled=True, api_key="test-key")
     app = FastAPI()
+    audit = []
     app.include_router(build_router(gateway, lambda: True, lambda: None,
-                                    lambda request: "owner:test"))
+                                    lambda request: "owner:test",
+                                    lambda *args: audit.append(args)))
     client = TestClient(app)
     body = {"prompt": "hello", "model_ids": ["provider/model:free"]}
     assert client.get("/api/v1/ai/hive/status").status_code == 200
@@ -96,3 +98,6 @@ def test_owner_only_routes_and_dispatch(monkeypatch):
     response = client.post("/api/v1/ai/hive/dispatch", json=body)
     assert response.status_code == 200
     assert response.json()["actor"] == "owner:test"
+    assert response.json()["correlation_id"]
+    assert audit and audit[0][0] == "owner:test"
+    assert "hello" not in str(audit)
