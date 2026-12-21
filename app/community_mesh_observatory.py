@@ -25,8 +25,15 @@ class _TextExtractor(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.parts = []
+        self._skip_depth = 0
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() in {"script", "style"}:
+            self._skip_depth += 1
+    def handle_endtag(self, tag):
+        if tag.lower() in {"script", "style"} and self._skip_depth:
+            self._skip_depth -= 1
     def handle_data(self, data):
-        if data and len(" ".join(self.parts)) < MAX_TEXT_CHARS:
+        if data and not self._skip_depth and len(" ".join(self.parts)) < MAX_TEXT_CHARS:
             self.parts.append(data)
 
 def _plain_text(value):
