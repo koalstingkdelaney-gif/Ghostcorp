@@ -42,3 +42,38 @@ def test_agent_requires_existing_division_and_allowed_role(tmp_path):
     registry.create_division("build-lab", "Build Lab", "")
     with pytest.raises(ValueError, match="unsupported"):
         registry.create_agent("build-lab", "owner")
+
+
+def test_agent_token_rotation_invalidates_previous_token(tmp_path):
+    registry = FederationRegistry(str(tmp_path / "federation.db"))
+    registry.create_division("research-lab", "Research Lab", "")
+    agent = registry.create_agent("research-lab", "researcher")
+
+    from app.agent_runtime import AgentRuntime
+
+    runtime = AgentRuntime(str(tmp_path / "federation.db"))
+    assert runtime.authenticate(agent["agent_token"]) is not None
+
+    rotated = registry.rotate_agent_token(agent["machine_id"])
+    assert rotated["status"] == "ROTATED"
+    assert rotated["agent_token"] != agent["agent_token"]
+    assert runtime.authenticate(agent["agent_token"]) is None
+    assert runtime.authenticate(rotated["agent_token"]) is not None
+
+
+def test_agent_revocation_invalidates_token_and_is_idempotent(tmp_path):
+    registry = FederationRegistry(str(tmp_path / "federation.db"))
+    registry.create_division("research-lab", "Research Lab", "")
+    agent = registry.create_agent("research-lab", "researcher")
+
+    from app.agent_runtime import AgentRuntime
+
+    runtime = AgentRuntime(str(tmp_path / "federation.db"))
+    assert runtime.authenticate(agent["agent_token"]) is not None
+
+    revoked = registry.revoke_agent(agent["machine_id"])
+    assert revoked["status"] == "REVOKED"
+    assert runtime.authenticate(agent["agent_token"]) is None
+    assert registry.revoke_agent(agent["machine_id"])["status"] == "UNCHANGED"
+    with pytest.raises(LookupError, match="not found"):
+        registry.revoke_agent("gca_missing")
