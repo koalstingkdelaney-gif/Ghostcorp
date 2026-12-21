@@ -45,7 +45,10 @@ def build_agent_worker_router(runtime, require_agent, guard_mutation):
     @router.post("/tasks/claim")
     def claim_task(payload: TaskClaimIn, agent: dict = Depends(require_agent)):
         guard_mutation()
-        task = runtime.claim(agent, payload.lease_seconds, task_type=payload.task_type)
+        try:
+            task = runtime.claim(agent, payload.lease_seconds, task_type=payload.task_type)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
         return task or {"outcome": "no_matching_task"}
 
     @router.post("/tasks/{task_id}/complete")
