@@ -65,6 +65,24 @@ class SimulationLedger:
             self.conn.commit()
             return "recorded"
         except sqlite3.IntegrityError:
+            existing = self.conn.execute(
+                """SELECT payment_id,division_slug,event_type,amount_minor,currency,details
+                   FROM ledger_events WHERE event_id=?""",
+                (event_id,),
+            ).fetchone()
+            if existing is None:
+                raise
+            expected = (
+                payment_id, division_slug, event_type, amount_minor, currency,
+                json.dumps(details or {}, sort_keys=True),
+            )
+            actual = (
+                existing["payment_id"], existing["division_slug"],
+                existing["event_type"], existing["amount_minor"],
+                existing["currency"], json.dumps(json.loads(existing["details"]), sort_keys=True),
+            )
+            if actual != expected:
+                raise ValueError("event_id was already used with conflicting event data")
             return "duplicate"
 
     def summary(self):

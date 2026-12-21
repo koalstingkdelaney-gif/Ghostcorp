@@ -20,3 +20,14 @@ def test_ledger_rejects_unapproved_currency_and_invalid_amount(tmp_path):
         ledger.record("evt-002", "payment-002", "storefront", "payment_pending", 100, "EUR", {})
     with pytest.raises(ValueError, match="positive integer"):
         ledger.record("evt-003", "payment-003", "storefront", "payment_pending", 0, "USD", {})
+
+
+def test_ledger_rejects_conflicting_reuse_of_event_id(tmp_path):
+    ledger = SimulationLedger(str(tmp_path / "ledger.db"))
+    args = ("evt-003", "payment-003", "storefront", "payment_settled", 1299, "USD", {"source": "gumroad"})
+    assert ledger.record(*args) == "recorded"
+    assert ledger.record(*args) == "duplicate"
+    conflicting = ("evt-003", "payment-003", "storefront", "payment_settled", 1599, "USD", {"source": "gumroad"})
+    with pytest.raises(ValueError, match="conflicting event data"):
+        ledger.record(*conflicting)
+    assert ledger.summary()["event_count"] == 1
