@@ -1,0 +1,144 @@
+//! Minimal authenticated worker transport.
+//!
+//! Only the non-sensitive worker_health_check task is executable. All other
+//! task types are explicitly failed back to the existing Python queue. No
+//! shell, filesystem, process, or arbitrary plugin execution is exposed.
+
+use ghostcorp_protocol::decode_worker_task;
+use reqwest::blocking::Client;
+use reqwest::Url;
+use serde_json::{json, Value};
+use std::env;
+use std::error::Error;
+use std::thread;
+use std::time::Duration;
+
+const DEFAULT_POLL_SECONDS: u64 = 5;
+const LEASE_SECONDS: u64 = 120;
+
+fn required_env(name: &str) -> Result<String, Box<dyn Error>> {
+    let value = env::var(name)?;
+    if value.trim().is_empty() {
+        return Err(format!("{name} must not be empty").into());
+    }
+    Ok(value)
+}
+
+fn validate_base_url(raw: &str) -> Result<String, Box<dyn Error>> {
+    let parsed = Url::parse(raw)?;
+    let local = matches!(parsed.host_str(), Some("localhost" | "127.0.0.1" | "::1"));
+    if parsed.scheme() != "https" && !(parsed.scheme() == "http" && local) {
+        return Err("worker API URL must use HTTPS (HTTP is allowed only for loopback)".into());
+    }
+    if parsed.username() != "" || parsed.password().is_some()
+        || parsed.query().is_some() || parsed.fragment().is_some()
+    {
+        return Err("worker API URL must not contain credentials, query, or fragment".into());
+    }
+    Ok(raw.trim_end_matches('/').to_string())
+}
+
+fn post_json(
+    client: &Client,
+    url: &str,
+    token: &str,
+    body: &Value,
+) -> Result<Value, Box<dyn Error>> {
+    let response = client
+        .post(url)
+        .bearer_auth(token)
+        .json(body)
+        .send()?;
+    let status = response.status();
+    let bytes = response.bytes()?;
+    if !status.is_success() {
+        return Err(format!("worker API returned HTTP {}", status.as_u16()).into());
+    }
+    Ok(serde_json::from_slice(&bytes)?)
+}
+
+fn process_one(client: &Client, base: &str, token: &str) -> Result<bool, Box<dyn Error>> {
+    let claimed = post_json(
+        client,
+        &format!("{base}/api/runtime/tasks/claim"),
+        token,
+        &json!({"lease_seconds": LEASE_SECONDS}),
+    )?;
+
+    if claimed.get("outcome").and_then(Value::as_str) == Some("no_matching_task") {
+        return Ok(false);
+    }
+
+    let encoded = serde_json::to_vec(&claimed)?;
+    let task = match decode_worker_task(&encoded) {
+        Ok(task) => task,
+        Err(error) => {
+            // A malformed response cannot be safely acknowledged because its
+            // lease identity has not passed protocol validation.
+            return Err(format!("claimed task failed protocol validation: {error}").into());
+        }
+    };
+
+    if task.task_type != "worker_health_check" {
+        let failed = post_json(
+            client,
+            &format!("{base}/api/runtime/tasks/{}/fail", task.task_id),
+            token,
+            &json!({
+                "lease_token": task.lease_token,
+                "error": "unsupported task type; this worker only runs worker_health_check"
+            }),
+        )?;
+        eprintln!("Unsupported task safely returned to queue: {}", failed["outcome"]);
+        return Ok(true);
+    }
+
+    let result = post_json(
+        client,
+        &format!("{base}/api/runtime/tasks/{}/complete", task.task_id),
+        token,
+        &json!({
+            "lease_token": task.lease_token,
+            "result": {
+                "status": "ok",
+                "worker": "ghostcorp-rust-worker",
+                "protocol_version": 1
+            }
+        }),
+    )?;
+    eprintln!("Health-check task completed: {}", result["outcome"]);
+    Ok(true)
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let raw_url = required_env("GHOSTCORP_WORKER_API_URL")?;
+    let base = validate_base_url(&raw_url)?;
+    let token = required_env("GHOSTCORP_MACHINE_TOKEN")?;
+    if token.len() < 32 || token.len() > 4096 {
+        return Err("machine token length is outside the accepted range".into());
+    }
+    let poll_seconds = env::var("GHOSTCORP_WORKER_POLL_SECONDS")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .filter(|v| (1..=60).contains(v))
+        .unwrap_or(DEFAULT_POLL_SECONDS);
+
+    let client = Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(20))
+        .https_only(false)
+        .build()?;
+
+    eprintln!("GhostCorp Rust worker started; polling the authenticated task API.");
+    loop {
+        match process_one(&client, &base, &token) {
+            Ok(true) => {}
+            Ok(false) => thread::sleep(Duration::from_secs(poll_seconds)),
+            Err(error) => {
+                // Do not print request headers, response bodies, or credentials.
+                eprintln!("Worker cycle failed: {error}");
+                thread::sleep(Duration::from_secs(poll_seconds.min(30)));
+            }
+        }
+    }
+}
