@@ -102,7 +102,9 @@ async def prevent_world_response_storage(request: Request, call_next):
     if request.url.path == "/api/world" or request.url.path.startswith("/api/world/"):
         response.headers["Cache-Control"] = "no-store"
     elif (request.url.path == "/api/system-hub"
-            or request.url.path.startswith("/api/system-hub/")):
+            or request.url.path.startswith("/api/system-hub/")
+            or request.url.path == "/api/v1/ai/hive"
+            or request.url.path.startswith("/api/v1/ai/hive/")):
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
         response.headers["Vary"] = "Cookie"
@@ -1779,6 +1781,19 @@ def ai_registry_actor(request: Request) -> str:
 
 app.include_router(build_ai_registry_router(ai_registry, require_federation_admin,
                                             guard_mutation, ai_registry_actor))
+
+# Initial free-only multi-model AI Hive dispatch. The provider key remains in
+# the deployment environment and is never stored in the AI catalog.
+from .openrouter_gateway import OpenRouterGateway
+from .ai_hive import build_router as build_ai_hive_router
+
+openrouter_gateway = OpenRouterGateway()
+app.include_router(build_ai_hive_router(
+    openrouter_gateway, require_federation_admin, guard_mutation,
+    ai_registry_actor,
+    lambda actor, action, detail: store.log(actor, action, detail),
+))
+
 
 # Public-advisory ingestion is read-only; registering a bounty never authorizes testing.
 from .security_intelligence import SecurityIntelligence, build_security_router
