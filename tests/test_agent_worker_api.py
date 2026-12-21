@@ -212,3 +212,57 @@ def test_claim_task_type_filter_does_not_consume_other_work(tmp_path):
         json={"lease_seconds": 120, "task_type": "Not A Slug"},
     )
     assert invalid.status_code == 422
+
+
+def test_worker_release_returns_live_owned_lease_without_consuming_attempt(tmp_path):
+    client, runtime, identity, token, other_token, _ = _client(tmp_path)
+    runtime.enqueue("api-release", "research-lab", "researcher", "research", {})
+    task = runtime.claim(identity)
+    assert task["attempt"] == 1
+
+    headers = {"Authorization": f"Bearer {token}"}
+    wrong_owner = client.post(
+        f"/api/runtime/tasks/{task['task_id']}/release",
+        headers={"Authorization": f"Bearer {other_token}"},
+        json={"lease_token": task["lease_token"], "reason": "wrong machine"},
+    )
+    assert wrong_owner.status_code == 409
+
+    released = client.post(
+        f"/api/runtime/tasks/{task['task_id']}/release",
+        headers=headers,
+        json={"lease_token": task["lease_token"], "reason": "service stopping"},
+    )
+    assert released.status_code == 200
+    assert released.json()["outcome"] == "released"
+    row = runtime.tasks()[0]
+    assert row["status"] == "queued"
+    assert row["attempt_count"] == 0
+    assert row["last_error"] == "service stopping"
+
+    reclaimed = runtime.claim(identity)
+    assert reclaimed["task_id"] == task["task_id"]
+    assert reclaimed["attempt"] == 1
+
+
+def test_worker_release_requires_valid_live_lease_and_strict_schema(tmp_path):
+    client, runtime, identity, token, _, _ = _client(tmp_path)
+    runtime.enqueue("api-release-invalid", "research-lab", "researcher", "research", {})
+    task = runtime.claim(identity)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    invalid = client.post(
+        f"/api/runtime/tasks/{task['task_id']}/release",
+        headers=headers,
+        json={"lease_token": "x" * 43, "reason": "invalid token"},
+    )
+    assert invalid.status_code == 409
+
+    strict = client.post(
+        f"/api/runtime/tasks/{task['task_id']}/release",
+        headers=headers,
+        json={"lease_token": task["lease_token"], "unexpected": True},
+    )
+    assert strict.status_code == 422
+
+    assert runtime.tasks()[0]["status"] == "claimed"
