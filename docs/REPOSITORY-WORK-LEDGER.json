@@ -190,18 +190,18 @@
       "source_or_trigger": "Main-branch workflow 50917848215 job 157178724200 failed with FileNotFoundError.",
       "assigned_worker": "Unified Operator",
       "started_at": "2026-12-21T23:01:04Z",
-      "status": "CI_TESTED",
+      "status": "NOT_APPLICABLE",
       "test_command": "GhostCorp repository integrity / manifest-and-integrity job",
-      "test_result": "PASS; workflow run 50920476403, job 157187661572. PR remains open and unmerged.",
+      "test_result": "Superseded: PR #62 closed unmerged; clean replacements #63 and #64 were also closed after main advanced. Final clean replacement is PR #65 based on current main.",
       "result_sha": "74b1562676abbfeaefa062f68208ea5e3718b665",
-      "pull_request": "https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/pull/62",
+      "pull_request": "https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/pull/65",
       "destination_repository": "koalstingkdelaney-gif/ghostcorpnet-site",
       "destination_path": ".ghostcorp/repository.json",
       "dependencies": [
         "current main baseline"
       ],
       "rollback_ref": "c87b672ad4a414d29a894ef8235c68686e29d404",
-      "last_updated": "2026-12-21T23:02:49Z"
+      "last_updated": "2026-12-21T23:17:30Z"
     },
     {
       "task_id": "RUN-2026-12-21-AUDIT-ROBOTS",
@@ -223,7 +223,7 @@
         "CI test run"
       ],
       "rollback_ref": "01caa393787452664ea25589618fa86254eec30c",
-      "last_updated": "2026-12-21T23:06:24Z"
+      "last_updated": "2026-12-21T23:17:30Z"
     },
     {
       "task_id": "RUN-2026-12-21-FIRST-REVENUE-LEDGER",
@@ -234,10 +234,10 @@
       "source_or_trigger": "Executive operator business and engineering cycle.",
       "assigned_worker": "Unified Operator",
       "started_at": "2026-12-21T22:16:13Z",
-      "status": "IN_PROGRESS",
+      "status": "CI_TESTED",
       "test_command": "GhostCorp repository integrity workflow plus JSON validation",
-      "test_result": "Earlier PR head passed run 50913501280 at SHA cee00fea2aac22f297f0a9ef38a0496b2f7646f9; latest branch commits after funding/hosting and inventory updates require a fresh run.",
-      "result_sha": null,
+      "test_result": "PASS: repository-integrity workflow run 50923068323 succeeded on this head; manifest validation and git diff --check passed. Docs-only change; no application test was applicable. PR remains draft/unmerged.",
+      "result_sha": "339c1f9b2bc02499e860949c3fbdb8b207937aed",
       "pull_request": "https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/87",
       "destination_repository": "koalstingkdelaney-gif/Ghostcorp",
       "destination_path": "docs/BUSINESS-OPERATING-LEDGER.md; docs/REPOSITORY-WORK-LEDGER.json; docs/REPOSITORY-ECOSYSTEM.md",
@@ -245,24 +245,97 @@
         "latest PR CI"
       ],
       "rollback_ref": "01caa393787452664ea25589618fa86254eec30c",
-      "last_updated": "2026-12-21T23:03:00Z"
+      "last_updated": "2026-12-21T23:17:30Z"
+    },
+    {
+      "task_id": "RUN-2026-12-21-STOREFRONT-HEALTH",
+      "repository": "koalstingkdelaney-gif/Ghostcorpnet.com",
+      "branch": "fix/canonical-storefront-health-and-sitemap",
+      "baseline_sha": "c77afd702332a6945ca2124f76ace17287c8e59d",
+      "task_description": "Correct canonical storefront health probes, checkout URL and stale sitemap-index URLs; separate PR-safe source checks from live probes.",
+      "source_or_trigger": "Five failed scheduled health-check runs; run 50829639528 showed obsolete GitHub Pages host; source sitemap-index pointed at retired domain.",
+      "assigned_worker": "Unified Operator",
+      "started_at": "2026-12-21T23:11:37Z",
+      "status": "CI_TESTED",
+      "test_command": "Scheduled service health checks + repository integrity workflow",
+      "test_result": "PASS: PR health source-contract run 50922376621 and repository integrity run 50922376488. Live production probes correctly skipped on PR. Main scheduled health remains failing until reviewed merge/deploy.",
+      "result_sha": "a5d25a062e9f2e98b6a29a9554c0bfe5bb582436",
+      "pull_request": "https://github.com/koalstingkdelaney-gif/Ghostcorpnet.com/pull/17",
+      "destination_repository": "koalstingkdelaney-gif/Ghostcorpnet.com",
+      "destination_path": ".github/workflows/health-check.yml; sitemap-index.xml",
+      "dependencies": [
+        "owner review and merge",
+        "authorized public deployment"
+      ],
+      "rollback_ref": "c77afd702332a6945ca2124f76ace17287c8e59d",
+      "last_updated": "2026-12-21T23:17:30Z"
+    },
+    {
+      "task_id": "RUN-2026-12-21-FLAGSHIP-PRODUCT",
+      "repository": "koalstingkdelaney-gif/Ghostcorpnet.com",
+      "branch": "feat/flagship-playbook-first-revenue-funnel",
+      "baseline_sha": "c77afd702332a6945ca2124f76ace17287c8e59d",
+      "task_description": "Align Playbook Studio Edition page and generator with public Gumroad seller listing, add scope exclusions, copy regression test and first-revenue growth engine.",
+      "source_or_trigger": "Public product and Gumroad checkout inspection on 2026-12-21; product-specific $29 listing accessible.",
+      "assigned_worker": "Unified Operator",
+      "started_at": "2026-12-21T23:14:41Z",
+      "status": "CI_TESTED",
+      "test_command": "python test_flagship_product_copy.py; GhostCorp repository integrity workflow",
+      "test_result": "PASS: run 50922935308. Manifest validation, product-copy regression test, JSON-LD parse and git diff --check passed. Product file delivery not tested; no purchase or revenue claimed.",
+      "result_sha": "f0749b92a5a89dcd3d317fe5374ee8aa685c3c81",
+      "pull_request": "https://github.com/koalstingkdelaney-gif/Ghostcorpnet.com/pull/18",
+      "destination_repository": "koalstingkdelaney-gif/Ghostcorpnet.com",
+      "destination_path": "build-product-pages.py; products/the-playbook-studio-edition/index.html; GROWTH-ENGINE.md; test_flagship_product_copy.py; README.md; .github/workflows/ghostcorp-integrity.yml",
+      "dependencies": [
+        "owner review before public publishing",
+        "seller-side product file verification",
+        "refund/support terms review"
+      ],
+      "rollback_ref": "c77afd702332a6945ca2124f76ace17287c8e59d",
+      "last_updated": "2026-12-21T23:17:30Z"
+    },
+    {
+      "task_id": "RUN-2026-12-21-SITE-ADMIN-PWA",
+      "repository": "koalstingkdelaney-gif/ghostcorpnet-site",
+      "branch": "fix/site-integrity-and-admin-pwa-checks-current-main",
+      "baseline_sha": "5b37799a142d359083e5a0c2a497d74c34aa2de7",
+      "task_description": "Restore required site repository manifest and replace stale System Hub check with static tests for current Admin PWA.",
+      "source_or_trigger": "Main integrity failure 50923254457; old script references removed system-hub/index.html while current app exists under admin-app/.",
+      "assigned_worker": "Unified Operator",
+      "started_at": "2026-12-21T23:17:15Z",
+      "status": "IN_PROGRESS",
+      "test_command": "node scripts/check-system-hub.mjs; GhostCorp repository integrity workflow",
+      "test_result": "CI queued at runs 50923303365 and 50923303257; not yet passed.",
+      "result_sha": "557547f39ebe9f211b8231d1cc398416d609904a",
+      "pull_request": "https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/pull/65",
+      "destination_repository": "koalstingkdelaney-gif/ghostcorpnet-site",
+      "destination_path": ".ghostcorp/repository.json; scripts/check-system-hub.mjs; .github/workflows/system-hub-checks.yml",
+      "dependencies": [
+        "CI rerun",
+        "owner review and merge"
+      ],
+      "rollback_ref": "5b37799a142d359083e5a0c2a497d74c34aa2de7",
+      "last_updated": "2026-12-21T23:17:30Z"
     }
   ],
   "business_snapshot": {
-    "checked_at": "2026-12-21T23:06:00Z",
-    "source": "Connected GhostCorp Supabase project; read-only metadata and aggregate SQL only",
-    "project_status": "ACTIVE_HEALTHY",
-    "public_tables": {
-      "count": 10,
-      "rls_enabled_count": 10,
-      "policy_count": 0,
-      "anon_authenticated_table_grants": 0
+    "checked_at": "2026-12-21T23:17:30Z",
+    "primary_offer": {
+      "name": "The Playbook — Studio Edition",
+      "price": "29 USD one-time",
+      "stage": "OFFER",
+      "public_product_page": "https://ghostcorpnet.com/products/the-playbook-studio-edition/",
+      "checkout_url": "https://ghostcorpnet.gumroad.com/l/hdigmr",
+      "checkout_page_accessible": true,
+      "delivery_verified": false,
+      "sales_verified": false
     },
     "crm": {
       "lead_count": 4,
       "lead_status": "ready",
       "contact_channel": "email",
       "contact_permission": "not_recorded",
+      "qualified_leads": 0,
       "proposal_count": 0,
       "job_count": 0,
       "email_suppression_count": 0,
@@ -271,14 +344,23 @@
     "revenue": {
       "live_customers": "not_established",
       "orders": "not_established",
+      "gross_sales": "not_established",
       "settled_revenue": "not_established",
       "refunds": "not_established",
       "fees": "not_established",
+      "net_proceeds": "not_established",
       "profit": "not_established"
+    },
+    "supabase": {
+      "project_status": "ACTIVE_HEALTHY",
+      "public_table_count": 10,
+      "rls_enabled_count": 10,
+      "policy_count": 0,
+      "anon_authenticated_table_grants": 0
     },
     "runtime": {
       "backend_supabase_adapter": "implemented in source, opt-in",
-      "supabase_service_role_configured": "not verified",
+      "service_role_configured": "not verified",
       "render_service": "not inspected; workspace selection required",
       "production_runtime": "not verified"
     },
@@ -288,5 +370,155 @@
       "eligible_leads": 0,
       "reason": "contact_permission is not_recorded for all four leads"
     }
-  }
+  },
+  "superseded_pull_requests": [
+    {
+      "repository": "koalstingkdelaney-gif/ghostcorpnet-site",
+      "number": 62,
+      "replaced_by": 65,
+      "reason": "stale base and manifest-only scope; rebuilt with current Admin PWA check"
+    },
+    {
+      "repository": "koalstingkdelaney-gif/ghostcorpnet-site",
+      "number": 63,
+      "replaced_by": 65,
+      "reason": "main advanced with VR live-data snapshot; rebuilt from latest main"
+    },
+    {
+      "repository": "koalstingkdelaney-gif/ghostcorpnet-site",
+      "number": 64,
+      "replaced_by": 65,
+      "reason": "main advanced with another VR live-data snapshot; rebuilt from latest main"
+    },
+    {
+      "repository": "koalstingkdelaney-gif/Ghostcorpnet.com",
+      "number": 12,
+      "replaced_by": 17,
+      "reason": "duplicate stale storefront health-check change"
+    },
+    {
+      "repository": "koalstingkdelaney-gif/Ghostcorpnet.com",
+      "number": 16,
+      "replaced_by": 17,
+      "reason": "stale storefront health-check branch rebuilt cleanly"
+    },
+    {
+      "repository": "koalstingkdelaney-gif/Ghostcorpnet.com",
+      "number": 4,
+      "replaced_by": 18,
+      "reason": "stale growth-engine offer refocused on verified flagship digital product"
+    },
+    {
+      "repository": "koalstingkdelaney-gif/Ghostcorpnet.com",
+      "number": 15,
+      "replaced_by": "koalstingkdelaney-gif/Ghostcorp/docs/REPOSITORY-ECOSYSTEM.md",
+      "reason": "duplicate cross-repository registry consolidated into canonical backend registry"
+    }
+  ],
+  "funding_snapshot": {
+    "checked_at": "2026-12-21",
+    "open_verified_grants": 0,
+    "intap_2026": {
+      "status": "closed",
+      "deadline": "2026-02-18",
+      "cycle_end": "2026-12-31",
+      "2027_cycle": "not announced/verified",
+      "pre_revenue_sole_proprietor_eligibility": "not explicitly verified"
+    },
+    "free_assistance": [
+      "Indiana SBDC no-cost advising",
+      "IEDC SSBCI Technical Assistance (advising, not a grant)"
+    ],
+    "loans_or_investments": "not pursued; owner did not authorize debt",
+    "sources": [
+      "https://www.in.gov/isbdc/programs/intap/",
+      "https://www.in.gov/isbdc/services/start-your-business",
+      "https://www.iedc.in.gov/ssbci/ssbci-technical-assistance",
+      "https://www.iedc.in.gov/ssbci"
+    ]
+  },
+  "hosting_snapshot": {
+    "checked_at": "2026-12-21",
+    "decision": "No reliable always-on $0 host for existing FastAPI plus persistent workers was verified under current no-card/no-spend constraints.",
+    "cloudflare_workers_d1_queues": "Free edge-native short-task path only; Workers 100k requests/day, 10ms CPU/invocation, 128MB; D1 5GB and bounded read/write quotas; Queues 10k operations/day and 24h retention. Not a drop-in FastAPI host or continuous worker.",
+    "oracle_always_free": "Conventional VM compute is technically suitable, but signup requires card/account verification and capacity is not guaranteed; no account or VM created.",
+    "render_free": "Free web services sleep after inactivity and use ephemeral filesystems; not suitable for durable SQLite/worker production.",
+    "railway_free": "$5 monthly usage credit; sleeps without outbound activity and stops when credits are exhausted; pilot/preview only, not reliable always-on.",
+    "koyeb_free": "512MB RAM, 0.1 vCPU, no worker service or persistent volumes; scales to zero; preview only.",
+    "supabase_free": "Database only, 500MB DB/5GB egress; inactive projects may pause; not application hosting.",
+    "sources": [
+      "https://developers.cloudflare.com/workers/platform/limits/",
+      "https://developers.cloudflare.com/d1/platform/pricing/",
+      "https://developers.cloudflare.com/queues/platform/pricing/",
+      "https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm",
+      "https://render.com/docs/free",
+      "https://docs.railway.com/pricing/free-plan",
+      "https://www.koyeb.com/docs/reference/instances",
+      "https://supabase.com/pricing",
+      "https://supabase.com/kb/faqs/platform/free-project-pausing"
+    ]
+  },
+  "operating_coverage": {
+    "executive_operations": "active",
+    "market_research": "partial; 25 public sources are category-level, no product-specific buyer validation",
+    "customer_discovery": "partial; 4 CRM leads not yet qualified",
+    "product_creation": "active; $29 flagship listing and copy alignment",
+    "engineering": "active",
+    "quality_assurance": "partial; CI passes for reviewed draft PRs, runtime not verified",
+    "marketing": "partial; content drafts only, no public posts",
+    "sales": "blocked; sender unverified and contact basis missing",
+    "customer_support": "partial; support/refund terms need review",
+    "finance_accounting": "blocked; no provider-authoritative orders or settlements",
+    "funding": "active research; no currently open verified grant",
+    "infrastructure": "blocked; no reliable $0 persistent FastAPI/worker host verified",
+    "security": "partial; source-level controls and CI, no deployed runtime review",
+    "privacy_compliance": "partial; RLS deny-by-default, contact provenance incomplete, refund terms need review",
+    "data_governance": "partial; CRM provenance gaps; repo inventory updated",
+    "continuity_recovery": "blocked; no verified production backup/restore test",
+    "partnerships": "not_yet_covered; no qualified partner record",
+    "reporting": "active; canonical business and work ledgers updated",
+    "persistent_worker_runtime": "blocked; host/provider capacity not verified",
+    "spectre_android": "IN_PROGRESS; native project exists, no current device verification",
+    "quest_vr": "IN_PROGRESS; VR source/smoke checks exist, no Quest 3 device verification"
+  },
+  "operator_handoff": {
+    "run": "GhostCorp Unified Operator",
+    "checked_at": "2026-12-21T23:17:30Z",
+    "run_state": "IN_PROGRESS",
+    "growth_operator": {
+      "enabled": true,
+      "next_run": "2026-12-21T20:00:00-05:00",
+      "completed_handoff": "none available; no completed run record observed"
+    },
+    "platform_operator": {
+      "enabled": true,
+      "next_run": "2026-12-21T22:00:00-05:00",
+      "completed_handoff": "none available; no completed run record observed"
+    },
+    "completed_artifacts": [
+      "Ghostcorp PR #87 business ledger and 17-repository inventory",
+      "Ghostcorp PR #88 robots.txt fail-closed fix and tests",
+      "Ghostcorpnet.com PR #17 canonical health/sitemap",
+      "Ghostcorpnet.com PR #18 flagship product page and growth engine",
+      "ghostcorpnet-site PR #65 manifest/Admin PWA check repair"
+    ],
+    "owner_gates": [
+      "Select Render workspace for read-only service inspection",
+      "Verify Gmail sender identity through connected account",
+      "Verify actual Gumroad PDF asset/delivery from authorized seller view",
+      "Review refund terms with qualified advisor",
+      "Review and merge draft PRs before public changes"
+    ],
+    "next_action": "Verify the flagship PDF delivery and CRM contact-basis provenance; then qualify prospects and prepare compliant outreach after sender verification."
+  },
+  "next_mandate_additions": [
+    {
+      "item": "CRM contact-basis provenance",
+      "reason": "Four CRM leads have contact_permission=not_recorded and the schema does not yet represent public business contact provenance separately from explicit opt-in.",
+      "trigger": "Before qualifying or contacting any prospect using a publicly listed business channel.",
+      "allowed_actions": "Prepare additive schema/code/tests and draft PR; no production migration or permission changes.",
+      "acceptance": "Store source URL, capture timestamp, business channel, jurisdiction, purpose, basis classification and suppression/opt-out state; tests prove no outreach for not_recorded/opted_out and require source evidence for public_business_contact.",
+      "owner_gate": "Production migration and any legal interpretation remain approval/qualified-advisor gates."
+    }
+  ]
 }
