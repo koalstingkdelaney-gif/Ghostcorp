@@ -42,6 +42,17 @@ fn validate_base_url(raw: &str) -> Result<String, Box<dyn Error>> {
     Ok(raw.trim_end_matches('/').to_string())
 }
 
+fn read_bounded<R: Read>(reader: R) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut bytes = Vec::new();
+    reader
+        .take(MAX_API_RESPONSE_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_API_RESPONSE_BYTES {
+        return Err("worker API response exceeds the configured size limit".into());
+    }
+    Ok(bytes)
+}
+
 fn post_json(
     client: &Client,
     url: &str,
@@ -59,14 +70,7 @@ fn post_json(
     {
         return Err("worker API response exceeds the configured size limit".into());
     }
-    let mut bytes = Vec::new();
-    response
-        .by_ref()
-        .take(MAX_API_RESPONSE_BYTES + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > MAX_API_RESPONSE_BYTES {
-        return Err("worker API response exceeds the configured size limit".into());
-    }
+    let bytes = read_bounded(response)?;
     Ok(serde_json::from_slice(&bytes)?)
 }
 
@@ -170,8 +174,17 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_supported_health_check, validate_base_url};
+    use super::{is_supported_health_check, read_bounded, validate_base_url, MAX_API_RESPONSE_BYTES};
     use serde_json::json;
+
+    #[test]
+    fn response_reader_enforces_the_byte_limit() {
+        let small = vec![b'a'; 32];
+        assert_eq!(read_bounded(small.as_slice()).unwrap().len(), 32);
+
+        let oversized = vec![b'a'; MAX_API_RESPONSE_BYTES as usize + 1];
+        assert!(read_bounded(oversized.as_slice()).is_err());
+    }
 
     #[test]
     fn health_check_requires_exact_type_and_empty_object_payload() {
