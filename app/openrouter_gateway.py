@@ -7,6 +7,7 @@ in ':free', permits public prompts only, and never executes model tool calls.
 from __future__ import annotations
 
 import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -63,8 +64,7 @@ class OpenRouterGateway:
         cleaned = []
         for model_id in model_ids:
             if (not isinstance(model_id, str) or len(model_id) > 180
-                    or not model_id.strip() or not model_id.endswith(FREE_MODEL_SUFFIX)
-                    or any(ord(c) < 33 or ord(c) == 127 for c in model_id)):
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*:free", model_id)):
                 raise OpenRouterPolicyError("only explicit OpenRouter :free model IDs are allowed")
             if model_id in cleaned:
                 raise OpenRouterPolicyError("duplicate model IDs are not allowed")
