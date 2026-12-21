@@ -10,6 +10,7 @@ import secrets
 import sqlite3
 import time
 import threading
+import re
 from pathlib import Path
 
 
@@ -95,8 +96,13 @@ class AgentRuntime:
             return "duplicate"
 
     @_synchronized
-    def claim(self, agent, lease_seconds=300):
+    def claim(self, agent, lease_seconds=300, task_type=None):
         lease_seconds = max(30, min(int(lease_seconds), 3600))
+        if task_type is not None and (
+            not isinstance(task_type, str)
+            or not re.fullmatch(r"[a-z0-9_-]{1,64}", task_type)
+        ):
+            raise ValueError("task_type filter must be a lowercase slug")
         # Sleeping agents cannot claim normal business work.
         has_lifecycle = self.conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_lifecycle'"
@@ -124,11 +130,17 @@ class AgentRuntime:
                        lease_until=0,updated_at=? WHERE id=? AND status='claimed'""",
                     (next_status,_now(),row["id"])
                 )
-            row = self.conn.execute(
-              """SELECT * FROM agent_tasks WHERE division_slug=? AND status='queued'
-                 AND (required_role='' OR required_role=?) ORDER BY id LIMIT 1""",
-              (agent["division_slug"],agent["role"])
-            ).fetchone()
+            task_filter = " AND task_type=?" if task_type is not None else ""
+            query = (
+                """SELECT * FROM agent_tasks WHERE division_slug=? AND status='queued'
+                   AND (required_role='' OR required_role=?)"""
+                + task_filter
+                + " ORDER BY id LIMIT 1"
+            )
+            params = (agent["division_slug"], agent["role"])
+            if task_type is not None:
+                params += (task_type,)
+            row = self.conn.execute(query, params).fetchone()
             if not row:
                 self.conn.commit()
                 return None
