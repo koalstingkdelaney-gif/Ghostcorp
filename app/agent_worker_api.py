@@ -8,11 +8,17 @@ from pydantic import BaseModel, Field
 
 
 class LeaseRenewIn(BaseModel):
+    class Config:
+        extra = "forbid"
+
     lease_token: str = Field(min_length=32, max_length=256)
     lease_seconds: int = Field(default=300, ge=30, le=3600)
 
 
 class TaskFailIn(BaseModel):
+    class Config:
+        extra = "forbid"
+
     lease_token: str = Field(min_length=32, max_length=256)
     error: str = Field(min_length=1, max_length=1000)
 
