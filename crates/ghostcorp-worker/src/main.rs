@@ -116,11 +116,11 @@ fn process_one(
     if shutting_down.load(Ordering::SeqCst) {
         let released = post_json(
             client,
-            &format!("{base}/api/runtime/tasks/{}/fail", task.task_id),
+            &format!("{base}/api/runtime/tasks/{}/release", task.task_id),
             token,
             &json!({
                 "lease_token": task.lease_token,
-                "error": "worker received shutdown signal; task safely returned to queue"
+                "reason": "worker received shutdown signal; task safely returned to queue"
             }),
         )?;
         eprintln!("Shutdown requested; in-flight task released: {}", released["outcome"]);
@@ -147,11 +147,11 @@ fn process_one(
     if shutting_down.load(Ordering::SeqCst) {
         let released = post_json(
             client,
-            &format!("{base}/api/runtime/tasks/{}/fail", task.task_id),
+            &format!("{base}/api/runtime/tasks/{}/release", task.task_id),
             token,
             &json!({
                 "lease_token": task.lease_token,
-                "error": "worker received shutdown signal before completion; task safely returned to queue"
+                "reason": "worker received shutdown signal before completion; task safely returned to queue"
             }),
         )?;
         eprintln!("Shutdown requested; task released instead of completed: {}", released["outcome"]);
