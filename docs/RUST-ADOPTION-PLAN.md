@@ -36,7 +36,7 @@ C and C++ are not required for new components unless a specific platform SDK or 
 
 - Rust and Python implementations accept/reject identical protocol fixtures.
 - Rust worker builds as part of the workspace and authenticates only with a provisioned machine token.
-- Worker completes only its explicitly implemented `worker_health_check` task and fails unknown task types closed.
+- Worker completes only its explicitly implemented `worker_health_check` task with an empty object payload; unknown task types and unexpected payloads fail closed.
 - Unknown schema versions and unknown task kinds fail closed.
 - Payload, concurrency, CPU, memory, disk and runtime limits are enforced.
 - Duplicate delivery is idempotent; expired leases cannot complete work.
