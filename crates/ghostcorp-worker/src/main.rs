@@ -11,11 +11,11 @@ use serde_json::{json, Value};
 use std::env;
 use std::error::Error;
 use std::io::Read;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread;
-use std::sync::Arc;
 use signal_hook::consts::signal::{SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread;
 use std::time::Duration;
 
 const DEFAULT_POLL_SECONDS: u64 = 5;
@@ -123,7 +123,10 @@ fn process_one(
                 "reason": "worker received shutdown signal; task safely returned to queue"
             }),
         )?;
-        eprintln!("Shutdown requested; in-flight task released: {}", released["outcome"]);
+        eprintln!(
+            "Shutdown requested; in-flight task released: {}",
+            released["outcome"]
+        );
         return Ok(true);
     }
 
@@ -154,7 +157,10 @@ fn process_one(
                 "reason": "worker received shutdown signal before completion; task safely returned to queue"
             }),
         )?;
-        eprintln!("Shutdown requested; task released instead of completed: {}", released["outcome"]);
+        eprintln!(
+            "Shutdown requested; task released instead of completed: {}",
+            released["outcome"]
+        );
         return Ok(true);
     }
 
