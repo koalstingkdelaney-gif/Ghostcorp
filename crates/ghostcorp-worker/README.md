@@ -5,7 +5,7 @@ FastAPI worker API. It does not create a second queue.
 
 ## Supported work
 
-- `worker_health_check`: requests only this task type from the queue and completes with a small protocol/status result. Other division tasks remain untouched.
+- `worker_health_check` with an empty JSON object payload: requests only this task type from the queue and completes with a small protocol/status result. Non-empty or non-object payloads are failed closed. Other division tasks remain untouched.
 - Any other task type: fails closed through the existing queue failure
   endpoint. It does not run shell commands, arbitrary code, plugins, or scripts.
 
