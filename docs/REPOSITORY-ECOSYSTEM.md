@@ -1,0 +1,55 @@
+# GhostCorp repository ecosystem
+
+This is the canonical index for repositories that contribute to, support, or are being evaluated for the GhostCorp platform. A repository being listed here means it is **discoverable and classified**, not that its code is imported, deployed, trusted, or running.
+
+## Core repositories
+
+| Repository | Responsibility | Connection status |
+|---|---|---|
+| [Ghostcorp](https://github.com/koalstingkdelaney-gif/Ghostcorp) | Canonical FastAPI backend, governance, jobs, audit, owner controls | Core |
+| [ghostcorpnet-site](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site) | Current website and customer-facing frontend | Core |
+
+## Supporting repositories to connect
+
+| Repository | Verified contents / contribution | Integration decision |
+|---|---|---|
+| [ghostcorp-ideas](https://github.com/koalstingkdelaney-gif/ghostcorp-ideas) | Idea queue with per-idea READMEs, Python modules and test files. STATUS.md reports 452/613 built. Sampled idea 003 and 103 each contain implementation and test files. | Connect as a **read-only idea intake/catalogue** first. Do not let its listener write to core or deploy code until its execution path, approvals, tests, and provenance are verified. README describes a 30-minute listener, but no listener script or .github workflow was found at the repository root during this review. |
+| [ghostcorp-authorized-network-inventory](https://github.com/koalstingkdelaney-gif/ghostcorp-authorized-network-inventory) | Phase 1 Python inventory core: authorization records, CIDR/target scope checks, bounded TCP service checks, cancellation, audit events, JSON/CSV exports. README reports 19 mocked-network unit tests. | Connect as a **separate defensive inventory module** through a future authenticated backend adapter. Do not merge or expose network execution until tests are run in CI and authorization, tenant isolation, and hosted network reachability are verified. No hosted API/dashboard or live scan is claimed. |
+| [Ghostcorpnet.com](https://github.com/koalstingkdelaney-gif/Ghostcorpnet.com) | Separate governed-agent-mesh product/site, Worker source, playbook, evidence ledger, deploy and scheduled health-check workflows. Latest commit history includes opportunity-radar and 266-bot roster refreshes. | Connect as a **separate business/product and research source**. Preserve its existing site and worker. Reconcile its domain/deployment and product catalog with ghostcorpnet-site before routing customers or changing DNS. Its own AUTONOMY-STATUS.md says deployment secrets, Worker URL, provider secrets, product context, real transaction verification, and delivery checks remain prerequisites. |
+| [agent-governance-templates](https://github.com/koalstingkdelaney-gif/agent-governance-templates) | MIT-licensed agent bounds, approval-gate and audit-log templates. | Connect as a **governance reference**. Reuse only under the stated MIT license and keep GhostCorp-specific policies canonical in the core repo. |
+
+## Research catalogues
+
+| Repository | Contents | Integration decision |
+|---|---|---|
+| [awesome-ai-governance](https://github.com/koalstingkdelaney-gif/awesome-ai-governance) | Curated governance frameworks, tools and references; recent commits add/remove catalogue entries. | Reference-only research input. Verify upstream projects, licenses, maintenance and security before adopting anything. |
+| [awesome-ai-agents-security](https://github.com/koalstingkdelaney-gif/awesome-ai-agents-security) | Curated agent security tools, including memory security, static analysis and gateway/firewall entries. | Reference-only security research input; no listed tool is automatically trusted or executed. |
+| [awesome-ai-agents-2026](https://github.com/koalstingkdelaney-gif/awesome-ai-agents-2026) | Curated agent frameworks, protocols, RAG and security projects. | Reference-only architecture research input. |
+
+## Quarantined / not connected
+
+| Repository | What was verified | Decision |
+|---|---|---|
+| [ghost-swarm-right-one](https://github.com/koalstingkdelaney-gif/ghost-swarm-right-one) | Flask app with a Gemini-only model URL list, one GEMINI_API_KEY, peer synchronization and broad CORS. The multi-model fallback is still one provider, not provider independence. | Do not connect as-is. Rework into the core provider adapter only after security review, scoped CORS, authenticated peer identity, bounded retries, and provider-policy review. Do not treat quota rotation as permission to evade provider limits. |
+| [ghost-appxxx](https://github.com/koalstingkdelaney-gif/ghost-appxxx) | FastAPI/worker-style source, Omni-Hive files and a manifest claiming 24/7 readiness; no README or test suite was found in the root listing reviewed. | Quarantine for code/security/test review. Manifest text is not operational proof. |
+| [ghost-app](https://github.com/koalstingkdelaney-gif/ghost-app) | README describes Termux bootstrap, Ollama bridge and SQLite utility; historical commits also use C2, telemetry and self-upgrade language. | Keep separate. Audit each utility and remove unsafe/unneeded telemetry or remote-control behavior before reuse. |
+| [E.D.I.T.H](https://github.com/koalstingkdelaney-gif/E.D.I.T.H) | Private React/Tailwind project initialized with Gemini configuration and camera/geolocation permission metadata. | Keep private and isolated; no functioning product was verified. Review privacy/security and purpose before any integration. |
+| [ghost-swarm](https://github.com/koalstingkdelaney-gif/ghost-swarm) | Repository currently has no commits. | No code to connect. |
+| [ghostcorp-gta-vi-learn](https://github.com/koalstingkdelaney-gif/ghostcorp-gta-vi-learn) | Separate game-learning/file-sync work with its own commits. | Keep isolated from the business backend. |
+| [ghost-appxxx](https://github.com/koalstingkdelaney-gif/ghost-appxxx) | See quarantine entry above. | No direct production connection. |
+
+Other repositories named `requirements.txt` and `-.github-workflows-ai_generator.yml-` appear to be standalone artifact repositories, not platform services. They should be reconciled into the appropriate project only after their contents and purpose are reviewed.
+
+## Integration rules
+
+1. The core backend remains the authority for identity, permissions, audit, spend limits, task state and pause controls.
+2. Supporting repositories integrate through versioned, authenticated APIs or reviewed packages. No shared production secrets, direct database writes, or unreviewed cross-repository scripts.
+3. Begin with read-only discovery and provenance. Promote a source to executable integration only after dependency, license, security, test and ownership review.
+4. Keep agent-generated changes in isolated branches/workspaces. Require CI and review before merge; preserve rollback.
+5. Never infer deployment, 24/7 operation, model availability, customer activity or revenue from a commit message, README claim, bot count, or green unit test.
+6. Do not spend money or bypass third-party limits. The default spend cap remains $0 until the owner explicitly changes it.
+7. Update this index whenever a repository is promoted, demoted, archived, or connected to a live service.
+
+## Verification boundary
+
+This index was assembled from repository listings, recent commit history, README/status files, sampled source files and repository directory contents. The review did **not** execute the repositories' test suites, inspect every file, configure credentials, deploy services, or establish live API connections. The statuses above are source-level classifications, not production certification.
