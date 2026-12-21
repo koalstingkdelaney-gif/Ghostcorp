@@ -1,3 +1,19 @@
+# Status — 2026-12-21 (Muse connector update)
+
+## Muse custom connector bridge
+
+- Merged PR #89 to `main` as commit `eceef4c14851fa3df7e2c1b046b8dde350310800`.
+- Added `app/muse_connector.py` and registered its routes in the existing FastAPI application.
+- Added a dedicated `X-Muse-Connector-Key` server-side credential, separate from owner and machine credentials.
+- Added a private OpenAPI schema at `/api/muse/openapi.json`, authenticated status and division reads, and a bounded internal research queue endpoint.
+- Research queue writes remain disabled unless `MUSE_CONNECTOR_WRITE_ENABLED=1`; even when enabled, prompts are limited to existing provisioned divisions, researcher/analyst roles, no external tools, no external contact, and no spending.
+- Added `tests/test_muse_connector.py` and `docs/MUSE-CONNECTOR.md`.
+- The PR CI run passed the full Python test suite, Ruff undefined-name check, dependency audit, container build and persistent-volume container smoke test. Post-merge CI is running separately.
+- **Not deployed or connected to Muse yet.** The connected Render workspace has no service linked to this GhostCorp repository. No production backend URL, persistent runtime storage, Muse connector secret, or Muse-side custom connector has been verified or configured.
+- Do not enable task writes or describe the bridge as live until deployment, secret configuration, Muse schema import, and end-to-end checks pass.
+
+---
+
 # Status — 2026-11-27 (rolling engineering record)
 
 ## Repository work completed in this update
