@@ -848,6 +848,9 @@ def require_agent(authorization: str = Header(default="")):
         raise HTTPException(403, "invalid or inactive machine identity")
     return agent
 
+from .agent_worker_api import build_agent_worker_router
+app.include_router(build_agent_worker_router(agent_runtime, require_agent, guard_mutation))
+
 
 class TaskIn(BaseModel):
     class Config:
