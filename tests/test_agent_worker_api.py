@@ -105,3 +105,26 @@ def test_worker_failure_can_release_lease_during_global_pause(tmp_path):
     )
     assert failure.status_code == 200
     assert failure.json()["outcome"] == "queued"
+
+
+
+def test_lease_endpoints_reject_unknown_fields(tmp_path):
+    client, runtime, identity, token, _, _ = _client(tmp_path)
+    runtime.enqueue("api-strict-renew", "research-lab", "researcher", "research", {})
+    task = runtime.claim(identity)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    renewal = client.post(
+        f"/api/runtime/tasks/{task['task_id']}/renew",
+        headers=headers,
+        json={"lease_token": task["lease_token"], "unexpected": "ignored?"},
+    )
+    assert renewal.status_code == 422
+
+    failure = client.post(
+        f"/api/runtime/tasks/{task['task_id']}/fail",
+        headers=headers,
+        json={"lease_token": task["lease_token"], "error": "stop",
+              "unexpected": "ignored?"},
+    )
+    assert failure.status_code == 422
