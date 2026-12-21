@@ -212,10 +212,10 @@
       "source_or_trigger": "Review of first-revenue website-audit offer and RFC 9309 section 2.3.1.",
       "assigned_worker": "Unified Operator",
       "started_at": "2026-12-21T23:02:49Z",
-      "status": "IN_PROGRESS",
+      "status": "CI_TESTED",
       "test_command": "python -m pytest -q tests/test_audit_transport.py",
-      "test_result": "CI queued/in progress at runs 50920789475 and 50920789402; no passing result claimed.",
-      "result_sha": "16e214b2fc77f3bad7ead1742f550804e55d9ed1",
+      "test_result": "PASS: full suite 466 passed, 2 skipped, 1 warning; Ruff passed; dependency audit passed; backend container build and persistent-/data smoke test passed; mocked Meshtastic contract passed. PR run 50921024992 and push run 50921021457 succeeded; integrity run 50921025001 succeeded. PR remains draft/unmerged.",
+      "result_sha": "3ff5201d955f83ae91b4850b55a342de1a216cc3",
       "pull_request": "https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/88",
       "destination_repository": "koalstingkdelaney-gif/Ghostcorp",
       "destination_path": "app/audit_site.py; tests/test_audit_transport.py; README.md",
@@ -223,7 +223,7 @@
         "CI test run"
       ],
       "rollback_ref": "01caa393787452664ea25589618fa86254eec30c",
-      "last_updated": "2026-12-21T23:02:49Z"
+      "last_updated": "2026-12-21T23:06:24Z"
     },
     {
       "task_id": "RUN-2026-12-21-FIRST-REVENUE-LEDGER",
@@ -247,5 +247,46 @@
       "rollback_ref": "01caa393787452664ea25589618fa86254eec30c",
       "last_updated": "2026-12-21T23:03:00Z"
     }
-  ]
+  ],
+  "business_snapshot": {
+    "checked_at": "2026-12-21T23:06:00Z",
+    "source": "Connected GhostCorp Supabase project; read-only metadata and aggregate SQL only",
+    "project_status": "ACTIVE_HEALTHY",
+    "public_tables": {
+      "count": 10,
+      "rls_enabled_count": 10,
+      "policy_count": 0,
+      "anon_authenticated_table_grants": 0
+    },
+    "crm": {
+      "lead_count": 4,
+      "lead_status": "ready",
+      "contact_channel": "email",
+      "contact_permission": "not_recorded",
+      "proposal_count": 0,
+      "job_count": 0,
+      "email_suppression_count": 0,
+      "prospect_suppression_count": 0
+    },
+    "revenue": {
+      "live_customers": "not_established",
+      "orders": "not_established",
+      "settled_revenue": "not_established",
+      "refunds": "not_established",
+      "fees": "not_established",
+      "profit": "not_established"
+    },
+    "runtime": {
+      "backend_supabase_adapter": "implemented in source, opt-in",
+      "supabase_service_role_configured": "not verified",
+      "render_service": "not inspected; workspace selection required",
+      "production_runtime": "not verified"
+    },
+    "outreach": {
+      "sender_identity": "not verified; Gmail connector returned internal error",
+      "messages_sent": 0,
+      "eligible_leads": 0,
+      "reason": "contact_permission is not_recorded for all four leads"
+    }
+  }
 }
