@@ -106,6 +106,7 @@ execute inference; see its [status](docs/ai-intelligence/STATUS.md).
 
 ## Expanded platform architecture
 
+- [`docs/AI-HIVE-SHARED-OPERATING-ENVIRONMENT.md`](docs/AI-HIVE-SHARED-OPERATING-ENVIRONMENT.md): shared AI rooms, broadcast discussions, governed execution, education, memory, business operations, and web/Android/VR interfaces.
 - [`docs/PLATFORM-BLUEPRINT.md`](docs/PLATFORM-BLUEPRINT.md): full target system design and phased implementation.
 - [`docs/OPEN-SOURCE-CATALOGUE.md`](docs/OPEN-SOURCE-CATALOGUE.md): open-source projects, free hosting options, wallet/payment boundaries, and evaluation links.
 
