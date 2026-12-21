@@ -1,6 +1,6 @@
 # Rust adoption plan
 
-**Status:** PR #80 contains an isolated Rust protocol crate, a strict Python wire-contract adapter, bounded queue lease renewal/failure handling, and machine-authenticated FastAPI endpoints for renewing or releasing a task lease. Owner-gated endpoints now rotate and revoke machine credentials; rotation returns the new token once, while the registry stores only its hash. Unit tests verify old-token invalidation after rotation and immediate authentication failure after revocation. The existing Python queue remains authoritative. No Rust worker executable is deployed or connected to production; latest CI for credential lifecycle changes is pending.
+**Status:** PR #80 contains an isolated Rust protocol crate, a strict Python wire-contract adapter, machine-authenticated claim/complete endpoints, bounded lease renewal/failure handling, and owner-gated machine credential rotation/revocation. Rotation returns the new token once, while the registry stores only its hash. Unit tests cover queue ownership, lifecycle gating, lease operations, and credential invalidation. The existing Python queue remains authoritative. No Rust worker executable is deployed or connected to production.
 
 ## Language boundaries
 
@@ -15,7 +15,7 @@ C and C++ are not required for new components unless a specific platform SDK or 
 
 1. Establish a versioned JSON protocol and Rust validation library. (Implemented in this branch.)
 2. Add Python/Rust parity fixtures for valid, invalid, oversized and unknown-version envelopes. (Python adapter and claim-shape tests are present; cross-language fixture execution remains next.)
-3. Expose the existing Python queue through authenticated machine-worker claim/complete endpoints and add bounded lease renewal/failure endpoints. (Claim/complete existed; renewal/failure routes and focused tests are added in this branch.)
+3. Expose the existing Python queue through authenticated machine-worker claim/complete endpoints and add bounded lease renewal/failure endpoints. (Implemented; claim responses and runtime endpoints are marked no-store.)
 4. Add owner-gated machine credential rotation and revocation. (Implemented in this branch; returned tokens are one-time responses and only hashes are persisted.) Add cancellation and cross-language parity fixtures before production worker use.
 5. Add a Rust worker executable for allowlisted non-sensitive tasks only. No arbitrary shell execution.
 6. Add resource ceilings, sandbox isolation, signed release artifacts, SBOM and dependency/license checks.
