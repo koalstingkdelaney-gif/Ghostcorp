@@ -30,8 +30,10 @@ fn validate_base_url(raw: &str) -> Result<String, Box<dyn Error>> {
     if parsed.scheme() != "https" && !(parsed.scheme() == "http" && local) {
         return Err("worker API URL must use HTTPS (HTTP is allowed only for loopback)".into());
     }
-    if parsed.username() != "" || parsed.password().is_some()
-        || parsed.query().is_some() || parsed.fragment().is_some()
+    if parsed.username() != ""
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
     {
         return Err("worker API URL must not contain credentials, query, or fragment".into());
     }
@@ -44,11 +46,7 @@ fn post_json(
     token: &str,
     body: &Value,
 ) -> Result<Value, Box<dyn Error>> {
-    let response = client
-        .post(url)
-        .bearer_auth(token)
-        .json(body)
-        .send()?;
+    let response = client.post(url).bearer_auth(token).json(body).send()?;
     let status = response.status();
     let bytes = response.bytes()?;
     if !status.is_success() {
@@ -89,7 +87,10 @@ fn process_one(client: &Client, base: &str, token: &str) -> Result<bool, Box<dyn
                 "error": "unsupported task type; this worker only runs worker_health_check"
             }),
         )?;
-        eprintln!("Unsupported task safely returned to queue: {}", failed["outcome"]);
+        eprintln!(
+            "Unsupported task safely returned to queue: {}",
+            failed["outcome"]
+        );
         return Ok(true);
     }
 
