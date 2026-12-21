@@ -94,11 +94,13 @@ class FederationRegistry:
         if row["status"] != "PROVISIONED":
             raise ValueError("only provisioned machine agents can rotate credentials")
         token = secrets.token_urlsafe(32)
-        self.conn.execute(
+        cur = self.conn.execute(
             "UPDATE machine_agents SET token_hash=? WHERE machine_id=? AND status='PROVISIONED'",
             (_token_hash(token), machine_id),
         )
         self.conn.commit()
+        if cur.rowcount != 1:
+            raise ValueError("machine agent changed state during credential rotation")
         return {"machine_id": machine_id, "agent_token": token, "status": "ROTATED"}
 
     def revoke_agent(self, machine_id: str):
