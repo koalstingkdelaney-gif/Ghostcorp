@@ -24,7 +24,7 @@ on:
       - ".dockerignore"
       - ".github/workflows/tests.yml"
   schedule:
-    - cron: "41 5 * * 1"
+    - cron: "41 5 * * *" # Daily regression and dependency audit.
   workflow_dispatch:
 
 permissions:
