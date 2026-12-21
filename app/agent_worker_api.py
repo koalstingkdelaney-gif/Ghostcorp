@@ -1,0 +1,53 @@
+"""Machine-authenticated worker lease endpoints.
+
+These routes expose only lease maintenance for an already-authenticated,
+division-scoped machine agent. They never accept owner/admin credentials.
+"""
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+
+class LeaseRenewIn(BaseModel):
+    lease_token: str = Field(min_length=32, max_length=256)
+    lease_seconds: int = Field(default=300, ge=30, le=3600)
+
+
+class TaskFailIn(BaseModel):
+    lease_token: str = Field(min_length=32, max_length=256)
+    error: str = Field(min_length=1, max_length=1000)
+
+
+def build_agent_worker_router(runtime, require_agent, guard_mutation):
+    router = APIRouter(prefix="/api/runtime", tags=["agent-workers"])
+
+    @router.post("/tasks/{task_id}/renew")
+    def renew_task_lease(
+        task_id: int,
+        payload: LeaseRenewIn,
+        agent: dict = Depends(require_agent),
+    ):
+        guard_mutation()
+        expires_at = runtime.renew_lease(
+            agent, task_id, payload.lease_token, payload.lease_seconds
+        )
+        if expires_at is None:
+            raise HTTPException(409, "task lease invalid, expired, or outside agent division")
+        return {"outcome": "renewed", "lease_expires_at": expires_at}
+
+    @router.post("/tasks/{task_id}/fail")
+    def fail_task(
+        task_id: int,
+        payload: TaskFailIn,
+        agent: dict = Depends(require_agent),
+    ):
+        # Failure release remains available during the global pause so a
+        # worker can relinquish a lease without starting or extending work.
+        try:
+            outcome = runtime.fail(agent, task_id, payload.lease_token, payload.error)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        if outcome is None:
+            raise HTTPException(409, "task lease invalid, expired, or outside agent division")
+        return {"outcome": outcome}
+
+    return router
