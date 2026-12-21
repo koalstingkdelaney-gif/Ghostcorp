@@ -124,3 +124,8 @@ not establish that this SQLite application is deployed or connected to that
 project, or that customer records have been migrated. The Vercel personal
 project listing was empty; team scopes were not checked. No hosting, database,
 secrets or payment configuration was changed in this inspection.
+
+
+## Muse custom connector
+
+The existing FastAPI app now includes a private, least-privilege Muse connector surface. See `docs/MUSE-CONNECTOR.md` for the OpenAPI schema, dedicated token setup, read-only verification, and explicit task-write gate. The connector is not live until a production backend is verified, the private token is configured, and the schema is imported into Muse. Task creation remains disabled by default (`MUSE_CONNECTOR_WRITE_ENABLED=0`).

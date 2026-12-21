@@ -835,6 +835,12 @@ from fastapi import Request
 
 agent_runtime = AgentRuntime(settings.db_path)
 
+# Private, least-privilege Muse custom connector. Writes are opt-in and bounded.
+from .muse_connector import create_muse_connector_router
+app.include_router(create_muse_connector_router(
+    agent_runtime, federation, guard_mutation, store, lambda: settings.paused
+))
+
 
 def require_agent(authorization: str = Header(default="")):
     scheme, _, token = authorization.partition(" ")
