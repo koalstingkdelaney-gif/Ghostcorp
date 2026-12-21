@@ -171,6 +171,55 @@ class AgentRuntime:
         return cur.rowcount == 1
 
     @_synchronized
+    def renew_lease(self, agent, task_id, lease_token, lease_seconds=300):
+        """Extend a live lease only for its current owner and bearer token."""
+        lease_seconds = max(30, min(int(lease_seconds), 3600))
+        digest = hashlib.sha256(lease_token.encode()).hexdigest()
+        now = int(time.time())
+        expires_at = now + lease_seconds
+        cur = self.conn.execute(
+            """UPDATE agent_tasks SET lease_until=?,updated_at=?
+               WHERE id=? AND division_slug=? AND claimed_by=? AND lease_token_hash=?
+               AND status='claimed' AND lease_until>=?""",
+            (expires_at, _now(), task_id, agent["division_slug"],
+             agent["machine_id"], digest, now)
+        )
+        self.conn.commit()
+        return expires_at if cur.rowcount == 1 else None
+
+    @_synchronized
+    def fail(self, agent, task_id, lease_token, error):
+        """Release a failed task for bounded retry or dead-letter it.
+
+        Error text is diagnostic data, not a place for credentials. It is
+        bounded before persistence; lease tokens are only stored as hashes.
+        """
+        if not isinstance(error, str):
+            raise ValueError("task error must be text")
+        safe_error = error[:1000]
+        digest = hashlib.sha256(lease_token.encode()).hexdigest()
+        row = self.conn.execute(
+            """SELECT attempt_count,max_attempts FROM agent_tasks
+               WHERE id=? AND division_slug=? AND claimed_by=? AND lease_token_hash=?
+               AND status='claimed' AND lease_until>=?""",
+            (task_id, agent["division_slug"], agent["machine_id"],
+             digest, int(time.time()))
+        ).fetchone()
+        if not row:
+            return None
+        next_status = "dead_letter" if row["attempt_count"] >= row["max_attempts"] else "queued"
+        cur = self.conn.execute(
+            """UPDATE agent_tasks SET status=?,claimed_by='',lease_token_hash='',
+               lease_until=0,last_error=?,updated_at=?
+               WHERE id=? AND division_slug=? AND claimed_by=? AND lease_token_hash=?
+               AND status='claimed' AND lease_until>=?""",
+            (next_status, safe_error, _now(), task_id, agent["division_slug"],
+             agent["machine_id"], digest, int(time.time()))
+        )
+        self.conn.commit()
+        return next_status if cur.rowcount == 1 else None
+
+    @_synchronized
     def tasks(self, limit=100):
         limit = max(1, min(int(limit), 300))
         rows = self.conn.execute(
