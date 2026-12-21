@@ -142,3 +142,22 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::validate_base_url;
+
+    #[test]
+    fn requires_https_except_for_loopback() {
+        assert!(validate_base_url("https://ghostcorp.example").is_ok());
+        assert!(validate_base_url("http://localhost:8791").is_ok());
+        assert!(validate_base_url("http://example.com").is_err());
+    }
+
+    #[test]
+    fn rejects_credentials_and_url_overrides() {
+        assert!(validate_base_url("https://user:secret@example.com").is_err());
+        assert!(validate_base_url("https://example.com?token=secret").is_err());
+        assert!(validate_base_url("https://example.com/#fragment").is_err());
+    }
+}
