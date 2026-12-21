@@ -31,6 +31,14 @@ class LeaseRenewIn(BaseModel):
     lease_seconds: int = Field(default=300, ge=30, le=3600)
 
 
+class LeaseReleaseIn(BaseModel):
+    class Config:
+        extra = "forbid"
+
+    lease_token: str = Field(min_length=32, max_length=256)
+    reason: str = Field(default="worker shutdown", min_length=1, max_length=1000)
+
+
 class TaskFailIn(BaseModel):
     class Config:
         extra = "forbid"
@@ -79,6 +87,20 @@ def build_agent_worker_router(runtime, require_agent, guard_mutation):
         if expires_at is None:
             raise HTTPException(409, "task lease invalid, expired, or outside agent division")
         return {"outcome": "renewed", "lease_expires_at": expires_at}
+
+    @router.post("/tasks/{task_id}/release")
+    def release_task_lease(
+        task_id: int,
+        payload: LeaseReleaseIn,
+        agent: dict = Depends(require_agent),
+    ):
+        # Releasing is cleanup, so it remains available during a global pause.
+        released = runtime.release_lease(
+            agent, task_id, payload.lease_token, payload.reason
+        )
+        if not released:
+            raise HTTPException(409, "task lease invalid, expired, or outside agent division")
+        return {"outcome": "released"}
 
     @router.post("/tasks/{task_id}/fail")
     def fail_task(
