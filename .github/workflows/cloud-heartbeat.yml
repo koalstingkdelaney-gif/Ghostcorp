@@ -1,0 +1,57 @@
+name: GhostCorp cloud heartbeat
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghostcorp-cloud-heartbeat
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check deployment configuration
+        id: config
+        env:
+          API_URL: ${{ vars.GHOSTCORP_API_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$API_URL" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "No GHOSTCORP_API_URL configured. Health check skipped; no backend deployment is assumed."
+            exit 0
+          fi
+          if [[ ! "$API_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+            echo "GHOSTCORP_API_URL must be an HTTPS origin without a path."
+            exit 1
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check public liveness endpoint
+        if: steps.config.outputs.configured == 'true'
+        env:
+          API_URL: ${{ vars.GHOSTCORP_API_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          status="$(curl --silent --show-error --output health.json --write-out '%{http_code}' \
+            --connect-timeout 5 --max-time 15 "$API_URL/health")"
+          if [[ "$status" != "200" ]]; then
+            echo "Backend liveness check failed with HTTP $status"
+            exit 1
+          fi
+          jq -e '.ok == true' health.json >/dev/null
+          jq -r '"GhostCorp API is responding; version=" + (.version // "unknown")' health.json
+
+      - name: Record deployment boundary
+        if: always()
+        run: |
+          echo "This scheduled runner is ephemeral. It monitors liveness only; it does not host the API, keep a process alive, or execute agent tasks."
