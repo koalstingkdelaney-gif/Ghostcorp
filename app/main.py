@@ -457,6 +457,23 @@ def gumroad_verified_sales(limit: int = 100):
             "amount_units": "GUMROAD_API_RAW_UNCONVERTED",
             "note": "Only provider-verified sales are shown; amounts are preserved raw until the provider's currency-unit contract is confirmed."}
 
+@app.get("/api/gumroad/products",
+         dependencies=[Depends(require_federation_admin)])
+def gumroad_product_catalog(limit: int = 100):
+    """Owner-only read-only catalog inventory; never creates or publishes products."""
+    try:
+        items = gumroad_sales.products(limit)
+        return {
+            "configured": bool(os.environ.get("GUMROAD_ACCESS_TOKEN", "")),
+            "read_only": True,
+            "count": len(items),
+            "items": items,
+            "note": "Catalog inventory only. Product creation/publication and payout onboarding are not performed by this endpoint.",
+        }
+    except GumroadError as exc:
+        status = 503 if not os.environ.get("GUMROAD_ACCESS_TOKEN") else 502
+        raise HTTPException(status, str(exc)) from exc
+
 
 @app.post("/api/public/website-audit-requests")
 def create_website_audit_request(payload: WebsiteServiceRequestIn, request: Request):
