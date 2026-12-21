@@ -298,6 +298,15 @@ mod tests {
     }
 
     #[test]
+    fn accepts_shared_python_worker_fixture() {
+        let fixture = include_str!("../../../tests/fixtures/worker_task_v1.json");
+        let decoded = decode_worker_task(fixture.as_bytes()).unwrap();
+        assert_eq!(decoded.task_id, 7);
+        assert_eq!(decoded.division, "research-lab");
+        assert_eq!(decoded.task_type, "customer-research");
+    }
+
+    #[test]
     fn rejects_unknown_worker_task_fields() {
         let mut value = serde_json::to_value(worker_task()).unwrap();
         value["unexpected"] = json!(true);
