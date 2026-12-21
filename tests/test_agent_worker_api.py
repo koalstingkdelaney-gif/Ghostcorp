@@ -182,3 +182,33 @@ def test_claim_requires_working_lifecycle_and_strict_schema(tmp_path):
     assert blocked.status_code == 200
     assert blocked.json()["outcome"] == "no_matching_task"
     assert runtime.tasks()[0]["status"] == "queued"
+
+
+def test_claim_task_type_filter_does_not_consume_other_work(tmp_path):
+    client, runtime, identity, token, _, _ = _client(tmp_path)
+    runtime.enqueue("claim-research", "research-lab", "researcher", "research_summary", {})
+    runtime.enqueue("claim-health", "research-lab", "researcher", "worker_health_check", {})
+    headers = {"Authorization": f"Bearer {token}"}
+
+    health = client.post(
+        "/api/runtime/tasks/claim",
+        headers=headers,
+        json={"lease_seconds": 120, "task_type": "worker_health_check"},
+    )
+    assert health.status_code == 200
+    assert health.json()["task_type"] == "worker_health_check"
+
+    research = client.post(
+        "/api/runtime/tasks/claim",
+        headers=headers,
+        json={"lease_seconds": 120},
+    )
+    assert research.status_code == 200
+    assert research.json()["task_type"] == "research_summary"
+
+    invalid = client.post(
+        "/api/runtime/tasks/claim",
+        headers=headers,
+        json={"lease_seconds": 120, "task_type": "Not A Slug"},
+    )
+    assert invalid.status_code == 422
