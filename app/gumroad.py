@@ -173,4 +173,4 @@ class GumroadSales:
                 "url": str(item.get("url", ""))[:2048],
             })
         return safe_items
-\n
+
