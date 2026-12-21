@@ -15,7 +15,7 @@ C and C++ are not required for new components unless a specific platform SDK or 
 
 1. Establish a versioned JSON protocol and Rust validation library. (Implemented in this branch.)
 2. Add Python/Rust parity fixtures for valid, invalid, oversized and unknown-version envelopes. (Python adapter and claim-shape tests are present; cross-language fixture execution remains next.)
-3. Expose the existing Python queue through authenticated machine-worker claim/complete endpoints and add bounded lease renewal/failure endpoints. (Implemented; claim responses and runtime endpoints are marked no-store.)
+3. Expose the existing Python queue through authenticated machine-worker claim/complete endpoints and add bounded lease renewal/failure endpoints. (Implemented; division-scoped claims require WORKING lifecycle, completion requires the live lease owner, and runtime responses are marked no-store.)
 4. Add owner-gated machine credential rotation and revocation. (Implemented in this branch; returned tokens are one-time responses and only hashes are persisted.) Add cancellation and cross-language parity fixtures before production worker use.
 5. Add a Rust worker executable for allowlisted non-sensitive tasks only. No arbitrary shell execution.
 6. Add resource ceilings, sandbox isolation, signed release artifacts, SBOM and dependency/license checks.
