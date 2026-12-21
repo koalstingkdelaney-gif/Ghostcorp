@@ -924,6 +924,10 @@ def owner_revoke_agent(machine_id: str):
     try:
         result = federation.revoke_agent(machine_id)
         if result["status"] == "REVOKED":
+            lifecycle = agent_lifecycle.get(machine_id)
+            if lifecycle and lifecycle["mode"] != "PAUSED":
+                agent_lifecycle.transition(
+                    machine_id, "PAUSED", reason="machine credential revoked")
             store.log("federation_admin", "owner_agent_revoked", machine_id)
         return result
     except LookupError as exc:
