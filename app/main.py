@@ -102,7 +102,9 @@ async def prevent_world_response_storage(request: Request, call_next):
     if request.url.path == "/api/world" or request.url.path.startswith("/api/world/"):
         response.headers["Cache-Control"] = "no-store"
     elif (request.url.path == "/api/system-hub"
-            or request.url.path.startswith("/api/system-hub/")):
+            or request.url.path.startswith("/api/system-hub/")
+            or request.url.path == "/api/v1/ai/hive"
+            or request.url.path.startswith("/api/v1/ai/hive/")):
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
         response.headers["Vary"] = "Cookie"
