@@ -1,6 +1,6 @@
 # Commerce Webhook and Ledger Core
 
-**Status:** Isolated library modules and unit tests on a feature branch. Not deployed, not connected to a payment provider, and not proof of live payment handling.
+**Status:** Merged into `main` on 2026-12-21. CI run 50740269161 passed all test, dependency-audit, and Meshtastic-contract jobs. The modules are still not deployed or connected to a payment provider, and are not proof of live payment handling.
 
 ## Processing order
 
@@ -18,7 +18,7 @@
 
 - app/webhook_security.py: timestamped HMAC-SHA256 verification, constant-time comparison, replay-window check, body-size limit, and payload digest.
 - app/webhook_inbox.py: SQLite event deduplication and processing state.
-- app/commerce_ledger.py: balanced USD double-entry postings with immutable transaction records and source-reference idempotency.
+- app/commerce_ledger.py: balanced USD double-entry postings with source-reference idempotency. The application API exposes no update operation, but the SQLite database is not tamper-proof against direct database access.
 - Tests cover valid/invalid signatures, stale timestamps, duplicate events, payload conflicts, balanced postings, and idempotency.
 
 ## Explicit limitations
