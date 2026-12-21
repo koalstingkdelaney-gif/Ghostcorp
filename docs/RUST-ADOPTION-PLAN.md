@@ -1,6 +1,6 @@
 # Rust adoption plan
 
-**Status:** isolated Rust protocol and Python wire-contract adapter are proposed in PR #80. The adapter mirrors the existing `AgentRuntime.claim` lease payload and has Python contract tests. Rust CI previously caught formatting-only issues; a formatting correction has been committed and the current CI run is pending. No Rust worker process is deployed or connected to production.
+**Status:** isolated Rust protocol and Python wire-contract adapter are proposed in PR #80. The adapter mirrors the existing `AgentRuntime.claim` lease payload and has Python contract tests. Rust CI caught a test assertion that required `Debug` on a secret-bearing lease structure. The assertion is being changed to equality without formatting the task, so lease tokens are not exposed in failure output. No Rust worker process is deployed or connected to production.
 
 ## Language boundaries
 
