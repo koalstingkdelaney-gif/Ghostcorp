@@ -1,6 +1,6 @@
 # Rust adoption plan
 
-**Status:** first isolated protocol crate proposed in PR #80. Not merged, not yet CI-verified, and not connected to the live backend.
+**Status:** isolated Rust protocol and Python wire-contract adapter are proposed in PR #80. The adapter mirrors the existing `AgentRuntime.claim` lease payload and has Python contract tests. Rust CI previously caught formatting-only issues; a formatting correction has been committed and the current CI run is pending. No Rust worker process is deployed or connected to production.
 
 ## Language boundaries
 
@@ -13,8 +13,8 @@ C and C++ are not required for new components unless a specific platform SDK or 
 
 ## Integration sequence
 
-1. Establish a versioned JSON protocol and Rust validation library.
-2. Add Python/Rust parity fixtures for valid, invalid, oversized and unknown-version envelopes.
+1. Establish a versioned JSON protocol and Rust validation library. (Implemented in this branch.)
+2. Add Python/Rust parity fixtures for valid, invalid, oversized and unknown-version envelopes. (Python adapter and claim-shape tests are present; cross-language fixture execution remains next.)
 3. Add a narrow adapter to the existing durable queue. Python remains the source of truth for task state until migration evidence exists.
 4. Add authenticated worker registration, short-lived scoped credentials, lease fencing, cancellation, bounded retries and dead-letter parity.
 5. Add a Rust worker executable for allowlisted non-sensitive tasks only. No arbitrary shell execution.
