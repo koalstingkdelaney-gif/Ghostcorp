@@ -12,6 +12,7 @@ class TaskClaimIn(BaseModel):
         extra = "forbid"
 
     lease_seconds: int = Field(default=300, ge=30, le=3600)
+    task_type: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class TaskCompleteIn(BaseModel):
@@ -44,7 +45,7 @@ def build_agent_worker_router(runtime, require_agent, guard_mutation):
     @router.post("/tasks/claim")
     def claim_task(payload: TaskClaimIn, agent: dict = Depends(require_agent)):
         guard_mutation()
-        task = runtime.claim(agent, payload.lease_seconds)
+        task = runtime.claim(agent, payload.lease_seconds, task_type=payload.task_type)
         return task or {"outcome": "no_matching_task"}
 
     @router.post("/tasks/{task_id}/complete")
