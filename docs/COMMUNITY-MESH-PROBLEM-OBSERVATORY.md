@@ -108,3 +108,23 @@ python scripts/community_mesh_observatory.py --feed ./mesh-status.xml --source-u
 The tool accepts a local feed file and records the canonical public source URL for provenance. It does not fetch URLs, contact operators, scan devices, or change network configuration. The parser limits input to one megabyte and 200 entries, sanitizes summaries, ignores non-HTTPS incident links, and labels records `PUBLICLY_REPORTED`; category matches are keyword triage, not verified diagnoses.
 
 **Implementation status:** parser and local-file CLI committed; automated test execution and real operator-feed compatibility still need verification. Live feed fetching, source allowlisting, scheduled polling, persistent incident history, dashboard/API integration, and operator-approved metric adapters are not yet implemented.
+## Executable collection status
+
+The repository now includes:
+
+- `config/community_mesh_sources.json`: curated public-source registry with exact source IDs, formats, provenance defaults, and collection limits.
+- `app/community_mesh_sources.py`: allowlist lookup and a manual collector for the verified NYC Mesh public HTML status history. It rejects unlisted sources, non-HTTPS URLs, non-public DNS answers, redirects, unexpected content types, and responses larger than one megabyte. DNS answers are pinned for the TLS connection.
+- `scripts/collect_community_mesh_status.py`: run one manually requested collection by source ID and emit JSON.
+- `app/community_mesh_observatory.py` and `scripts/community_mesh_observatory.py`: parse locally supplied RSS/Atom XML where an operator-published feed is available.
+- `tests/test_community_mesh_sources.py` and `tests/test_community_mesh_observatory.py`: parser and allowlist tests.
+
+Example command from the repository root:
+
+```bash
+python scripts/collect_community_mesh_status.py --source-id nyc-mesh-status --output mesh-status.json
+```
+
+The initial registry deliberately does not invent RSS endpoints. NYC Mesh has a verified public HTML incident history, so the first collector reads that page. OKI Mesh's public documentation specifies aggregate health endpoints, but the actual API base URL and permission for GhostCorp collection are not yet verified; its entries remain documentation-only. People's Open's public monitor is listed for manual review because its machine-readable interface could not be confirmed.
+
+**Not yet implemented:** recurring scheduler, database persistence, incident deduplication across polling runs, dashboard/API integration, and operator-approved data adapters. The source registry is curated, not an assertion of partnership.
+
