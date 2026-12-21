@@ -92,3 +92,37 @@ Do not fill these fields with simulations, test transactions, or estimates.
 - Public publishing, advertising, paid spending, production deployment, account creation, contracts, identity checks, and money movement remain approval-gated.
 - Never claim a site is secure, accessible, compliant, faster, higher-ranking, or more profitable without scope-appropriate evidence.
 - Each operator run must update this ledger with new evidence and concrete work.
+
+
+## Funding and free-assistance review (checked 2026-12-21)
+
+### Verified no-cost assistance
+- **Indiana SBDC:** no-cost, confidential startup advising and market-research assistance are available to founders, including people who have not yet registered a business. Source: https://www.in.gov/isbdc/services/start-your-business and https://www.in.gov/isbdc/about/
+- **IEDC SSBCI Technical Assistance:** free financial/accounting advising and help preparing capital applications; this is assistance, not a grant or cash award. Eligibility/provider fit must be confirmed with the selected provider. Source: https://www.iedc.in.gov/ssbci/ssbci-technical-assistance
+
+### Grant and financing status
+- **Indiana Technical Assistance Program (INTAP) 2026:** up to $15,000 in eligible professional services paid directly to the selected vendor, not unrestricted cash. The published 2026 application deadline was February 18, 2026; work had to be completed July 1 through December 31, 2026. Eligibility required an Indiana SBDC client, Indiana headquarters, for-profit status and an Indiana-based registered vendor; at least 50% matching funds were strongly suggested. This cycle is closed as of this review and is not a currently actionable grant. The 2027 cycle is not yet verified. Source: https://www.in.gov/isbdc/programs/intap/
+- **Indiana SSBCI / Legend Fund:** financing/loan-participation and investment programs, not grants. The official page describes loans for startup costs and working capital; repayment and lender underwriting apply. Not pursued because no debt or investment is authorized. Source: https://www.iedc.in.gov/ssbci
+- **No currently open, verified grant specifically available to GhostCorp as a pre-revenue Indiana sole proprietor was established in this review.** Do not treat generic grant directories, loans, reimbursements, or technical assistance as grant awards.
+
+## Free hosting review (checked 2026-12-21)
+
+| Provider / service | Verified free limits and constraints | Fit for current FastAPI + durable worker |
+|---|---|---|
+| Cloudflare Workers Free + D1 + Queues | Workers: 100,000 requests/day, 10 ms CPU/invocation, 128 MB memory. D1: 5 million rows read/day, 100,000 rows written/day, 5 GB total included storage, 10 databases. Queues: 10,000 operations/day and 24-hour message retention on Free; consumers have bounded execution. Sources: https://developers.cloudflare.com/workers/platform/limits/ ; https://developers.cloudflare.com/d1/platform/pricing/ ; https://developers.cloudflare.com/queues/platform/pricing/ | Best $0 candidate for a deliberately ported edge/API adapter and short-lived durable event processing. It is not a drop-in persistent Python/FastAPI host, not a continuously running worker, and 24-hour queue retention is too short to be the only system of record. Keep canonical business records exportable and reconcile before using as primary queue. |
+| Oracle Cloud Always Free | Always Free includes up to two AMD Micro VMs or up to 2 OCPU/12 GB RAM Ampere A1 equivalent in the home region. Capacity may be unavailable. Account creation generally requires a mobile phone and credit card; the $300 trial is time-limited and is not Always Free. Sources: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm and https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm | Technically the strongest candidate for running the existing FastAPI app and a bounded worker persistently, subject to actual capacity and account eligibility. Blocked under current $0/no-new-account constraints because signup requires a credit card and owner approval. No account or VM created. |
+| Railway Free | $0 plan, $5 usage credit each month, no card; up to 1 vCPU/0.5 GB per service and 0.5 GB volume. Services sleep after 5-10 minutes without outbound traffic and stop when monthly usage is exhausted. Source: https://docs.railway.com/pricing/free-plan | Useful for previews and intermittent demos, not a dependable always-on worker. Keeping outbound activity alive consumes usage and can exhaust the $5 allowance. |
+| Render Free | Free web services spin down after 15 minutes without inbound traffic, take about a minute to wake, and have ephemeral filesystems; Render says not to use Free instances for production. Source: https://render.com/docs/free | Preview/testing only. Not suitable for durable queue workers or local SQLite persistence. |
+| Koyeb Free | One free web-service instance per organization, 512 MB RAM, 0.1 vCPU, 2 GB SSD; no worker service or persistent volumes; scales to zero after one hour without traffic. Source: https://www.koyeb.com/docs/reference/instances | Preview only, not a persistent worker host. |
+| Supabase Free | Postgres free tier includes 500 MB and 5 GB egress, but inactive projects may pause after a week; database hosting does not host the FastAPI process. Sources: https://supabase.com/pricing and https://supabase.com/kb/faqs/platform/free-project-pausing | Suitable as a small managed database for a test/low-activity app, not a FastAPI application host or always-on worker. |
+
+**Hosting decision:** no reliable, always-on, zero-owner-spend host for the existing FastAPI app and persistent worker has been verified under the current constraints. Keep GitHub Actions for bounded CI only. Cloudflare Workers/D1/Queues is the most viable free path for a separate edge-native adapter after contract tests; Oracle Always Free is the only reviewed option with conventional VM compute but is blocked by card/account verification and capacity. Do not deploy or provision anything in this review.
+
+## Current operator run handoff (2026-12-21)
+
+- Business offer remains **GhostCorp Website Clarity Check**, a hypothesis only; paid demand and willingness to pay are unvalidated.
+- Live customers, live orders, qualified leads in a verified CRM, settled revenue, refunds, fees, cash balance and profit remain **not established**.
+- The website audit arbitrary-URL SSRF/DNS-rebinding blocker remains P0; use only controlled, explicitly authorized targets until fixed and security-tested.
+- Gmail profile/sending identity lookup was attempted but the connected Gmail tool returned an internal error. No sender identity was verified, no outreach was sent, and no customer/payment notice was sent.
+- The owner-supplied Cash App payment URL may be used only with a verified invoice and exact amount; no verified receivable was found in this run, and the URL's destination has not been independently tested.
+- Next business action: qualify a small number of public small-business prospects only after confirming an authorized sender identity and an accurate service delivery workflow. Next engineering action: remediate and regression-test the audit URL fetcher before exposing arbitrary URL input.
