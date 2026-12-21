@@ -70,14 +70,13 @@ available with `sudo journalctl -u ghostcorp-worker`. The service template
 limits memory to 256 MiB, CPU to 50 percent, and tasks to 32. Adjust those
 ceilings only after measuring the host and workload.
 
-**Shutdown behavior:** the worker now traps SIGINT and SIGTERM, stops polling,
+**Shutdown behavior:** the worker traps SIGINT and SIGTERM, stops polling,
 and checks for shutdown before acknowledging a claimed health-check task. If a
-task has already been claimed, it uses the existing authenticated `/fail`
-endpoint to return it to the queue. This currently counts as a failed attempt
-under the queue's retry policy, so repeated forced shutdowns can exhaust the
-task's retry budget. A dedicated non-attempt-consuming lease-release operation
-is still a production hardening item. If the backend is unreachable during
-shutdown, the lease expires and the existing queue recovery path applies.
+task has already been claimed, it uses the authenticated `/release` endpoint
+to return it to the queue without consuming an execution attempt. The release
+requires the current machine identity, division, live lease, and matching bearer
+lease token. If the backend is unreachable during shutdown, the lease expires
+and the existing queue recovery path applies.
 
 The process is not deployed or supervised by this repository. Use a managed
 service or system supervisor for production, configure restart/backoff and
