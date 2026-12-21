@@ -4,6 +4,8 @@ on:
     paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
   pull_request:
     paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
+  schedule:
+    - cron: "23 6 * * *" # Daily cloud build; artifact is retained for 7 days.
   workflow_dispatch:
 permissions:
   contents: read
