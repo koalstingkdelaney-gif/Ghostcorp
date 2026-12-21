@@ -17,7 +17,7 @@ INCIDENT_TERMS = {
     "wireless_quality": ("packet loss", "interference", "signal", "link quality", "weather"),
     "capacity": ("congestion", "overloaded", "capacity", "bandwidth", "saturated"),
     "power": ("power", "battery", "electricity", "ups"),
-    "routing": ("routing", "route", "dns", "gateway", "flapping"),
+    "routing": ("routing", "route", "dns", "flapping"),
     "security": ("security", "vulnerability", "firmware", "credential", "exposed"),
 }
 
