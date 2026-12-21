@@ -576,3 +576,14 @@ freshly rerun or independently reverified in this update.
 - Applied `Cache-Control: no-store, private`, `Pragma: no-cache`, and `Vary: Cookie` to System Hub API responses.
 - Added regression tests for event ordering, secret exclusion, append-only enforcement, and preserving self-removal history.
 - **Status: IMPLEMENTED ON FEATURE BRANCH; CI VERIFIED.** GitHub Actions run [48542005693](https://github.com/koalstingkdelaney-gif/Ghostcorp/actions/runs/48542005693) passed Ruff, the full Python test suite, backend container build, persistent-data smoke test, dependency advisory audit, and mocked Meshtastic contract. This is not merged or deployed. SQLite triggers provide an application-level append-only guard, not protection against a database administrator or host operator who can alter the database schema. Production-grade tamper evidence, actor attribution, retention policy, and off-host audit export remain future gates.
+
+
+## Commerce foundation and ledger hardening (2026-12-21)
+
+- Merged PR #82: fail-closed provider capability contracts, order state machine, and sales-channel listing contract. Provider operations default to disabled; this is interface code, not a connected processor or listing channel.
+- Merged PR #85: the simulation ledger now treats identical event retries as duplicates but rejects reuse of an event ID with conflicting payment, division, event type, amount, currency, or details.
+- Merged PR #84: generic timestamped HMAC-SHA256 verification, verified webhook inbox with duplicate/payload-conflict rejection, and a balanced USD double-entry ledger with source-reference idempotency.
+- Verification: GitHub Actions run 50740269161 on merge commit 38b913917329b548d16f74a5082e20de733ceffb completed successfully. The test, dependency-audit, and Meshtastic-contract jobs all passed. PR-specific runs for #82, #84, and #85 also completed successfully.
+- Integration status: the new provider contract, order state machine, webhook inbox, and double-entry ledger are not yet wired into the existing Gumroad Ping handler or a live checkout provider. Gumroad remains the existing read-only sale verifier; its raw amount unit is intentionally not converted or summed.
+- Runtime status: no production deployment, live provider credentials, real checkout, automatic fulfillment, refund execution, payout, Cash App transfer, or always-on worker has been verified. CI passing proves the tested code path, not production operation.
+- Next engineering gate: define an explicit product-permalink-to-internal-product mapping and a verified amount/currency contract, then build a reconciliation service with atomic failure handling before connecting the existing Gumroad sale verifier to the new order and ledger records.
