@@ -397,7 +397,8 @@ def record_product_validation(product_id: int, payload: ProductValidationIn):
         result = product_pipeline.record_validation(
             product_id, payload.checks, payload.evidence_summary)
         store.log("federation_admin", "product_validation_recorded", str(product_id))
-        return result    except LookupError as exc:
+        return result
+    except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ProductPipelineError as exc:
         raise HTTPException(409, str(exc)) from exc
