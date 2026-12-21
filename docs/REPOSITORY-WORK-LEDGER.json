@@ -90,6 +90,54 @@
       "manifest": ".ghostcorp/repository.json",
       "automation": ".github/workflows/ghostcorp-integrity.yml",
       "task_mode": "inventory only"
+    },
+    {
+      "name": "-.github-workflows-ai_generator.yml-",
+      "role": "unclassified_workflow_artifact",
+      "state": "uncertain_review_required",
+      "manifest": null,
+      "automation": null,
+      "task_mode": "inventory and purpose review only; README is a title-only placeholder and tools/ exists"
+    },
+    {
+      "name": "requirements.txt",
+      "role": "unclassified_minimal_app_prototype",
+      "state": "uncertain_quarantined",
+      "manifest": null,
+      "automation": null,
+      "task_mode": "inventory and purpose review only; minimal app.py/render.yaml/requirements.txt; no integration until owner purpose and security are confirmed"
+    },
+    {
+      "name": "awesome-ai-governance",
+      "role": "ai_governance_reference_catalogue",
+      "state": "reference_only",
+      "manifest": null,
+      "automation": null,
+      "task_mode": "read-only research; verify upstream licenses, maintenance and security before adoption"
+    },
+    {
+      "name": "awesome-ai-agents-security",
+      "role": "agent_security_reference_catalogue",
+      "state": "reference_only",
+      "manifest": null,
+      "automation": null,
+      "task_mode": "read-only security research; no listed code is automatically trusted or executed"
+    },
+    {
+      "name": "awesome-ai-agents-2026",
+      "role": "ai_agents_reference_catalogue",
+      "state": "reference_only",
+      "manifest": null,
+      "automation": null,
+      "task_mode": "read-only architecture/model/tool research; verify current claims and upstream sources"
+    },
+    {
+      "name": "ghostcorp-gta-vi-learn",
+      "role": "game_learning_archive",
+      "state": "unrelated_private",
+      "manifest": null,
+      "automation": null,
+      "task_mode": "inventory only; keep isolated from business/backend and customer data"
     }
   ],
   "task_record_schema": [
@@ -124,5 +172,80 @@
     "no destructive change",
     "quarantine repositories remain non-executable until review"
   ],
-  "note": "Repository manifests and links are source-control coordination, not proof of live runtime/API integration. CI workflows currently validate metadata and git diff integrity only; they do not certify app behavior."
+  "note": "Repository manifests and links are source-control coordination, not proof of live runtime/API integration. CI workflows currently validate metadata and git diff integrity only; they do not certify app behavior.",
+  "inventory_snapshot": {
+    "checked_at": "2026-12-21",
+    "repository_count": 17,
+    "classified_count": 17,
+    "source": "GitHub connected repository listing and per-repository metadata/tree/README inspection",
+    "scope": "all repositories visible to koalstingkdelaney-gif"
+  },
+  "tasks": [
+    {
+      "task_id": "RUN-2026-12-21-SITE-MANIFEST",
+      "repository": "koalstingkdelaney-gif/ghostcorpnet-site",
+      "branch": "fix/restore-repository-integrity-manifest",
+      "baseline_sha": "c87b672ad4a414d29a894ef8235c68686e29d404",
+      "task_description": "Restore missing .ghostcorp/repository.json that caused main-branch repository-integrity workflow failure.",
+      "source_or_trigger": "Main-branch workflow 50917848215 job 157178724200 failed with FileNotFoundError.",
+      "assigned_worker": "Unified Operator",
+      "started_at": "2026-12-21T23:01:04Z",
+      "status": "CI_TESTED",
+      "test_command": "GhostCorp repository integrity / manifest-and-integrity job",
+      "test_result": "PASS; workflow run 50920476403, job 157187661572. PR remains open and unmerged.",
+      "result_sha": "74b1562676abbfeaefa062f68208ea5e3718b665",
+      "pull_request": "https://github.com/koalstingkdelaney-gif/ghostcorpnet-site/pull/62",
+      "destination_repository": "koalstingkdelaney-gif/ghostcorpnet-site",
+      "destination_path": ".ghostcorp/repository.json",
+      "dependencies": [
+        "current main baseline"
+      ],
+      "rollback_ref": "c87b672ad4a414d29a894ef8235c68686e29d404",
+      "last_updated": "2026-12-21T23:02:49Z"
+    },
+    {
+      "task_id": "RUN-2026-12-21-AUDIT-ROBOTS",
+      "repository": "koalstingkdelaney-gif/Ghostcorp",
+      "branch": "fix/audit-robots-fail-closed",
+      "baseline_sha": "01caa393787452664ea25589618fa86254eec30c",
+      "task_description": "Make website audit robots.txt handling fail closed on network/server errors, preserve 4xx unavailable behavior, and add local regression tests.",
+      "source_or_trigger": "Review of first-revenue website-audit offer and RFC 9309 section 2.3.1.",
+      "assigned_worker": "Unified Operator",
+      "started_at": "2026-12-21T23:02:49Z",
+      "status": "IN_PROGRESS",
+      "test_command": "python -m pytest -q tests/test_audit_transport.py",
+      "test_result": "CI queued/in progress at runs 50920789475 and 50920789402; no passing result claimed.",
+      "result_sha": "16e214b2fc77f3bad7ead1742f550804e55d9ed1",
+      "pull_request": "https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/88",
+      "destination_repository": "koalstingkdelaney-gif/Ghostcorp",
+      "destination_path": "app/audit_site.py; tests/test_audit_transport.py; README.md",
+      "dependencies": [
+        "CI test run"
+      ],
+      "rollback_ref": "01caa393787452664ea25589618fa86254eec30c",
+      "last_updated": "2026-12-21T23:02:49Z"
+    },
+    {
+      "task_id": "RUN-2026-12-21-FIRST-REVENUE-LEDGER",
+      "repository": "koalstingkdelaney-gif/Ghostcorp",
+      "branch": "business/first-revenue-operating-ledger",
+      "baseline_sha": "01caa393787452664ea25589618fa86254eec30c",
+      "task_description": "Record first-offer operating ledger, current official funding/assistance findings, weekly hosting revalidation, and cross-repository inventory/handoff.",
+      "source_or_trigger": "Executive operator business and engineering cycle.",
+      "assigned_worker": "Unified Operator",
+      "started_at": "2026-12-21T22:16:13Z",
+      "status": "IN_PROGRESS",
+      "test_command": "GhostCorp repository integrity workflow plus JSON validation",
+      "test_result": "Earlier PR head passed run 50913501280 at SHA cee00fea2aac22f297f0a9ef38a0496b2f7646f9; latest branch commits after funding/hosting and inventory updates require a fresh run.",
+      "result_sha": null,
+      "pull_request": "https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/87",
+      "destination_repository": "koalstingkdelaney-gif/Ghostcorp",
+      "destination_path": "docs/BUSINESS-OPERATING-LEDGER.md; docs/REPOSITORY-WORK-LEDGER.json; docs/REPOSITORY-ECOSYSTEM.md",
+      "dependencies": [
+        "latest PR CI"
+      ],
+      "rollback_ref": "01caa393787452664ea25589618fa86254eec30c",
+      "last_updated": "2026-12-21T23:03:00Z"
+    }
+  ]
 }
