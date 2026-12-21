@@ -266,3 +266,38 @@ def test_worker_release_requires_valid_live_lease_and_strict_schema(tmp_path):
     assert strict.status_code == 422
 
     assert runtime.tasks()[0]["status"] == "claimed"
+
+
+def test_worker_release_is_allowed_during_global_pause(tmp_path):
+    client, runtime, identity, token, _, state = _client(tmp_path)
+    runtime.enqueue("api-release-pause", "research-lab", "researcher", "research", {})
+    task = runtime.claim(identity)
+    state["paused"] = True
+
+    released = client.post(
+        f"/api/runtime/tasks/{task['task_id']}/release",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"lease_token": task["lease_token"], "reason": "shutdown during pause"},
+    )
+    assert released.status_code == 200
+    assert runtime.tasks()[0]["status"] == "queued"
+    assert runtime.tasks()[0]["attempt_count"] == 0
+
+
+def test_worker_release_rejects_expired_lease(tmp_path):
+    client, runtime, identity, token, _, _ = _client(tmp_path)
+    runtime.enqueue("api-release-expired", "research-lab", "researcher", "research", {})
+    task = runtime.claim(identity)
+    runtime.conn.execute(
+        "UPDATE agent_tasks SET lease_until=0 WHERE id=?",
+        (task["task_id"],),
+    )
+    runtime.conn.commit()
+
+    response = client.post(
+        f"/api/runtime/tasks/{task['task_id']}/release",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"lease_token": task["lease_token"], "reason": "late shutdown"},
+    )
+    assert response.status_code == 409
+    assert runtime.tasks()[0]["status"] == "claimed"
