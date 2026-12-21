@@ -422,6 +422,35 @@ def decide_product_draft(product_id: int, payload: ProductDecisionIn):
         raise HTTPException(409, str(exc)) from exc
 
 
+@app.post("/api/products/drafts/{product_id}/providers/gumroad/link",
+          dependencies=[Depends(require_federation_admin)])
+def link_gumroad_listing(product_id: int, payload: dict):
+    """Link an existing authenticated Gumroad listing to an approved draft."""
+    guard_mutation()
+    provider_id = str(payload.get("provider_product_id", "")).strip()
+    if not provider_id:
+        raise HTTPException(422, "provider_product_id is required")
+    try:
+        catalog = gumroad_sales.products(300)
+        listing = next((item for item in catalog if item["id"] == provider_id), None)
+        if listing is None:
+            raise HTTPException(404, "product was not found in the authenticated Gumroad catalog")
+        linked = product_pipeline.link_provider_listing(product_id, "gumroad", listing)
+        store.log("federation_admin", "gumroad_listing_linked",
+                  str(product_id) + ":" + provider_id)
+        return {
+            "linked": True,
+            "listing": linked,
+            "note": "Existing provider listing linked to this approved draft. No listing was created or changed.",
+        }
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ProductPipelineError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except GumroadError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
 @app.post("/webhooks/gumroad/{ping_secret}")
 async def gumroad_ping(ping_secret: str, request: Request):
     """Verify Gumroad Ping events against the authenticated Gumroad sales API."""
