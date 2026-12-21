@@ -62,7 +62,7 @@ Initial scope hypothesis: one public homepage plus up to four linked public page
 | Priority | Task | Acceptance evidence | State |
 |---|---|---|---|
 | P0 | Recheck current deployment, public site, Gumroad product links and backend runtime | Current dated evidence; distinguish live from source-only | DISCOVERED |
-| P0 | Verify audit transport and enforce robots.txt fail-closed policy; retain network egress controls as defense in depth | Existing DNS-pinning tests plus PR #88 robots 4xx/5xx/network-failure tests pass in CI; egress controls documented before public arbitrary-URL exposure | IN_PROGRESS in PR #88; CI pending |
+| P0 | Verify audit transport and enforce robots.txt fail-closed policy; retain network egress controls as defense in depth | Existing DNS-pinning tests plus PR #88 robots 4xx/5xx/network-failure tests pass in CI; egress controls documented before public arbitrary-URL exposure | CI_TESTED in draft PR #88; not merged; host egress controls still unverified |
 | P0 | Inspect fixed rate card and existing public service claims | Exact source paths, current scope and price units | IN_PROGRESS |
 | P1 | Build a repeatable safe sample audit report | Report from controlled authorized test target with evidence and limitations | PLANNED |
 | P1 | Measure delivery time and free-resource cost | Reproducible timing/resource log | PLANNED |
@@ -117,6 +117,30 @@ Do not fill these fields with simulations, test transactions, or estimates.
 | Supabase Free | Postgres free tier includes 500 MB and 5 GB egress, but inactive projects may pause after a week; database hosting does not host the FastAPI process. Sources: https://supabase.com/pricing and https://supabase.com/kb/faqs/platform/free-project-pausing | Suitable as a small managed database for a test/low-activity app, not a FastAPI application host or always-on worker. |
 
 **Hosting decision:** no reliable, always-on, zero-owner-spend host for the existing FastAPI app and persistent worker has been verified under the current constraints. Keep GitHub Actions for bounded CI only. Cloudflare Workers/D1/Queues is the most viable free path for a separate edge-native adapter after contract tests; Oracle Always Free is the only reviewed option with conventional VM compute but is blocked by card/account verification and capacity. Do not deploy or provision anything in this review.
+
+
+## Live CRM and integration reconciliation (checked 2026-12-21)
+
+### Supabase-backed records
+- The connected GhostCorp Supabase project reports `ACTIVE_HEALTHY` in `us-east-1`.
+- Ten public GhostCorp tables were listed; all ten report RLS enabled.
+- A read-only metadata query found no policies and no table grants to the `anon` or `authenticated` roles. This is deny-by-default for client roles; the intended access path is the backend service role. No secret value was read or exposed.
+- Aggregate CRM counts only (no names, emails, phone numbers or row contents were read): **4 leads**, all `status=ready`, `contact_channel=email`, `contact_permission=not_recorded`; **0 proposals**, **0 jobs**, **0 email suppressions**, **0 prospect suppressions**.
+- These four records are leads, not qualified opportunities or customers. Because contact permission/source basis is not recorded, none is eligible for automated outreach under the current CRM state.
+- No invoice, order, settlement, refund, fee, payout or revenue record was verified in the connected data. Revenue remains unestablished.
+
+### Runtime integration status
+- The backend source contains an opt-in `SupabaseAgencyStore` selected only when `AGENCY_STORE_BACKEND=supabase` and both private `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` values are configured.
+- `render.yaml` declares `AGENCY_STORE_BACKEND=supabase`, the project URL and a secret placeholder for `SUPABASE_SERVICE_ROLE_KEY`; this is a source blueprint, not evidence that a Render service exists or that the secret is configured.
+- The same blueprint sets `AGENCY_DB_PATH=/tmp/agency.db` and a Free Render plan. Render Free filesystems are ephemeral; legacy subsystems that still rely on SQLite would not have durable persistence there. The current deployment docs also state that Render service selection, persistent storage, production host, reverse proxy, OAuth and provider setup remain unverified.
+- A Render workspace is available in the connected account, but no workspace is selected. The connector requires owner confirmation before listing services; no workspace or service was selected or changed.
+- Gmail profile/sending-identity lookup returned an internal connector error. No authorized sender identity was verified and no outreach was sent.
+
+### Immediate commercial blockers
+1. The four existing leads have `contact_permission=not_recorded`; verify their public business contact provenance and add an explicit, auditable contact-basis state before outreach. Do not convert these records to opt-in without evidence.
+2. Confirm the Render workspace to inspect whether any service actually exists. Do not deploy, change plan, add a disk, or configure secrets.
+3. Verify a sender identity through the connected Gmail account before any outreach. If the connector remains unavailable, keep outreach queued.
+4. The website-audit PR #88 is now CI_TESTED, but it remains a draft and unmerged. Network-level egress controls and deployed customer journey remain unverified.
 
 ## Current operator run handoff (2026-12-21)
 
