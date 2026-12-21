@@ -99,7 +99,11 @@ async def prevent_world_response_storage(request: Request, call_next):
     # World data includes private agent activity. Apply to errors too, and do not
     # rely on authentication headers or cookies to make shared caches safe.
     response = await call_next(request)
-    if request.url.path == "/api/world" or request.url.path.startswith("/api/world/"):
+    if request.url.path == "/api/runtime" or request.url.path.startswith("/api/runtime/"):
+        # Claim responses contain bearer-like lease tokens; never allow shared caching.
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+    elif request.url.path == "/api/world" or request.url.path.startswith("/api/world/"):
         response.headers["Cache-Control"] = "no-store"
     elif (request.url.path == "/api/system-hub"
             or request.url.path.startswith("/api/system-hub/")):
@@ -846,6 +850,9 @@ def require_agent(authorization: str = Header(default="")):
 
 
 class TaskIn(BaseModel):
+    class Config:
+        extra = "forbid"
+
     task_key: str = Field(min_length=3, max_length=120, pattern=r"^[A-Za-z0-9._:-]+$")
     division_slug: str = Field(min_length=3, max_length=40)
     required_role: str = Field(default="", max_length=30)
@@ -854,7 +861,10 @@ class TaskIn(BaseModel):
 
 
 class TaskCompleteIn(BaseModel):
-    lease_token: str = Field(min_length=20, max_length=200)
+    class Config:
+        extra = "forbid"
+
+    lease_token: str = Field(min_length=32, max_length=256)
     result: dict = Field(default_factory=dict)
 
 
