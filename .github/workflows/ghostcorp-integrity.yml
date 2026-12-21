@@ -1,5 +1,4 @@
 name: GhostCorp repository integrity
-
 on:
   push:
     branches: ["main"]
@@ -7,44 +6,33 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "17 5 * * *"
-
 permissions:
   contents: read
-
 concurrency:
   group: ghostcorp-integrity-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   manifest-and-integrity:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Validate GhostCorp repository manifest
+      - uses: actions/checkout@v4
+      - name: Validate GhostCorp manifest
         shell: bash
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
           p = Path(".ghostcorp/repository.json")
-          if not p.is_file():
-              raise SystemExit("Missing .ghostcorp/repository.json")
-          data = json.loads(p.read_text(encoding="utf-8"))
-          required = ["schema_version", "repository", "owner", "role", "connection", "automation", "core_links", "work_ledger"]
-          missing = [key for key in required if key not in data]
-          if missing:
-              raise SystemExit("Missing manifest keys: " + ", ".join(missing))
-          if data["owner"] != "koalstingkdelaney-gif":
-              raise SystemExit("Unexpected repository owner")
-          if data["repository"] != "${{ github.event.repository.name }}":
-              raise SystemExit("Manifest repository name does not match GitHub repository")
-          if data["automation"].get("write_mode") != "pull_request_only":
-              raise SystemExit("Automation write mode must remain pull_request_only")
-          if data["automation"].get("paid_spend") != "disabled":
-              raise SystemExit("Paid spend must remain disabled")
-          print("Manifest valid:", data["repository"], data["connection"]["state"])
+          d = json.loads(p.read_text(encoding="utf-8"))
+          required = ["schema_version","repository","owner","role","connection","automation","core_links","work_ledger"]
+          missing = [k for k in required if k not in d]
+          if missing: raise SystemExit("Missing keys: " + ", ".join(missing))
+          if d["owner"] != "koalstingkdelaney-gif": raise SystemExit("Unexpected owner")
+          if d["repository"] != "${{ github.event.repository.name }}": raise SystemExit("Repository mismatch")
+          if d["automation"].get("write_mode") != "pull_request_only": raise SystemExit("Unsafe write mode")
+          if d["automation"].get("paid_spend") != "disabled": raise SystemExit("Paid spend must be disabled")
+          print("Valid:", d["repository"], d["connection"]["state"])
           PY
-      - name: Check whitespace and patch integrity
+      - name: Check patch integrity
         run: git diff --check
