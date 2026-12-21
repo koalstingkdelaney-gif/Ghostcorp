@@ -10,6 +10,7 @@ import secrets
 import sqlite3
 import time
 import threading
+import re
 from pathlib import Path
 
 
@@ -95,8 +96,13 @@ class AgentRuntime:
             return "duplicate"
 
     @_synchronized
-    def claim(self, agent, lease_seconds=300):
+    def claim(self, agent, lease_seconds=300, task_type=None):
         lease_seconds = max(30, min(int(lease_seconds), 3600))
+        if task_type is not None and (
+            not isinstance(task_type, str)
+            or not re.fullmatch(r"[a-z0-9_-]{1,64}", task_type)
+        ):
+            raise ValueError("task_type filter must be a lowercase slug")
         # Sleeping agents cannot claim normal business work.
         has_lifecycle = self.conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_lifecycle'"
@@ -124,11 +130,17 @@ class AgentRuntime:
                        lease_until=0,updated_at=? WHERE id=? AND status='claimed'""",
                     (next_status,_now(),row["id"])
                 )
-            row = self.conn.execute(
-              """SELECT * FROM agent_tasks WHERE division_slug=? AND status='queued'
-                 AND (required_role='' OR required_role=?) ORDER BY id LIMIT 1""",
-              (agent["division_slug"],agent["role"])
-            ).fetchone()
+            task_filter = " AND task_type=?" if task_type is not None else ""
+            query = (
+                """SELECT * FROM agent_tasks WHERE division_slug=? AND status='queued'
+                   AND (required_role='' OR required_role=?)"""
+                + task_filter
+                + " ORDER BY id LIMIT 1"
+            )
+            params = (agent["division_slug"], agent["role"])
+            if task_type is not None:
+                params += (task_type,)
+            row = self.conn.execute(query, params).fetchone()
             if not row:
                 self.conn.commit()
                 return None
@@ -169,6 +181,76 @@ class AgentRuntime:
         )
         self.conn.commit()
         return cur.rowcount == 1
+
+    @_synchronized
+    def renew_lease(self, agent, task_id, lease_token, lease_seconds=300):
+        """Extend a live lease only for its current owner and bearer token."""
+        lease_seconds = max(30, min(int(lease_seconds), 3600))
+        digest = hashlib.sha256(lease_token.encode()).hexdigest()
+        now = int(time.time())
+        expires_at = now + lease_seconds
+        cur = self.conn.execute(
+            """UPDATE agent_tasks SET lease_until=?,updated_at=?
+               WHERE id=? AND division_slug=? AND claimed_by=? AND lease_token_hash=?
+               AND status='claimed' AND lease_until>=?""",
+            (expires_at, _now(), task_id, agent["division_slug"],
+             agent["machine_id"], digest, now)
+        )
+        self.conn.commit()
+        return expires_at if cur.rowcount == 1 else None
+
+    @_synchronized
+    def release_lease(self, agent, task_id, lease_token, reason="worker shutdown"):
+        """Return a live owned lease without counting shutdown as an execution failure."""
+        if not isinstance(reason, str):
+            raise ValueError("release reason must be text")
+        safe_reason = reason[:1000]
+        digest = hashlib.sha256(lease_token.encode()).hexdigest()
+        now = int(time.time())
+        cur = self.conn.execute(
+            """UPDATE agent_tasks SET status='queued',claimed_by='',
+               lease_token_hash='',lease_until=0,
+               attempt_count=CASE WHEN attempt_count>0 THEN attempt_count-1 ELSE 0 END,
+               last_error=?,updated_at=?
+               WHERE id=? AND division_slug=? AND claimed_by=? AND lease_token_hash=?
+               AND status='claimed' AND lease_until>=?""",
+            (safe_reason, _now(), task_id, agent["division_slug"],
+             agent["machine_id"], digest, now)
+        )
+        self.conn.commit()
+        return cur.rowcount == 1
+
+    @_synchronized
+    def fail(self, agent, task_id, lease_token, error):
+        """Release a failed task for bounded retry or dead-letter it.
+
+        Error text is diagnostic data, not a place for credentials. It is
+        bounded before persistence; lease tokens are only stored as hashes.
+        """
+        if not isinstance(error, str):
+            raise ValueError("task error must be text")
+        safe_error = error[:1000]
+        digest = hashlib.sha256(lease_token.encode()).hexdigest()
+        row = self.conn.execute(
+            """SELECT attempt_count,max_attempts FROM agent_tasks
+               WHERE id=? AND division_slug=? AND claimed_by=? AND lease_token_hash=?
+               AND status='claimed' AND lease_until>=?""",
+            (task_id, agent["division_slug"], agent["machine_id"],
+             digest, int(time.time()))
+        ).fetchone()
+        if not row:
+            return None
+        next_status = "dead_letter" if row["attempt_count"] >= row["max_attempts"] else "queued"
+        cur = self.conn.execute(
+            """UPDATE agent_tasks SET status=?,claimed_by='',lease_token_hash='',
+               lease_until=0,last_error=?,updated_at=?
+               WHERE id=? AND division_slug=? AND claimed_by=? AND lease_token_hash=?
+               AND status='claimed' AND lease_until>=?""",
+            (next_status, safe_error, _now(), task_id, agent["division_slug"],
+             agent["machine_id"], digest, int(time.time()))
+        )
+        self.conn.commit()
+        return next_status if cur.rowcount == 1 else None
 
     @_synchronized
     def tasks(self, limit=100):

@@ -125,3 +125,52 @@ class GumroadSales:
             (limit,),
         ).fetchall()
         return [dict(row) for row in rows]
+    def products(self, limit: int = 100) -> list[dict]:
+        """Read the authenticated Gumroad catalog without creating or changing listings.
+
+        This is deliberately read-only. Product creation/publication is not
+        inferred from a draft approval, and provider payout onboarding remains
+        outside this adapter.
+        """
+        token, _, _ = self.config()
+        if not token:
+            raise GumroadError("Gumroad product catalog is not configured")
+        limit = max(1, min(int(limit), 300))
+        try:
+            with httpx.Client(timeout=12.0, follow_redirects=False,
+                              transport=self.transport) as client:
+                response = client.get(
+                    "https://api.gumroad.com/v2/products",
+                    params={"access_token": token},
+                    headers={"Accept": "application/json"},
+                )
+                response.raise_for_status()
+                body = response.json()
+        except Exception as exc:
+            raise GumroadError("Gumroad product catalog request failed") from exc
+        if not isinstance(body, dict) or body.get("success") is not True:
+            raise GumroadError("Gumroad did not return a verified product catalog")
+        products = body.get("products")
+        if not isinstance(products, list):
+            raise GumroadError("Gumroad product catalog response was malformed")
+        safe_items = []
+        for item in products[:limit]:
+            if not isinstance(item, dict):
+                continue
+            product_id = str(item.get("id", "")).strip()
+            permalink = str(item.get("permalink", "")).strip()
+            name = str(item.get("name", "")).strip()
+            if not product_id or not permalink or not name:
+                continue
+            published = item.get("published")
+            safe_items.append({
+                "id": product_id[:180],
+                "permalink": permalink[:180],
+                "name": name[:200],
+                "price_raw": str(item.get("price", ""))[:40],
+                "currency": str(item.get("currency", "")).upper()[:8],
+                "published": published if isinstance(published, bool) else None,
+                "url": str(item.get("url", ""))[:2048],
+            })
+        return safe_items
+

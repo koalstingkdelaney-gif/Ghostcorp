@@ -5,6 +5,8 @@ endpoint that can fire. Proposals are drafts for the existing gated
 pipelines. Calling/SMS endpoints exist only to return the disabled state.
 """
 import os
+import secrets as _secrets
+
 from fastapi import FastAPI, HTTPException, Header, Depends, Cookie, Request, Query
 from fastapi.responses import RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,6 +28,7 @@ from .customer_feedback import CustomerFeedback, FeedbackError
 from .product_pipeline import ProductPipeline, ProductPipelineError
 from .gumroad import GumroadSales, GumroadError
 from .service_workflow import WebsiteServiceWorkflow, ServiceWorkflowError
+from .owner_operations import build_owner_operations_router
 
 settings = load_settings()
 if settings.agency_store_backend.strip().lower() == "supabase":
@@ -46,10 +49,6 @@ comms = DisabledCommsProvider(settings.calling_enabled, settings.sms_enabled)
 
 # One owner-admin gate protects private business records and mutations.
 # The secret is supplied only by the deployment environment, never Git.
-import os
-import secrets as _secrets
-import os
-
 FEDERATION_ADMIN_TOKEN = os.environ.get("FEDERATION_ADMIN_TOKEN", "")
 
 
@@ -99,7 +98,11 @@ async def prevent_world_response_storage(request: Request, call_next):
     # World data includes private agent activity. Apply to errors too, and do not
     # rely on authentication headers or cookies to make shared caches safe.
     response = await call_next(request)
-    if request.url.path == "/api/world" or request.url.path.startswith("/api/world/"):
+    if request.url.path == "/api/runtime" or request.url.path.startswith("/api/runtime/"):
+        # Claim responses contain bearer-like lease tokens; never allow shared caching.
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+    elif request.url.path == "/api/world" or request.url.path.startswith("/api/world/"):
         response.headers["Cache-Control"] = "no-store"
     elif (request.url.path == "/api/system-hub"
             or request.url.path.startswith("/api/system-hub/")):
@@ -420,6 +423,35 @@ def decide_product_draft(product_id: int, payload: ProductDecisionIn):
         raise HTTPException(409, str(exc)) from exc
 
 
+@app.post("/api/products/drafts/{product_id}/providers/gumroad/link",
+          dependencies=[Depends(require_federation_admin)])
+def link_gumroad_listing(product_id: int, payload: dict):
+    """Link an existing authenticated Gumroad listing to an approved draft."""
+    guard_mutation()
+    provider_id = str(payload.get("provider_product_id", "")).strip()
+    if not provider_id:
+        raise HTTPException(422, "provider_product_id is required")
+    try:
+        catalog = gumroad_sales.products(300)
+        listing = next((item for item in catalog if item["id"] == provider_id), None)
+        if listing is None:
+            raise HTTPException(404, "product was not found in the authenticated Gumroad catalog")
+        linked = product_pipeline.link_provider_listing(product_id, "gumroad", listing)
+        store.log("federation_admin", "gumroad_listing_linked",
+                  str(product_id) + ":" + provider_id)
+        return {
+            "linked": True,
+            "listing": linked,
+            "note": "Existing provider listing linked to this approved draft. No listing was created or changed.",
+        }
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ProductPipelineError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except GumroadError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
 @app.post("/webhooks/gumroad/{ping_secret}")
 async def gumroad_ping(ping_secret: str, request: Request):
     """Verify Gumroad Ping events against the authenticated Gumroad sales API."""
@@ -454,6 +486,23 @@ def gumroad_verified_sales(limit: int = 100):
             "items": gumroad_sales.list(limit),
             "amount_units": "GUMROAD_API_RAW_UNCONVERTED",
             "note": "Only provider-verified sales are shown; amounts are preserved raw until the provider's currency-unit contract is confirmed."}
+
+@app.get("/api/gumroad/products",
+         dependencies=[Depends(require_federation_admin)])
+def gumroad_product_catalog(limit: int = 100):
+    """Owner-only read-only catalog inventory; never creates or publishes products."""
+    try:
+        items = gumroad_sales.products(limit)
+        return {
+            "configured": bool(os.environ.get("GUMROAD_ACCESS_TOKEN", "")),
+            "read_only": True,
+            "count": len(items),
+            "items": items,
+            "note": "Catalog inventory only. Product creation/publication and payout onboarding are not performed by this endpoint.",
+        }
+    except GumroadError as exc:
+        status = 503 if not os.environ.get("GUMROAD_ACCESS_TOKEN") else 502
+        raise HTTPException(status, str(exc)) from exc
 
 
 @app.post("/api/public/website-audit-requests")
@@ -798,7 +847,6 @@ def federation_create_agent(payload: MachineAgentIn):
         raise HTTPException(400, str(exc)) from exc
 
 from .ledger import SimulationLedger
-
 ledger = SimulationLedger(settings.db_path)
 
 
@@ -834,6 +882,10 @@ from .agent_runtime import AgentRuntime
 from fastapi import Request
 
 agent_runtime = AgentRuntime(settings.db_path)
+app.include_router(build_owner_operations_router(
+    settings, governor, store, agent_runtime, federation, ledger,
+    require_federation_admin,
+))
 
 
 def require_agent(authorization: str = Header(default="")):
@@ -845,8 +897,14 @@ def require_agent(authorization: str = Header(default="")):
         raise HTTPException(403, "invalid or inactive machine identity")
     return agent
 
+from .agent_worker_api import build_agent_worker_router
+app.include_router(build_agent_worker_router(agent_runtime, require_agent, guard_mutation))
+
 
 class TaskIn(BaseModel):
+    class Config:
+        extra = "forbid"
+
     task_key: str = Field(min_length=3, max_length=120, pattern=r"^[A-Za-z0-9._:-]+$")
     division_slug: str = Field(min_length=3, max_length=40)
     required_role: str = Field(default="", max_length=30)
@@ -855,7 +913,10 @@ class TaskIn(BaseModel):
 
 
 class TaskCompleteIn(BaseModel):
-    lease_token: str = Field(min_length=20, max_length=200)
+    class Config:
+        extra = "forbid"
+
+    lease_token: str = Field(min_length=32, max_length=256)
     result: dict = Field(default_factory=dict)
 
 
@@ -903,6 +964,36 @@ def owner_provision_agent(payload: OwnerAgentProvisionIn):
                 "credential_returned": False}
     except (ValueError, LookupError) as exc:
         raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/api/owner/agents/{machine_id}/rotate-credential",
+          dependencies=[Depends(require_federation_admin)])
+def owner_rotate_agent_credential(machine_id: str):
+    guard_mutation()
+    try:
+        result = federation.rotate_agent_token(machine_id)
+        # This is the only response containing the new raw token. Never log it.
+        store.log("federation_admin", "owner_agent_credential_rotated", machine_id)
+        return result
+    except (ValueError, LookupError) as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/api/owner/agents/{machine_id}/revoke",
+          dependencies=[Depends(require_federation_admin)])
+def owner_revoke_agent(machine_id: str):
+    guard_mutation()
+    try:
+        result = federation.revoke_agent(machine_id)
+        if result["status"] == "REVOKED":
+            lifecycle = agent_lifecycle.get(machine_id)
+            if lifecycle and lifecycle["mode"] != "PAUSED":
+                agent_lifecycle.transition(
+                    machine_id, "PAUSED", reason="machine credential revoked")
+            store.log("federation_admin", "owner_agent_revoked", machine_id)
+        return result
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/owner/agents",
@@ -1197,7 +1288,6 @@ def lifecycle_dream_artifacts(status: str = "AWAITING_REVIEW", limit: int = 100)
     if status not in {"AWAITING_REVIEW", "APPROVED", "REJECTED"}:
         raise HTTPException(422, "invalid artifact review status")
     return {"items": agent_lifecycle.artifacts(status, limit)}
-
 @app.post("/api/lifecycle/dream-artifacts/{artifact_id}/review",
           dependencies=[__import__("fastapi").Depends(require_federation_admin)])
 def lifecycle_review_dream_artifact(artifact_id: int, payload: DreamArtifactReviewIn):
@@ -1597,8 +1687,7 @@ def owner_action_center():
             "local_model_backend": "DISABLED_UNLESS_CONFIGURED",
             "gumroad_live_verification": gumroad_sales.configured(),
             "production_deployment": False,
-        },
-    }
+        },    }
 
 
 @app.get("/api/integrations/supabase/status",
@@ -1827,3 +1916,4 @@ from .camera_intelligence import CameraCatalogue, build_camera_router
 camera_catalogue = CameraCatalogue(settings.db_path)
 app.include_router(build_camera_router(camera_catalogue, require_federation_admin,
                                        guard_mutation, ai_registry_actor))
+

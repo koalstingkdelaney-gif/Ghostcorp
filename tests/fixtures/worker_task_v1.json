@@ -1,0 +1,11 @@
+{
+  "task_id": 7,
+  "task_key": "research-7",
+  "division": "research-lab",
+  "task_type": "customer-research",
+  "payload": {"topic": "open standards"},
+  "lease_token": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "lease_expires_at": 1800000000,
+  "attempt": 1,
+  "max_attempts": 5
+}

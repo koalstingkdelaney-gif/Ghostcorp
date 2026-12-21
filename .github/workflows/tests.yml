@@ -9,6 +9,9 @@ on:
       - "requirements.txt"
       - "requirements-dev.txt"
       - "requirements-meshtastic.txt"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
       - "Dockerfile"
       - ".dockerignore"
       - ".github/workflows/tests.yml"
@@ -20,6 +23,9 @@ on:
       - "requirements.txt"
       - "requirements-dev.txt"
       - "requirements-meshtastic.txt"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
       - "Dockerfile"
       - ".dockerignore"
       - ".github/workflows/tests.yml"
@@ -103,3 +109,21 @@ jobs:
         run: python -m pip install --disable-pip-version-check pip-audit==2.10.1
       - name: Check resolved dependencies against known PyPI advisories
         run: python -m pip_audit -r requirements-dev.txt -r requirements-meshtastic.txt --progress-spinner off
+
+  rust-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Build workspace
+        run: cargo build --workspace --all-targets
+      - name: Test workspace
+        run: cargo test --workspace

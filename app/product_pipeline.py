@@ -45,6 +45,21 @@ class ProductPipeline:
         );
         CREATE INDEX IF NOT EXISTS idx_product_drafts_status
           ON product_drafts(status, id DESC);
+        CREATE TABLE IF NOT EXISTS product_provider_listings (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          product_draft_id INTEGER NOT NULL REFERENCES product_drafts(id),
+          provider TEXT NOT NULL,
+          provider_product_id TEXT NOT NULL,
+          permalink TEXT NOT NULL,
+          listing_url TEXT NOT NULL,
+          provider_price_raw TEXT NOT NULL DEFAULT '',
+          currency TEXT NOT NULL DEFAULT '',
+          linked_at INTEGER NOT NULL,
+          UNIQUE(provider, provider_product_id),
+          UNIQUE(product_draft_id, provider)
+        );
+        CREATE INDEX IF NOT EXISTS idx_product_provider_listings_draft
+          ON product_provider_listings(product_draft_id);
         """)
         self.conn.commit()
 
@@ -147,3 +162,52 @@ class ProductPipeline:
         )
         self.conn.commit()
         return self.get(product_id)
+
+    def link_provider_listing(self, product_id: int, provider: str,
+                              listing: dict) -> dict:
+        """Attach a provider-verified listing to an approved local product draft."""
+        provider = str(provider).strip().lower()
+        if provider != "gumroad":
+            raise ProductPipelineError("unsupported commerce provider")
+        product = self.get(product_id)
+        if not product:
+            raise LookupError("product draft not found")
+        if product["status"] != "APPROVED_FOR_LISTING":
+            raise ProductPipelineError("only owner-approved drafts can link to a listing")
+        if not isinstance(listing, dict):
+            raise ProductPipelineError("provider listing must be an object")
+        required = ("id", "permalink", "url")
+        values = {key: str(listing.get(key, "")).strip() for key in required}
+        if any(not values[key] for key in required):
+            raise ProductPipelineError("provider listing is missing its verified identifiers")
+        if not values["url"].startswith("https://"):
+            raise ProductPipelineError("provider listing URL must use HTTPS")
+        price_raw = str(listing.get("price_raw", ""))[:40]
+        currency = str(listing.get("currency", "")).upper()[:8]
+        now = int(time.time())
+        try:
+            cur = self.conn.execute(
+                """INSERT INTO product_provider_listings
+                   (product_draft_id,provider,provider_product_id,permalink,
+                    listing_url,provider_price_raw,currency,linked_at)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (int(product_id), provider, values["id"][:180],
+                 values["permalink"][:180], values["url"][:2048],
+                 price_raw, currency, now),
+            )
+            self.conn.commit()
+        except sqlite3.IntegrityError as exc:
+            raise ProductPipelineError(
+                "provider listing is already linked to a draft or this draft already has a Gumroad listing"
+            ) from exc
+        row = self.conn.execute(
+            "SELECT * FROM product_provider_listings WHERE id=?", (cur.lastrowid,)
+        ).fetchone()
+        return dict(row)
+
+    def provider_listings(self, product_id: int) -> list[dict]:
+        return [dict(row) for row in self.conn.execute(
+            "SELECT * FROM product_provider_listings WHERE product_draft_id=? ORDER BY id",
+            (int(product_id),),
+        ).fetchall()]
+
