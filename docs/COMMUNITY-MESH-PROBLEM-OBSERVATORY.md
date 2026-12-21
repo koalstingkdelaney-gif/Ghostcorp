@@ -90,3 +90,21 @@ Start with public information only. Create a small reviewed directory beginning 
 ## Current state
 
 This document defines the proposed observatory and contribution workflow. It does not yet implement a crawler, dashboard, monitoring integration, operator partnership, or network fix. The initial public evidence links are research leads and must be rechecked before each report.
+
+## Implemented first tool component
+
+The repository now contains a working parser and command-line entry point:
+
+- `app/community_mesh_observatory.py` parses caller-supplied RSS 2.0 and Atom XML bytes.
+- `scripts/community_mesh_observatory.py` reads a saved feed file and emits JSON incident records.
+- `tests/test_community_mesh_observatory.py` covers RSS/Atom parsing, duplicate suppression, invalid input, URL validation, size limits, and markup stripping.
+
+Run from the repository root:
+
+```bash
+python scripts/community_mesh_observatory.py --feed ./mesh-status.xml --source-url https://example.org/status.xml --output ./mesh-incidents.json
+```
+
+The tool accepts a local feed file and records the canonical public source URL for provenance. It does not fetch URLs, contact operators, scan devices, or change network configuration. The parser limits input to one megabyte and 200 entries, sanitizes summaries, ignores non-HTTPS incident links, and labels records `PUBLICLY_REPORTED`; category matches are keyword triage, not verified diagnoses.
+
+**Implementation status:** parser and local-file CLI committed; automated test execution and real operator-feed compatibility still need verification. Live feed fetching, source allowlisting, scheduled polling, persistent incident history, dashboard/API integration, and operator-approved metric adapters are not yet implemented.
