@@ -74,3 +74,37 @@ def test_registered_agent_must_explicitly_enter_working_before_claim(tmp_path):
     assert runtime.claim(agent) is None
     lifecycle.transition(agent["machine_id"], "WORKING", goal="Startup complete")
     assert runtime.claim(agent)["task_key"] == "task-lifecycle-gate"
+
+def test_worker_can_renew_only_its_live_lease(tmp_path):
+    runtime, token = setup(tmp_path)
+    agent = runtime.authenticate(token)
+    runtime.enqueue("task-renew", "research-lab", "", "research", {})
+    task = runtime.claim(agent)
+    expiry = runtime.renew_lease(agent, task["task_id"], task["lease_token"], lease_seconds=600)
+    assert expiry is not None
+    assert expiry > task["lease_expires_at"]
+    assert runtime.renew_lease(agent, task["task_id"], "wrong-token") is None
+
+
+def test_worker_failure_requeues_then_dead_letters_after_attempt_limit(tmp_path):
+    runtime, token = setup(tmp_path, max_attempts=2)
+    agent = runtime.authenticate(token)
+    runtime.enqueue("task-fail", "research-lab", "", "research", {})
+    first = runtime.claim(agent)
+    assert runtime.fail(agent, first["task_id"], "wrong-token", "failed") is None
+    assert runtime.fail(agent, first["task_id"], first["lease_token"], "transient error") == "queued"
+    second = runtime.claim(agent)
+    assert second["attempt"] == 2
+    assert runtime.fail(agent, second["task_id"], second["lease_token"], "second failure") == "dead_letter"
+    assert runtime.status()["counts"]["dead_letter"] == 1
+
+
+def test_expired_lease_cannot_be_renewed_or_failed(tmp_path):
+    runtime, token = setup(tmp_path)
+    agent = runtime.authenticate(token)
+    runtime.enqueue("task-expired-actions", "research-lab", "", "research", {})
+    task = runtime.claim(agent)
+    runtime.conn.execute("UPDATE agent_tasks SET lease_until=0 WHERE id=?", (task["task_id"],))
+    runtime.conn.commit()
+    assert runtime.renew_lease(agent, task["task_id"], task["lease_token"]) is None
+    assert runtime.fail(agent, task["task_id"], task["lease_token"], "late failure") is None
