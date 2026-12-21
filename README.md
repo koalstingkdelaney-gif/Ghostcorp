@@ -54,6 +54,12 @@ as open source.
   Gumroad Ping verifier can confirm sale IDs through Gumroad's API and record
   idempotent sale/refund events after private provider configuration. It does
   not move money, change payouts, or replace Gumroad delivery.
+- **Commerce foundation** — provider capability contracts, a guarded order
+  state machine, generic timestamped HMAC verification, a verified-event
+  inbox, and a balanced USD double-entry accounting journal are now in `app/`. Their unit tests and CI checks pass. These modules are not yet
+  connected to the Gumroad Ping endpoint or a live hosted-checkout provider;
+  the existing Gumroad integration remains a separate read-only verifier.
+  No live checkout, refunds, payouts, or Cash App transfers are enabled.
 - **Owner sign-in** — optional GitHub OAuth with an exact allowed account and
   verified owner email, secure session cookies and CSRF protection. It is
   implemented in code but requires private OAuth configuration and deployment.
