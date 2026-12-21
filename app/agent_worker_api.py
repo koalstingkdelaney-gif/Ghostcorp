@@ -7,6 +7,21 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 
+class TaskClaimIn(BaseModel):
+    class Config:
+        extra = "forbid"
+
+    lease_seconds: int = Field(default=300, ge=30, le=3600)
+
+
+class TaskCompleteIn(BaseModel):
+    class Config:
+        extra = "forbid"
+
+    lease_token: str = Field(min_length=32, max_length=256)
+    result: dict = Field(default_factory=dict)
+
+
 class LeaseRenewIn(BaseModel):
     class Config:
         extra = "forbid"
@@ -25,6 +40,27 @@ class TaskFailIn(BaseModel):
 
 def build_agent_worker_router(runtime, require_agent, guard_mutation):
     router = APIRouter(prefix="/api/runtime", tags=["agent-workers"])
+
+    @router.post("/tasks/claim")
+    def claim_task(payload: TaskClaimIn, agent: dict = Depends(require_agent)):
+        guard_mutation()
+        task = runtime.claim(agent, payload.lease_seconds)
+        return task or {"outcome": "no_matching_task"}
+
+    @router.post("/tasks/{task_id}/complete")
+    def complete_task(
+        task_id: int, payload: TaskCompleteIn,
+        agent: dict = Depends(require_agent),
+    ):
+        try:
+            completed = runtime.complete(
+                agent, task_id, payload.lease_token, payload.result
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        if not completed:
+            raise HTTPException(409, "task lease invalid, expired, or outside agent division")
+        return {"outcome": "completed"}
 
     @router.post("/tasks/{task_id}/renew")
     def renew_task_lease(
