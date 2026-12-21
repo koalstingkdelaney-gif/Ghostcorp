@@ -128,3 +128,57 @@ def test_lease_endpoints_reject_unknown_fields(tmp_path):
               "unexpected": "ignored?"},
     )
     assert failure.status_code == 422
+
+
+def test_machine_claim_and_complete_endpoints_enforce_auth_and_lease(tmp_path):
+    client, runtime, identity, token, other_token, _ = _client(tmp_path)
+    runtime.enqueue("worker-claim-complete", "research-lab", "researcher",
+                    "research_summary", {"prompt": "summarize public standards"})
+    unauthenticated = client.post("/api/runtime/tasks/claim", json={})
+    assert unauthenticated.status_code == 401
+
+    headers = {"Authorization": f"Bearer {token}"}
+    claimed = client.post("/api/runtime/tasks/claim", headers=headers,
+                          json={"lease_seconds": 120})
+    assert claimed.status_code == 200
+    task = claimed.json()
+    assert task["task_key"] == "worker-claim-complete"
+    assert len(task["lease_token"]) >= 32
+
+    wrong_owner = client.post(
+        f"/api/runtime/tasks/{task['task_id']}/complete",
+        headers={"Authorization": f"Bearer {other_token}"},
+        json={"lease_token": task["lease_token"], "result": {"summary": "wrong division"}},
+    )
+    assert wrong_owner.status_code == 409
+
+    completed = client.post(
+        f"/api/runtime/tasks/{task['task_id']}/complete",
+        headers=headers,
+        json={"lease_token": task["lease_token"], "result": {"summary": "fixture"}},
+    )
+    assert completed.status_code == 200
+    assert completed.json()["outcome"] == "completed"
+
+    replay = client.post(
+        f"/api/runtime/tasks/{task['task_id']}/complete",
+        headers=headers,
+        json={"lease_token": task["lease_token"], "result": {"summary": "replay"}},
+    )
+    assert replay.status_code == 409
+
+
+def test_claim_requires_working_lifecycle_and_strict_schema(tmp_path):
+    client, runtime, identity, token, _, _ = _client(tmp_path)
+    runtime.enqueue("worker-lifecycle-gate", "research-lab", "researcher", "research", {})
+    headers = {"Authorization": f"Bearer {token}"}
+    strict = client.post("/api/runtime/tasks/claim", headers=headers,
+                         json={"lease_seconds": 120, "unexpected": True})
+    assert strict.status_code == 422
+
+    lifecycle = AgentLifecycle(str(tmp_path / "worker-api.db"))
+    lifecycle.transition(identity["machine_id"], "PAUSED", reason="test pause")
+    blocked = client.post("/api/runtime/tasks/claim", headers=headers, json={})
+    assert blocked.status_code == 200
+    assert blocked.json()["outcome"] == "no_matching_task"
+    assert runtime.tasks()[0]["status"] == "queued"
