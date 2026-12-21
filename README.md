@@ -23,6 +23,7 @@ in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdela
 - [Public camera intelligence and ALPR catalogue](docs/PUBLIC-CAMERA-INTELLIGENCE.md)
 - [Architecture and operational limits](docs/ai-intelligence/repository-inventory.md)
 - [Always-on runtime and app integration](docs/ALWAYS-ON-RUNTIME-AND-APP-INTEGRATION.md)
+- [Resource economics and profit-gated execution policy](docs/RESOURCE-ECONOMICS-POLICY.md)
 
 This repository currently has no declared license; do not assume public code is
 licensed for reuse. The owner must choose a license before it can be represented
