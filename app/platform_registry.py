@@ -75,6 +75,12 @@ class PlatformRegistry:
                 VALUES(?,?,?,?,?,?,?,?,?)""",
                 (slug, title, status, "Initial capability record; status reflects repository implementation, not deployment.",
                  _now(), json.dumps([]), json.dumps([]), "", "Review dependencies and deployment prerequisites."))
+        # Backfill actionable guidance for rows created before this metadata
+        # existed. Empty strings are otherwise indistinguishable from missing
+        # owner instructions in the mobile and web command centers.
+        self.conn.execute(
+            """UPDATE platform_capabilities SET owner_action='Review dependencies and deployment prerequisites.'
+            WHERE owner_action IS NULL OR TRIM(owner_action)=''""")
         # Normalize legacy ambiguous states; the registry foundation is not a
         # deployed distributed-compute fleet or a live financial integration.
         self.conn.execute(
