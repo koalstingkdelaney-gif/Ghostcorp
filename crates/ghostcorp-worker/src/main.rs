@@ -55,6 +55,11 @@ fn post_json(
     Ok(serde_json::from_slice(&bytes)?)
 }
 
+fn is_supported_health_check(task_type: &str, payload: &Value) -> bool {
+    task_type == "worker_health_check"
+        && payload.as_object().map(|value| value.is_empty()).unwrap_or(false)
+}
+
 fn process_one(client: &Client, base: &str, token: &str) -> Result<bool, Box<dyn Error>> {
     let claimed = post_json(
         client,
@@ -77,14 +82,14 @@ fn process_one(client: &Client, base: &str, token: &str) -> Result<bool, Box<dyn
         }
     };
 
-    if task.task_type != "worker_health_check" {
+    if !is_supported_health_check(&task.task_type, &task.payload) {
         let failed = post_json(
             client,
             &format!("{base}/api/runtime/tasks/{}/fail", task.task_id),
             token,
             &json!({
                 "lease_token": task.lease_token,
-                "error": "unsupported task type; this worker only runs worker_health_check"
+                "error": "unsupported task type or payload; worker accepts only an empty worker_health_check payload"
             }),
         )?;
         eprintln!(
@@ -146,7 +151,16 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::validate_base_url;
+    use super::{is_supported_health_check, validate_base_url};
+    use serde_json::json;
+
+    #[test]
+    fn health_check_requires_exact_type_and_empty_object_payload() {
+        assert!(is_supported_health_check("worker_health_check", &json!({})));
+        assert!(!is_supported_health_check("research_summary", &json!({})));
+        assert!(!is_supported_health_check("worker_health_check", &json!({"command": "ignored"})));
+        assert!(!is_supported_health_check("worker_health_check", &json!("not-an-object")));
+    }
 
     #[test]
     fn requires_https_except_for_loopback() {
