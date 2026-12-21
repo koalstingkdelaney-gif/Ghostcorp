@@ -5,6 +5,8 @@ endpoint that can fire. Proposals are drafts for the existing gated
 pipelines. Calling/SMS endpoints exist only to return the disabled state.
 """
 import os
+import secrets as _secrets
+
 from fastapi import FastAPI, HTTPException, Header, Depends, Cookie, Request, Query
 from fastapi.responses import RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -46,10 +48,6 @@ comms = DisabledCommsProvider(settings.calling_enabled, settings.sms_enabled)
 
 # One owner-admin gate protects private business records and mutations.
 # The secret is supplied only by the deployment environment, never Git.
-import os
-import secrets as _secrets
-import os
-
 FEDERATION_ADMIN_TOKEN = os.environ.get("FEDERATION_ADMIN_TOKEN", "")
 
 
