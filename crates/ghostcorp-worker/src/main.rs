@@ -11,7 +11,9 @@ use serde_json::{json, Value};
 use std::env;
 use std::error::Error;
 use std::io::Read;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+use std::sync::Arc;
 use std::time::Duration;
 
 const DEFAULT_POLL_SECONDS: u64 = 5;
@@ -82,7 +84,12 @@ fn is_supported_health_check(task_type: &str, payload: &Value) -> bool {
             .unwrap_or(false)
 }
 
-fn process_one(client: &Client, base: &str, token: &str) -> Result<bool, Box<dyn Error>> {
+fn process_one(
+    client: &Client,
+    base: &str,
+    token: &str,
+    shutting_down: &AtomicBool,
+) -> Result<bool, Box<dyn Error>> {
     let claimed = post_json(
         client,
         &format!("{base}/api/runtime/tasks/claim"),
@@ -104,6 +111,20 @@ fn process_one(client: &Client, base: &str, token: &str) -> Result<bool, Box<dyn
         }
     };
 
+    if shutting_down.load(Ordering::SeqCst) {
+        let released = post_json(
+            client,
+            &format!("{base}/api/runtime/tasks/{}/fail", task.task_id),
+            token,
+            &json!({
+                "lease_token": task.lease_token,
+                "error": "worker received shutdown signal; task safely returned to queue"
+            }),
+        )?;
+        eprintln!("Shutdown requested; in-flight task released: {}", released["outcome"]);
+        return Ok(true);
+    }
+
     if !is_supported_health_check(&task.task_type, &task.payload) {
         let failed = post_json(
             client,
@@ -118,6 +139,20 @@ fn process_one(client: &Client, base: &str, token: &str) -> Result<bool, Box<dyn
             "Unsupported task safely returned to queue: {}",
             failed["outcome"]
         );
+        return Ok(true);
+    }
+
+    if shutting_down.load(Ordering::SeqCst) {
+        let released = post_json(
+            client,
+            &format!("{base}/api/runtime/tasks/{}/fail", task.task_id),
+            token,
+            &json!({
+                "lease_token": task.lease_token,
+                "error": "worker received shutdown signal before completion; task safely returned to queue"
+            }),
+        )?;
+        eprintln!("Shutdown requested; task released instead of completed: {}", released["outcome"]);
         return Ok(true);
     }
 
@@ -158,18 +193,40 @@ fn main() -> Result<(), Box<dyn Error>> {
         .redirect(reqwest::redirect::Policy::none())
         .build()?;
 
+    let shutting_down = Arc::new(AtomicBool::new(false));
+    let signal_flag = Arc::clone(&shutting_down);
+    ctrlc::set_handler(move || {
+        signal_flag.store(true, Ordering::SeqCst);
+    })?;
+
     eprintln!("GhostCorp Rust worker started; polling the authenticated task API.");
-    loop {
-        match process_one(&client, &base, &token) {
+    eprintln!("SIGINT/SIGTERM requests a graceful stop and releases a claimed task.");
+    while !shutting_down.load(Ordering::SeqCst) {
+        match process_one(&client, &base, &token, &shutting_down) {
             Ok(true) => {}
-            Ok(false) => thread::sleep(Duration::from_secs(poll_seconds)),
+            Ok(false) => {
+                // Short sleeps make shutdown responsive without busy-waiting.
+                for _ in 0..(poll_seconds * 10) {
+                    if shutting_down.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(100));
+                }
+            }
             Err(error) => {
                 // Do not print request headers, response bodies, or credentials.
                 eprintln!("Worker cycle failed: {error}");
-                thread::sleep(Duration::from_secs(poll_seconds.min(30)));
+                for _ in 0..30 {
+                    if shutting_down.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(100));
+                }
             }
         }
     }
+    eprintln!("GhostCorp Rust worker stopped cleanly.");
+    Ok(())
 }
 
 #[cfg(test)]
