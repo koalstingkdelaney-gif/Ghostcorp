@@ -14,6 +14,8 @@ use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::sync::Arc;
+use signal_hook::consts::signal::{SIGINT, SIGTERM};
+use signal_hook::iterator::Signals;
 use std::time::Duration;
 
 const DEFAULT_POLL_SECONDS: u64 = 5;
@@ -195,9 +197,12 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let shutting_down = Arc::new(AtomicBool::new(false));
     let signal_flag = Arc::clone(&shutting_down);
-    ctrlc::set_handler(move || {
-        signal_flag.store(true, Ordering::SeqCst);
-    })?;
+    let mut signals = Signals::new(&[SIGINT, SIGTERM])?;
+    thread::spawn(move || {
+        if signals.forever().next().is_some() {
+            signal_flag.store(true, Ordering::SeqCst);
+        }
+    });
 
     eprintln!("GhostCorp Rust worker started; polling the authenticated task API.");
     eprintln!("SIGINT/SIGTERM requests a graceful stop and releases a claimed task.");
