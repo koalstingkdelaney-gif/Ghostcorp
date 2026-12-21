@@ -8,5 +8,6 @@ description = "Fail-closed Rust worker client for the GhostCorp authenticated ta
 
 [dependencies]
 ghostcorp-protocol = { path = "../ghostcorp-protocol" }
+ctrlc = "3.4"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 serde_json = "1"
