@@ -13,7 +13,7 @@ def test_allowlist_returns_only_known_source(tmp_path):
         load_source("unlisted", registry)
 
 
-def test_html_parser_extracts_list_items_without_script_content():
+def test_html_parser_extracts_list_items_and_skips_script_content():
     parser = _ListItems()
     parser.feed("<ul><li>2026-12-01 outage reported</li><li><script>secret()</script>Hub restored</li></ul>")
     assert parser.items == ["2026-12-01 outage reported", "Hub restored"]
