@@ -145,7 +145,7 @@ def test_robots_network_failure_fails_closed(monkeypatch):
 
 
 def test_robots_disallow_is_applied_case_insensitively_to_agent(monkeypatch):
-    body = b"User-agent: ghostcorpagencyaudit\\nDisallow: /private\\n"
+    body = b"User-agent: ghostcorpagencyaudit\nDisallow: /private\n"
     monkeypatch.setattr(audit_site, "fetch_public", lambda url: (200, {}, body))
     assert audit_site.robots_allows("https://example.test/private/report") is False
     assert audit_site.robots_allows("https://example.test/public") is True
