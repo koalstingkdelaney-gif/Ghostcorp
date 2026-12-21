@@ -77,3 +77,72 @@ def test_gumroad_webhook_requires_secret_and_api_verification(monkeypatch):
     )
     assert response.status_code == 200
     assert response.json()["status"] == "PAID_VERIFIED"
+
+
+
+def test_gumroad_product_catalog_is_read_only_and_sanitized(monkeypatch):
+    configure_gumroad(monkeypatch)
+
+    def handler(request):
+        assert request.url.host == "api.gumroad.com"
+        assert request.url.path == "/v2/products"
+        assert request.url.params.get("access_token") == "gumroad-test-token"
+        return httpx.Response(200, json={
+            "success": True,
+            "products": [
+                {
+                    "id": "product-123",
+                    "permalink": "ihqce",
+                    "name": "GhostCorp Toolkit",
+                    "price": 900,
+                    "currency": "usd",
+                    "published": True,
+                    "url": "https://gumroad.com/l/ihqce",
+                    "buyer_email": "must-not-be-returned@example.com",
+                },
+                {"id": "", "permalink": "invalid", "name": "Invalid row"},
+            ],
+        })
+
+    catalog = GumroadSales(":memory:", transport=httpx.MockTransport(handler))
+    items = catalog.products()
+    assert items == [{
+        "id": "product-123",
+        "permalink": "ihqce",
+        "name": "GhostCorp Toolkit",
+        "price_raw": "900",
+        "currency": "USD",
+        "published": True,
+        "url": "https://gumroad.com/l/ihqce",
+    }]
+    assert "buyer_email" not in items[0]
+
+
+def test_gumroad_product_catalog_endpoint_requires_owner_auth(monkeypatch):
+    configure_gumroad(monkeypatch)
+
+    def handler(request):
+        return httpx.Response(200, json={
+            "success": True,
+            "products": [{
+                "id": "product-123", "permalink": "ihqce",
+                "name": "GhostCorp Toolkit", "price": 900,
+                "currency": "usd", "published": True,
+                "url": "https://gumroad.com/l/ihqce",
+            }],
+        })
+
+    monkeypatch.setattr(main, "gumroad_sales",
+                        GumroadSales(":memory:", transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(main, "FEDERATION_ADMIN_TOKEN", "admin-test-token")
+    client = TestClient(main.app)
+    assert client.get("/api/gumroad/products").status_code == 403
+    response = client.get(
+        "/api/gumroad/products",
+        headers={"x-federation-admin": "admin-test-token"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["read_only"] is True
+    assert body["count"] == 1
+    assert body["items"][0]["permalink"] == "ihqce"
