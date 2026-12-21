@@ -84,6 +84,39 @@ class FederationRegistry:
         return {"machine_id": machine_id, "division": division_slug, "role": role,
                 "status": "PROVISIONED", "agent_token": token}
 
+    def rotate_agent_token(self, machine_id: str):
+        """Rotate a provisioned machine credential and return it exactly once."""
+        row = self.conn.execute(
+            "SELECT status FROM machine_agents WHERE machine_id=?", (machine_id,)
+        ).fetchone()
+        if not row:
+            raise LookupError("machine agent not found")
+        if row["status"] != "PROVISIONED":
+            raise ValueError("only provisioned machine agents can rotate credentials")
+        token = secrets.token_urlsafe(32)
+        self.conn.execute(
+            "UPDATE machine_agents SET token_hash=? WHERE machine_id=? AND status='PROVISIONED'",
+            (_token_hash(token), machine_id),
+        )
+        self.conn.commit()
+        return {"machine_id": machine_id, "agent_token": token, "status": "ROTATED"}
+
+    def revoke_agent(self, machine_id: str):
+        """Revoke a machine identity immediately; existing bearer tokens stop authenticating."""
+        cur = self.conn.execute(
+            "UPDATE machine_agents SET status='REVOKED' WHERE machine_id=? AND status='PROVISIONED'",
+            (machine_id,),
+        )
+        self.conn.commit()
+        if cur.rowcount == 0:
+            exists = self.conn.execute(
+                "SELECT 1 FROM machine_agents WHERE machine_id=?", (machine_id,)
+            ).fetchone()
+            if not exists:
+                raise LookupError("machine agent not found")
+            return {"machine_id": machine_id, "status": "UNCHANGED"}
+        return {"machine_id": machine_id, "status": "REVOKED"}
+
     def status(self):
         divisions = self.conn.execute(
             "SELECT slug,display_name,purpose,status,created_at FROM divisions ORDER BY id"
