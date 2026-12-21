@@ -18,9 +18,10 @@ C and C++ are not required for new components unless a specific platform SDK or 
 3. Expose the existing Python queue through authenticated machine-worker claim/complete endpoints and add bounded lease renewal/failure endpoints. (Implemented; division-scoped claims require WORKING lifecycle, completion requires the live lease owner, and runtime responses are marked no-store.)
 4. Add owner-gated machine credential rotation and revocation. (Implemented in this branch; returned tokens are one-time responses and only hashes are persisted.) Add cancellation and cross-language parity fixtures before production worker use.
 5. Add a Rust worker executable for allowlisted non-sensitive tasks only. (Initial executable implemented for `worker_health_check`; unsupported task types are returned to the queue.) No arbitrary shell execution.
-6. Add resource ceilings, sandbox isolation, signed release artifacts, SBOM and dependency/license checks.
+6. Add host supervision and resource ceilings. (A hardened systemd template is present with restart policy, filesystem protections, and CPU/memory/task limits; it is not installed or deployed. Explicit SIGTERM handling and in-flight lease release remain outstanding.)
+7. Add sandbox isolation, signed release artifacts, SBOM and dependency/license checks.
 7. Benchmark throughput, memory, startup time and failure recovery against the current Python worker.
-8. Promote components only after CI, security review, rollback tests and deployment evidence.
+9. Promote components only after CI, security review, rollback tests and deployment evidence.
 
 ## Operational requirements
 
@@ -37,6 +38,8 @@ C and C++ are not required for new components unless a specific platform SDK or 
 - Rust and Python implementations accept/reject identical protocol fixtures.
 - Rust worker builds as part of the workspace and authenticates only with a provisioned machine token.
 - Worker completes only its explicitly implemented `worker_health_check` task with an empty object payload; unknown task types and unexpected payloads fail closed.
+- Worker API responses are bounded to 72 KiB before JSON parsing.
+- A Linux service template applies restart and resource policies; graceful shutdown must release or safely expire in-flight leases.
 - Unknown schema versions and unknown task kinds fail closed.
 - Payload, concurrency, CPU, memory, disk and runtime limits are enforced.
 - Duplicate delivery is idempotent; expired leases cannot complete work.
