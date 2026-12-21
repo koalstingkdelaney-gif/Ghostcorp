@@ -1786,8 +1786,11 @@ from .openrouter_gateway import OpenRouterGateway
 from .ai_hive import build_router as build_ai_hive_router
 
 openrouter_gateway = OpenRouterGateway()
-app.include_router(build_ai_hive_router(openrouter_gateway, require_federation_admin,
-                                         guard_mutation, ai_registry_actor))
+app.include_router(build_ai_hive_router(
+    openrouter_gateway, require_federation_admin, guard_mutation,
+    ai_registry_actor,
+    lambda actor, action, detail: store.log(actor, action, detail),
+))
 
 
 # Public-advisory ingestion is read-only; registering a bounty never authorizes testing.
