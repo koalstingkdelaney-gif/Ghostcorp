@@ -107,27 +107,41 @@ impl TaskEnvelope {
 impl WorkerTask {
     pub fn validate(&self) -> Result<(), ValidationError> {
         if self.task_id == 0 {
-            return Err(ValidationError::InvalidWorkerTask("task_id must be positive"));
+            return Err(ValidationError::InvalidWorkerTask(
+                "task_id must be positive",
+            ));
         }
         if self.task_key.trim().is_empty() || self.task_key.len() > MAX_TASK_ID_BYTES {
-            return Err(ValidationError::InvalidWorkerTask("task_key is empty or too long"));
+            return Err(ValidationError::InvalidWorkerTask(
+                "task_key is empty or too long",
+            ));
         }
         if !valid_slug(&self.division, MAX_DIVISION_BYTES) {
-            return Err(ValidationError::InvalidWorkerTask("division slug is invalid"));
+            return Err(ValidationError::InvalidWorkerTask(
+                "division slug is invalid",
+            ));
         }
         if !valid_slug(&self.task_type, MAX_TASK_TYPE_BYTES) {
             return Err(ValidationError::InvalidWorkerTask("task_type is invalid"));
         }
         if !(32..=256).contains(&self.lease_token.len()) {
-            return Err(ValidationError::InvalidWorkerTask("lease token length is invalid"));
+            return Err(ValidationError::InvalidWorkerTask(
+                "lease token length is invalid",
+            ));
         }
         if self.lease_expires_at == 0 {
-            return Err(ValidationError::InvalidWorkerTask("lease expiry is missing"));
+            return Err(ValidationError::InvalidWorkerTask(
+                "lease expiry is missing",
+            ));
         }
-        if self.max_attempts == 0 || self.max_attempts > 20
-            || self.attempt == 0 || self.attempt > self.max_attempts
+        if self.max_attempts == 0
+            || self.max_attempts > 20
+            || self.attempt == 0
+            || self.attempt > self.max_attempts
         {
-            return Err(ValidationError::InvalidWorkerTask("attempt counters are invalid"));
+            return Err(ValidationError::InvalidWorkerTask(
+                "attempt counters are invalid",
+            ));
         }
         let payload = serde_json::to_vec(&self.payload)
             .expect("serializing a serde_json::Value is infallible");
@@ -141,7 +155,9 @@ impl WorkerTask {
 fn valid_slug(value: &str, max_len: usize) -> bool {
     !value.is_empty()
         && value.len() <= max_len
-        && value.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
 }
 
 pub fn decode_envelope(input: &[u8]) -> Result<TaskEnvelope, DecodeError> {
