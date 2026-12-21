@@ -60,7 +60,7 @@ fn process_one(client: &Client, base: &str, token: &str) -> Result<bool, Box<dyn
         client,
         &format!("{base}/api/runtime/tasks/claim"),
         token,
-        &json!({"lease_seconds": LEASE_SECONDS}),
+        &json!({"lease_seconds": LEASE_SECONDS, "task_type": "worker_health_check"}),
     )?;
 
     if claimed.get("outcome").and_then(Value::as_str) == Some("no_matching_task") {
