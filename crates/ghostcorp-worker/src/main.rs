@@ -10,11 +10,13 @@ use reqwest::Url;
 use serde_json::{json, Value};
 use std::env;
 use std::error::Error;
+use std::io::Read;
 use std::thread;
 use std::time::Duration;
 
 const DEFAULT_POLL_SECONDS: u64 = 5;
 const LEASE_SECONDS: u64 = 120;
+const MAX_API_RESPONSE_BYTES: u64 = 72 * 1024;
 
 fn required_env(name: &str) -> Result<String, Box<dyn Error>> {
     let value = env::var(name)?;
@@ -46,11 +48,24 @@ fn post_json(
     token: &str,
     body: &Value,
 ) -> Result<Value, Box<dyn Error>> {
-    let response = client.post(url).bearer_auth(token).json(body).send()?;
+    let mut response = client.post(url).bearer_auth(token).json(body).send()?;
     let status = response.status();
-    let bytes = response.bytes()?;
     if !status.is_success() {
         return Err(format!("worker API returned HTTP {}", status.as_u16()).into());
+    }
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_API_RESPONSE_BYTES)
+    {
+        return Err("worker API response exceeds the configured size limit".into());
+    }
+    let mut bytes = Vec::new();
+    response
+        .by_ref()
+        .take(MAX_API_RESPONSE_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_API_RESPONSE_BYTES {
+        return Err("worker API response exceeds the configured size limit".into());
     }
     Ok(serde_json::from_slice(&bytes)?)
 }
