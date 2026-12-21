@@ -6,6 +6,11 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'crates/**'
+      - 'app/agent_runtime.py'
+      - 'app/rust_worker_protocol.py'
+      - 'tests/test_agent_runtime.py'
+      - 'tests/test_rust_worker_protocol.py'
+      - 'docs/RUST-ADOPTION-PLAN.md'
       - '.github/workflows/rust.yml'
   push:
     branches: [main]
@@ -13,6 +18,11 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'crates/**'
+      - 'app/agent_runtime.py'
+      - 'app/rust_worker_protocol.py'
+      - 'tests/test_agent_runtime.py'
+      - 'tests/test_rust_worker_protocol.py'
+      - 'docs/RUST-ADOPTION-PLAN.md'
       - '.github/workflows/rust.yml'
 
 permissions:
