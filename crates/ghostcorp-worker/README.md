@@ -36,6 +36,45 @@ GHOSTCORP_MACHINE_TOKEN='(inject from a secret manager)' \
 cargo run -p ghostcorp-worker --release
 ```
 
+## Optional Linux service supervision
+
+A hardened systemd unit template is provided at
+`deploy/systemd/ghostcorp-worker.service`. It restarts the worker after
+unexpected exits and applies operating-system resource ceilings and filesystem
+protections. It does not provision a machine identity or make a backend
+available.
+
+Example installation on an authorized Linux host:
+
+```sh
+cargo build -p ghostcorp-worker --release
+sudo install -D -m 0755 target/release/ghostcorp-worker /opt/ghostcorp/bin/ghostcorp-worker
+sudo install -d -m 0700 /etc/ghostcorp
+sudo install -m 0600 /dev/null /etc/ghostcorp/worker.env
+sudoedit /etc/ghostcorp/worker.env
+```
+
+Set only the three configuration variables documented above in the root-owned
+environment file. Never commit that file or paste its token into chat. Then
+install and enable the service:
+
+```sh
+sudo install -D -m 0644 deploy/systemd/ghostcorp-worker.service /etc/systemd/system/ghostcorp-worker.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now ghostcorp-worker
+sudo systemctl status ghostcorp-worker
+```
+
+To stop it, run `sudo systemctl disable --now ghostcorp-worker`. Logs are
+available with `sudo journalctl -u ghostcorp-worker`. The service template
+limits memory to 256 MiB, CPU to 50 percent, and tasks to 32. Adjust those
+ceilings only after measuring the host and workload.
+
+**Lease shutdown behavior:** the current executable does not yet trap SIGTERM
+and explicitly release an in-flight lease. If stopped during a request, the
+existing queue recovers the task after lease expiry. Graceful cancellation and
+lease release remain required before treating this as production supervision.
+
 The process is not deployed or supervised by this repository. Use a managed
 service or system supervisor for production, configure restart/backoff and
 resource limits, and verify the actual backend before claiming live operation.
