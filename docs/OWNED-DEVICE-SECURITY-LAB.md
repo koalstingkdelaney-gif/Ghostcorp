@@ -48,3 +48,13 @@ The Spectre app should expose an Owner Security Lab section with:
 - A visible stop control and audit log for every active operation.
 
 Do not mark the feature as integrated into the APK until Android UI, backend authorization, device permission handling, and end-to-end tests are implemented and verified.
+
+## Run the current passive assessor
+
+Create a local JSON inventory record (do not include passwords, tokens, private keys, or personal files), then run:
+
+```bash
+python scripts/assess_owned_device.py --inventory ./my-device-inventory.json --output ./security-findings.json
+```
+
+The input must include `authorized_owner: true`, a unique `asset_id`, and a supported `platform`. Optional fields include `screen_lock`, `encryption_enabled`, `automatic_updates`, `security_patch_date`, `developer_options_enabled`, `usb_debugging_enabled`, `unknown_app_sources_allowed`, and `backups_verified`. This is a baseline checklist based on supplied facts, not a live penetration test.
