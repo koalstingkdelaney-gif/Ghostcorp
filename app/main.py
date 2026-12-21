@@ -28,6 +28,7 @@ from .customer_feedback import CustomerFeedback, FeedbackError
 from .product_pipeline import ProductPipeline, ProductPipelineError
 from .gumroad import GumroadSales, GumroadError
 from .service_workflow import WebsiteServiceWorkflow, ServiceWorkflowError
+from .owner_operations import build_owner_operations_router
 
 settings = load_settings()
 if settings.agency_store_backend.strip().lower() == "supabase":
@@ -881,6 +882,10 @@ from .agent_runtime import AgentRuntime
 from fastapi import Request
 
 agent_runtime = AgentRuntime(settings.db_path)
+app.include_router(build_owner_operations_router(
+    settings, governor, store, agent_runtime, federation, ledger,
+    require_federation_admin,
+))
 
 
 def require_agent(authorization: str = Header(default="")):
