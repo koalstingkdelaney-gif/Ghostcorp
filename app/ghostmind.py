@@ -6,6 +6,7 @@ thoughts, invoke a model, execute code, or perform external side effects.
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 import time
 import uuid
@@ -153,7 +154,23 @@ def build_ghostmind_router(ideas: GhostMindStore, runtime, federation, audit_sto
 
     @router.get("/ideas", dependencies=[Depends(require_admin)])
     def list_ideas(limit: int = 50):
-        return {"items": ideas.list(limit)}
+        items = ideas.list(limit)
+        for item in items:
+            item["task_status"] = "not_dispatched"
+            item["task_result"] = None
+            task_key = item.get("dispatched_task_key", "")
+            if task_key:
+                task = runtime.conn.execute(
+                    "SELECT status,result,updated_at FROM agent_tasks WHERE task_key=?",
+                    (task_key,),
+                ).fetchone()
+                if task:
+                    item["task_status"] = task["status"]
+                    item["task_updated_at"] = task["updated_at"]
+                    item["task_result"] = json.loads(task["result"]) if task["result"] else None
+                else:
+                    item["task_status"] = "missing"
+        return {"items": items}
 
     @router.post("/ideas", dependencies=[Depends(require_admin)])
     def capture_idea(payload: IdeaCaptureIn):
