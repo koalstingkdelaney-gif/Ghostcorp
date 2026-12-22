@@ -1,0 +1,42 @@
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$toolDir = Join-Path $root 'tools/windows-multiseat'
+$scripts = @('Get-GhostCorpSeatDiagnostics.ps1','New-GhostCorpSeatProfile.ps1','Start-GhostCorpSeatSetup.ps1')
+foreach ($name in $scripts) {
+    $path = Join-Path $toolDir $name
+    $tokens = $null
+    $parseErrors = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$parseErrors)
+    if ($parseErrors.Count -gt 0) {
+        $parseErrors | ForEach-Object { Write-Error ($name + ': ' + $_.Message) }
+        throw ('PowerShell parse failed: ' + $name)
+    }
+    Write-Host ('PASS PowerShell syntax: ' + $name)
+}
+$validator = Join-Path $toolDir 'New-GhostCorpSeatProfile.ps1'
+$temp = Join-Path ([System.IO.Path]::GetTempPath()) ('gc-seat-test-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $temp | Out-Null
+try {
+    $valid = [ordered]@{
+        schemaVersion = '1.0'
+        seats = @(
+            [ordered]@{ id='seat-1'; sessionMode='shared-non-isolated'; monitorInstanceId='DISPLAY-A'; gpuPreference='high-performance'; keyboardInstanceIds=@('KBD-A'); mouseInstanceIds=@('MOUSE-A') },
+            [ordered]@{ id='seat-2'; sessionMode='shared-non-isolated'; monitorInstanceId='DISPLAY-B'; gpuPreference='power-saving'; keyboardInstanceIds=@('KBD-B'); mouseInstanceIds=@('MOUSE-B') }
+        )
+    }
+    $validPath = Join-Path $temp 'valid.json'
+    $valid | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $validPath -Encoding UTF8
+    & $validator -ValidateConfigPath $validPath
+    if ($LASTEXITCODE -ne 0) { throw 'Valid profile was rejected.' }
+    Write-Host 'PASS valid two-seat profile'
+    $invalid = $valid | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+    $invalid.seats[1].keyboardInstanceIds = @('KBD-A')
+    $invalidPath = Join-Path $temp 'duplicate.json'
+    $invalid | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $invalidPath -Encoding UTF8
+    & $validator -ValidateConfigPath $invalidPath 2>$null
+    if ($LASTEXITCODE -ne 2) { throw ('Duplicate keyboard profile should exit 2; got ' + $LASTEXITCODE) }
+    Write-Host 'PASS duplicate device assignment rejected'
+}
+finally {
+    Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+}
