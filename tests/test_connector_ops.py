@@ -63,3 +63,24 @@ def test_safe_text_redacts_common_secret_shapes():
     assert "abc123" not in cleaned
     assert "xyz" not in cleaned
     assert "hello" not in cleaned
+
+
+
+def test_sensitive_actions_require_recorded_owner_approval():
+    ops = ConnectorOps(":memory:")
+    pending = ops.request_approval("publish", "metricool:tiktok", "Publish approved campaign draft", "owner:test")
+    assert pending["status"] == "pending"
+    approved = ops.decide_approval(pending["approval_id"], "approved", "owner:test", "Reviewed content")
+    assert approved["status"] == "approved"
+    with pytest.raises(LookupError):
+        ops.decide_approval(pending["approval_id"], "rejected", "owner:test", "conflict")
+    assert [event["event_type"] for event in ops.events()][:2] == [
+        "approval_approved", "approval_requested"
+    ]
+
+
+def test_idempotency_key_cannot_cross_routines():
+    ops = ConnectorOps(":memory:")
+    ops.create_run("infra_health_15m", "same-global-key-0001", "owner:test")
+    with pytest.raises(ValueError):
+        ops.create_run("connector_health_60m", "same-global-key-0001", "owner:test")
