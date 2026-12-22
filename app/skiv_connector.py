@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import re
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -65,11 +66,18 @@ class SkivClient:
         for raw in data[:limit]:
             if not isinstance(raw, dict):
                 continue
+            svid = str(raw.get("svid", ""))
+            visibility = str(raw.get("visibility") or "unknown")
             items.append({
-                "svid": str(raw.get("svid", "")),
+                "svid": svid,
+                "watch_url": (
+                    "https://skiv.com/v/" + quote(svid, safe="")
+                    if svid and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", svid) and visibility != "hidden"
+                    else None
+                ),
                 "title": str(raw.get("title") or raw.get("filename") or "Untitled"),
                 "description": str(raw.get("description") or "")[:500],
-                "visibility": str(raw.get("visibility") or "unknown"),
+                "visibility": visibility,
                 "duration": raw.get("duration"),
                 "width": raw.get("width"),
                 "height": raw.get("height"),
