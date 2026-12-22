@@ -39,12 +39,14 @@ public sealed class GhostCorpRawInputForm : Form
     private static extern uint GetRawInputDeviceInfo(IntPtr device, uint command, StringBuilder data, ref uint size);
 
     private readonly Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> inputTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     private readonly Label status = new Label();
     private readonly Timer timer = new Timer();
     private readonly int durationSeconds;
     private readonly bool backgroundCapture;
     public string RegistrationError { get; private set; }
     public Dictionary<string, int> Counts { get { return counts; } }
+    public Dictionary<string, string> InputTypes { get { return inputTypes; } }
 
     public GhostCorpRawInputForm(int seconds, bool captureInBackground)
     {
@@ -104,6 +106,7 @@ public sealed class GhostCorpRawInputForm : Form
                         string name = GetDeviceName(header.Device);
                         if (!counts.ContainsKey(name)) counts[name] = 0;
                         counts[name]++;
+                        inputTypes[name] = header.Type == 0 ? "mouse" : (header.Type == 1 ? "keyboard" : "other");
                         status.Text = "Capturing raw input device activity... " + counts.Count + " distinct device(s) observed. No key contents are stored.";
                     }
                 }
@@ -130,6 +133,7 @@ if ($form.RegistrationError) { throw $form.RegistrationError }
 $events = @()
 foreach ($entry in $form.Counts.GetEnumerator()) {
     $kind = if ($entry.Key -match 'VID_[0-9A-F]{4}&PID_[0-9A-F]{4}') { $matches[0] } else { 'Unresolved' }
+    $inputType = if ($form.InputTypes.ContainsKey($entry.Key)) { $form.InputTypes[$entry.Key] } else { 'unknown' }
     $class = if ($entry.Key -match 'VID_046D') { 'Logitech USB device' } elseif ($entry.Key -match 'VID_03F0') { 'HP USB device' } elseif ($entry.Key -match 'VID_0D62') { 'VID_0D62 USB device' } else { 'Other or composite HID device' }
     $seat = if ($kind -eq 'VID_0D62&PID_D96E' -or $kind -eq 'VID_03F0&PID_2941') {
         [pscustomobject]@{ id='seat-1'; label='Primary gaming'; assignment='configured-device-map' }
@@ -142,6 +146,7 @@ foreach ($entry in $form.Counts.GetEnumerator()) {
         deviceName=$entry.Key
         vendorProductId=$kind
         likelyDeviceFamily=$class
+        inputType=$inputType
         seatId=$seat.id
         seatLabel=$seat.label
         assignmentSource=$seat.assignment
@@ -155,7 +160,7 @@ $seatActivity = @(
     [pscustomobject]@{ seatId='unassigned'; label='Unassigned'; devicesObserved=@($events | Where-Object seatId -eq 'unassigned').Count; observedInputEvents=[int](($events | Where-Object seatId -eq 'unassigned' | Measure-Object observedInputEvents -Sum).Sum) }
 )
 $report = [ordered]@{
-    schemaVersion = '1.1'
+    schemaVersion = '1.2'
     product = 'GhostCorp Raw Input Device Probe'
     generatedAt = (Get-Date).ToString('o')
     captureDurationSeconds = $DurationSeconds
@@ -173,7 +178,7 @@ $report = [ordered]@{
         seat2 = @('VID_046D&PID_C318','VID_046D&PID_C077')
         source = 'Built-in target-PC mapping; not a Windows device assignment'
     }
-    note = 'Seat labels are a GhostCorp logical mapping based on configured hardware IDs. Raw Input observes device activity only. It does not route events to another app, suppress input, or isolate Windows sessions.'
+    note = 'Seat labels and inputType are classifications based on Raw Input device handles and configured hardware IDs. Raw Input observes device activity only. It does not route events to another app, suppress input, or isolate Windows sessions.'
 }
 $parent = Split-Path -Parent $OutputPath
 if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
