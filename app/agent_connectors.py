@@ -263,6 +263,14 @@ class AgentConnectorHub:
         allowed = json.loads(row["allowed_paths"])
         if not any(path == prefix or path.startswith(prefix.rstrip("/") + "/") for prefix in allowed):
             raise PermissionError("request path is outside the connection's allowed prefixes")
+        # Fail closed until a production transport that pins the validated DNS
+        # address for the actual TLS connection is configured. A separate DNS
+        # preflight followed by a normal HTTP client lookup is vulnerable to
+        # DNS-rebinding/TOCTOU and must never be treated as an egress boundary.
+        if self.transport is None:
+            self._event(machine["machine_id"], connection_id, path, "blocked",
+                        "pinned outbound transport is not configured")
+            raise RuntimeError("secure outbound transport is not configured; connector request blocked")
         host = row["host"]
         _resolve_public(host)
         secret_name = row["secret_env_name"]
