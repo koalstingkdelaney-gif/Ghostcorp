@@ -637,3 +637,17 @@ freshly rerun or independently reverified in this update.
 - Integration status: the new provider contract, order state machine, webhook inbox, and double-entry ledger are not yet wired into the existing Gumroad Ping handler or a live checkout provider. Gumroad remains the existing read-only sale verifier; its raw amount unit is intentionally not converted or summed.
 - Runtime status: no production deployment, live provider credentials, real checkout, automatic fulfillment, refund execution, payout, Cash App transfer, or always-on worker has been verified. CI passing proves the tested code path, not production operation.
 - Next engineering gate: define an explicit product-permalink-to-internal-product mapping and a verified amount/currency contract, then build a reconciliation service with atomic failure handling before connecting the existing Gumroad sale verifier to the new order and ledger records.
+
+
+# Status — 2026-12-22 (Skiv media vault adapter)
+
+## Skiv (formerly Muse.ai) owner-library integration
+
+- Added a separate read-only adapter under `/api/skiv`; the existing `/api/muse` custom-connector bridge is unchanged.
+- Owner-authenticated endpoints expose video metadata, collection summaries, and owned-library search results with timestamps.
+- Skiv credentials are read only from the backend environment variable `SKIV_API_KEY`; no key is accepted from or returned to browser code.
+- No upload, edit, delete, share, visibility change, publishing, or automatic GHOSTMIND ingestion is enabled.
+- Added unit tests for unconfigured state, invalid credentials, metadata minimization, collection summaries, search timestamp parsing, and query validation.
+- **Verification pending:** no CI run or live Skiv account test has yet been observed for this change.
+- **Not deployed or connected:** `SKIV_API_KEY` has not been configured in a deployment secret manager. The website panel cannot display the user's actual library until the backend is deployed and the key is configured.
+- Next gate: verify CI, configure the key privately, then test read-only access against the owner's own library. A later phase may add owner-selected transcript ingestion with provenance and retention controls.
