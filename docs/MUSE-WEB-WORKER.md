@@ -24,6 +24,10 @@ This worker addresses the second workflow: GhostCorp opens a persistent owner-au
 
 The actual Muse chat page and its selectors must be confirmed against the user's live account. The worker intentionally refuses to guess. Configure `MUSE_CHAT_INPUT_SELECTOR`, `MUSE_SEND_BUTTON_SELECTOR`, and `MUSE_RESPONSE_SELECTOR` after a one-time inspection. This avoids brittle selectors silently sending a prompt into the wrong field.
 
+## Automated queue mode
+
+The worker now supports a local watched-folder queue. A long-running process polls for JSON task files, atomically claims each file, sends it to Muse, saves a result/error record, and moves the input into a processed/failed folder. This is an automated single-worker loop, not yet the GhostCorp server's durable queue integration.
+
 ## What is and is not implemented
 
 Implemented:
