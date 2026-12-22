@@ -43,14 +43,15 @@ function Test-GcSeatProfile {
         if ($seat.sessionMode -notin @('shared-non-isolated', 'separate-local-account-pending-approval')) {
             $errors.Add("Seat $($seat.id): unsupported sessionMode.")
         }
+        if ($null -ne $seat.displayNumber -and [int]$seat.displayNumber -notin @(1,2)) { $errors.Add("Seat $($seat.id): displayNumber must be 1 or 2 when supplied.") }
         foreach ($field in @('monitorInstanceId','gpuPreference')) {
             if ($null -eq $seat.$field) { $errors.Add("Seat $($seat.id): $field is required (use an empty string if not assigned).") }
         }
     }
 
-    foreach ($field in @('monitorInstanceId','keyboardInstanceIds','mouseInstanceIds')) {
+    foreach ($field in @('monitorInstanceId','displayNumber','keyboardInstanceIds','mouseInstanceIds')) {
         $values = foreach ($seat in $Config.seats) {
-            if ($field -eq 'monitorInstanceId') {
+            if ($field -in @('monitorInstanceId','displayNumber')) {
                 if (-not [string]::IsNullOrWhiteSpace([string]$seat.$field)) { [string]$seat.$field }
             } else {
                 @($seat.$field) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }
@@ -100,7 +101,7 @@ $config = [ordered]@{
         installsDrivers = $false
         createsAccounts = $false
         enablesAutostart = $false
-        note = 'Draft only. No device assignment, input isolation, session creation, or system setting is applied.'
+        note = 'Draft only. displayNumber is the Windows display order hint; monitorInstanceId must be selected from inventory before activation. Keyboard and mouse IDs are configured hardware-ID match fragments. No device assignment, input isolation, session creation, or system setting is applied.'
     }
     seats = @(
         [ordered]@{
@@ -108,9 +109,10 @@ $config = [ordered]@{
             label = 'Primary gaming seat'
             sessionMode = 'shared-non-isolated'
             monitorInstanceId = ''
+            displayNumber = 1
             gpuPreference = 'high-performance'
-            keyboardInstanceIds = @()
-            mouseInstanceIds = @()
+            keyboardInstanceIds = @('VID_0D62&PID_D96E')
+            mouseInstanceIds = @('VID_03F0&PID_2941')
             audioEndpointInstanceIds = @()
             usbHubInstanceIds = @()
             resourcePolicy = [ordered]@{ priority = 'gaming-first'; backgroundWorkloadLimitPercent = 15; overclocking = $false; powerLimitChanges = $false }
@@ -120,9 +122,10 @@ $config = [ordered]@{
             label = 'Secondary work seat'
             sessionMode = 'shared-non-isolated'
             monitorInstanceId = ''
+            displayNumber = 2
             gpuPreference = 'power-saving'
-            keyboardInstanceIds = @()
-            mouseInstanceIds = @()
+            keyboardInstanceIds = @('VID_046D&PID_C318')
+            mouseInstanceIds = @('VID_046D&PID_C077')
             audioEndpointInstanceIds = @()
             usbHubInstanceIds = @()
             resourcePolicy = [ordered]@{ priority = 'best-effort'; backgroundWorkloadLimitPercent = 15; overclocking = $false; powerLimitChanges = $false }
