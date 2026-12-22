@@ -211,7 +211,7 @@ class ConnectorOps:
         with self.lock:
             cur = self.conn.execute("""UPDATE connector_registry SET health_state=?,
                 last_checked_at=?, evidence_ref=?, updated_at=? WHERE connector_id=?""",
-                (state, _now(), _safe_text(evidence_ref, 300), _safe_text(actor, 120), connector_id))
+                (state, _now(), _safe_text(evidence_ref, 300), _now(), connector_id))
             if cur.rowcount != 1:
                 self.conn.rollback()
                 raise LookupError("connector not found")
