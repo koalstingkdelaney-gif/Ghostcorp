@@ -46,7 +46,7 @@ Run the privacy-preserving activity probe from an interactive Windows desktop:
 
     powershell -ExecutionPolicy Bypass -File .\\Test-GhostCorpRawInputDevices.ps1 -DurationSeconds 20
 
-During the capture window, keep the probe window in the foreground, type harmlessly on each keyboard, and move each mouse. The report records only the originating HID device name and an event count. It does not store typed characters or mouse coordinates, suppress input, reassign devices, or isolate seats. Use the resulting vendor/product IDs to confirm the physical Seat 1 / Seat 2 map.
+During the capture window, keep the probe window in the foreground, type harmlessly on each keyboard, and move each mouse. The report records only the originating HID device name and an event count. It does not store typed characters or mouse coordinates, suppress input, reassign devices, or isolate seats. On the owner's target PC, the probe successfully observed all four mapped devices: Logitech mouse `VID_046D&PID_C077` (573 events), HP mouse `VID_03F0&PID_2941` (370), primary keyboard `VID_0D62&PID_D96E` (2), and Logitech keyboard `VID_046D&PID_C318` (4). These counts are one 30-second capture, not a throughput benchmark.
 
 For CI or a local compile check that does not open the capture window, run: `powershell -ExecutionPolicy Bypass -File .\\Test-GhostCorpRawInputDevices.ps1 -ValidateOnly`. This compiles the embedded C# Windows Raw Input form but does not test physical hardware. This is a diagnostic milestone only. Windows still sends input to the active interactive session; the probe does not create independent workstations.
 
@@ -71,5 +71,5 @@ Run the same checks locally from the repository root:
 - The GUI and profile tools are draft/configuration tools only.
 - Keyboard/mouse reassignment, independent Windows sessions, USB/audio routing, signed drivers, activation/rollback and a production installer are not implemented.
 - Same-account mode is explicitly non-isolated.
-- PowerShell scripts and the physical Raw Input probe have not yet been executed on the target PC; target-machine testing is required.
+- The Raw Input probe has been executed successfully on the target PC and observed all four mapped HID devices. Other PowerShell tools and the graphical editor still require target-machine execution.
 - Do not install unsigned drivers or change Secure Boot, Memory Integrity, BIOS, registry or power limits for this prototype.
