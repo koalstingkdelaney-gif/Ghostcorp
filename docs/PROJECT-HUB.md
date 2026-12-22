@@ -64,11 +64,16 @@ The following pull requests were re-read from GitHub during this update; treat t
 
 | Work item | Pull request | Current state | Latest observed CI |
 |---|---|---|---|
-| Unified project hub | [#100](https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/100) | Open, draft, mergeable | GhostCorp repository integrity: success on the previously checked head commit. A documentation update will trigger fresh CI. |
-| Connector operations control plane | [#95](https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/95) | Open, draft, mergeable | GhostCorp repository integrity: success; GhostCorp agency tests: success on the observed head commit. |
+| Unified project hub | [#100](https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/100) | Open, draft, mergeable | Fresh CI for the latest hub commit is not yet visible; verify before calling this revision tested. |
+| Connector operations control plane | [#95](https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/95) | Open, draft, mergeable | Earlier integrity and agency checks passed. A new audit-attribution fix was committed at [50ce0c8](https://github.com/koalstingkdelaney-gif/Ghostcorp/commit/50ce0c899b1088703992ad9508b8bbd7111e7ab0); fresh CI is pending. |
 
 **Next sequence:** (1) keep #100 as the cross-workstream index; (2) review and finish #95 because it supplies the operational control plane; (3) connect client projects through authenticated, versioned backend APIs; (4) add end-to-end tests for each client; (5) only then mark services connected or deployed. Do not merge draft PRs or represent a successful CI run as production deployment.
 
 ### Cross-project linking rule
 
 Every actionable item must have a stable work ID, one canonical repository/path, a responsible workstream, acceptance criteria, a test command or CI evidence URL, dependency links, and a status. Conversation summaries are decision records, not substitutes for code review or implementation evidence. Keep credentials and private conversation contents out of Git.
+
+
+### Latest connector audit correction
+
+The completion endpoint now passes the authenticated request actor into the routine completion event instead of hard-coding `routine_worker`. The regression test asserts the event actor is preserved. This fixes audit attribution for owner-triggered completion; it does not implement a scheduler worker. Latest code commit: [50ce0c8](https://github.com/koalstingkdelaney-gif/Ghostcorp/commit/50ce0c899b1088703992ad9508b8bbd7111e7ab0). CI for this commit has not yet reported a result at the time of this update.
