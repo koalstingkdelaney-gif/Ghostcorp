@@ -232,7 +232,7 @@ class BuildIn(BaseModel):
     profile: str = Field(pattern=r"^(python|node)$")
 
 
-def build_forge_router(forge: Forge, require_admin, guard_mutation, actor):
+def build_forge_router(forge: Forge, require_admin, guard_mutation):
     router = APIRouter(prefix="/api/forge", tags=["universal-forge"])
 
     @router.get("/status", dependencies=[Depends(require_admin)])
