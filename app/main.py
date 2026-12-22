@@ -1784,7 +1784,7 @@ def ai_registry_actor(request: Request) -> str:
 
 
 app.include_router(build_ai_registry_router(ai_registry, require_federation_admin,
-                                            guard_mutation, ai_registry_actor))
+                                            guard_mutation))
 
 # Public-advisory ingestion is read-only; registering a bounty never authorizes testing.
 from .security_intelligence import SecurityIntelligence, build_security_router
