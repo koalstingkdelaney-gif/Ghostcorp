@@ -28,8 +28,8 @@ try {
     $valid = [ordered]@{
         schemaVersion = '1.0'
         seats = @(
-            [ordered]@{ id='seat-1'; sessionMode='shared-non-isolated'; monitorInstanceId='DISPLAY-A'; gpuPreference='high-performance'; keyboardInstanceIds=@('KBD-A'); mouseInstanceIds=@('MOUSE-A') },
-            [ordered]@{ id='seat-2'; sessionMode='shared-non-isolated'; monitorInstanceId='DISPLAY-B'; gpuPreference='power-saving'; keyboardInstanceIds=@('KBD-B'); mouseInstanceIds=@('MOUSE-B') }
+            [ordered]@{ id='seat-1'; sessionMode='shared-non-isolated'; monitorInstanceId='DISPLAY-A'; displayNumber=1; gpuPreference='high-performance'; keyboardInstanceIds=@('KBD-A'); mouseInstanceIds=@('MOUSE-A') },
+            [ordered]@{ id='seat-2'; sessionMode='shared-non-isolated'; monitorInstanceId='DISPLAY-B'; displayNumber=2; gpuPreference='power-saving'; keyboardInstanceIds=@('KBD-B'); mouseInstanceIds=@('MOUSE-B') }
         )
     }
     $validPath = Join-Path $temp 'valid.json'
@@ -45,6 +45,13 @@ try {
     $invalidProcess = Start-Process -FilePath $powershellExe -ArgumentList ('-NoProfile -File "{0}" -ValidateConfigPath "{1}"' -f $validator, $invalidPath) -Wait -PassThru -NoNewWindow
     if ($invalidProcess.ExitCode -ne 2) { throw ('Duplicate keyboard profile should exit 2; got ' + $invalidProcess.ExitCode) }
     Write-Host 'PASS duplicate device assignment rejected'
+    $invalidDisplay = $valid | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+    $invalidDisplay.seats[1].displayNumber = 1
+    $invalidDisplayPath = Join-Path $temp 'duplicate-display.json'
+    $invalidDisplay | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $invalidDisplayPath -Encoding UTF8
+    $invalidDisplayProcess = Start-Process -FilePath $powershellExe -ArgumentList ('-NoProfile -File "{0}" -ValidateConfigPath "{1}"' -f $validator, $invalidDisplayPath) -Wait -PassThru -NoNewWindow
+    if ($invalidDisplayProcess.ExitCode -ne 2) { throw ('Duplicate display assignment should exit 2; got ' + $invalidDisplayProcess.ExitCode) }
+    Write-Host 'PASS duplicate display assignment rejected'
 }
 finally {
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
