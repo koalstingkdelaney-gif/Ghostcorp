@@ -160,6 +160,11 @@ class AgentConnectorHub:
           (connection_id, data["provider"].strip(), data["base_url"].rstrip("/"), host,
            base_path, json.dumps(paths), secret_name, header, data["auth_prefix"],
            data["description"].strip(), "configured", now, now))
+        self.conn.execute("""INSERT INTO agent_connector_events
+          (at,machine_id,connection_id,event_type,path,outcome,detail)
+          VALUES(?,?,?,?,?,?,?)""",
+          (now, "owner", connection_id, "connection_configured", "", "success",
+           "provider=" + data["provider"].strip()[:80]))
         self.conn.commit()
         return self.connection(connection_id)
 
@@ -192,6 +197,10 @@ class AgentConnectorHub:
           ON CONFLICT(machine_id,connection_id) DO UPDATE SET
           capabilities=excluded.capabilities,granted_by=excluded.granted_by,created_at=excluded.created_at""",
           (machine_id, connection_id, json.dumps(sorted(set(capabilities))), actor, _now()))
+        self.conn.execute("""INSERT INTO agent_connector_events
+          (at,machine_id,connection_id,event_type,path,outcome,detail)
+          VALUES(?,?,?,?,?,?,?)""",
+          (_now(), machine_id, connection_id, "grant_created", "", "success", actor[:120]))
         self.conn.commit()
         return {"machine_id": machine_id, "connection_id": connection_id,
                 "capabilities": sorted(set(capabilities)), "granted_by": actor}
@@ -200,6 +209,11 @@ class AgentConnectorHub:
     def revoke(self, machine_id: str, connection_id: str) -> bool:
         cur = self.conn.execute("DELETE FROM agent_connection_grants WHERE machine_id=? AND connection_id=?",
                                 (machine_id, connection_id))
+        if cur.rowcount == 1:
+            self.conn.execute("""INSERT INTO agent_connector_events
+              (at,machine_id,connection_id,event_type,path,outcome,detail)
+              VALUES(?,?,?,?,?,?,?)""",
+              (_now(), machine_id, connection_id, "grant_revoked", "", "success", "owner revocation"))
         self.conn.commit()
         return cur.rowcount == 1
 
@@ -221,6 +235,13 @@ class AgentConnectorHub:
           VALUES(?,?,?,?,?,?,?)""",
           (_now(), machine_id, connection_id, "api_read", path[:500], outcome, detail[:300]))
         self.conn.commit()
+
+    @_synchronized
+    def events(self, limit: int = 100) -> list[dict]:
+        limit = max(1, min(int(limit), 200))
+        rows = self.conn.execute("SELECT * FROM agent_connector_events ORDER BY event_id DESC LIMIT ?",
+                                 (limit,)).fetchall()
+        return [dict(row) for row in rows]
 
     @_synchronized
     def read(self, machine: dict, connection_id: str, path: str, query: dict[str, str]) -> dict:
@@ -290,6 +311,10 @@ def build_agent_connector_router(hub: AgentConnectorHub, federation, require_own
     @router.get("/api/owner/agent-connections", dependencies=[Depends(require_owner)])
     def owner_connections():
         return {"items": hub.connections(), "transport": "HTTPS REST, read-only"}
+
+    @router.get("/api/owner/agent-connections/events", dependencies=[Depends(require_owner)])
+    def owner_connection_events(limit: int = 100):
+        return {"items": hub.events(limit)}
 
     @router.post("/api/owner/agent-connections", dependencies=[Depends(require_owner)])
     def owner_create_connection(payload: ConnectionIn, request: Request):
