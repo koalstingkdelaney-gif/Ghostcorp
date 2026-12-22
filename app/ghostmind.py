@@ -7,12 +7,22 @@ thoughts, invoke a model, execute code, or perform external side effects.
 from __future__ import annotations
 
 import sqlite3
+import threading
+from functools import wraps
 import time
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
+
+
+def _synchronized(method):
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapped
 
 
 def _now() -> str:
@@ -36,6 +46,7 @@ def _intent(text: str) -> str:
 
 class GhostMindStore:
     def __init__(self, db_path: str):
+        self._lock = threading.RLock()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30)
@@ -60,6 +71,7 @@ class GhostMindStore:
         """)
         self.conn.commit()
 
+    @_synchronized
     def capture(self, capture_kind: str, content: str, privacy_class: str,
                 source_device: str = "", signal_confidence: float | None = None) -> dict:
         idea_id = "gmi_" + uuid.uuid4().hex
@@ -76,18 +88,21 @@ class GhostMindStore:
         self.conn.commit()
         return self.get(idea_id)
 
+    @_synchronized
     def get(self, idea_id: str) -> dict | None:
         row = self.conn.execute(
             "SELECT * FROM ghostmind_ideas WHERE id=?", (idea_id,)
         ).fetchone()
         return dict(row) if row else None
 
+    @_synchronized
     def list(self, limit: int = 50) -> list[dict]:
         limit = max(1, min(int(limit), 100))
         return [dict(row) for row in self.conn.execute(
             "SELECT * FROM ghostmind_ideas ORDER BY created_at DESC LIMIT ?", (limit,)
         ).fetchall()]
 
+    @_synchronized
     def mark_dispatched(self, idea_id: str, task_key: str) -> bool:
         cur = self.conn.execute(
             """UPDATE ghostmind_ideas SET status='QUEUED_FOR_SANDBOX',
@@ -97,6 +112,7 @@ class GhostMindStore:
         self.conn.commit()
         return cur.rowcount == 1
 
+    @_synchronized
     def status(self) -> dict:
         counts = {row["status"]: row["count"] for row in self.conn.execute(
             "SELECT status,COUNT(*) AS count FROM ghostmind_ideas GROUP BY status"
