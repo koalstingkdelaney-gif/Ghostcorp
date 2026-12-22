@@ -112,7 +112,8 @@ def test_status_does_not_claim_thought_decoding_or_model_execution(tmp_path):
     client, _, _, _ = setup(tmp_path)
     status = client.get("/api/ghostmind/status").json()
     assert status["thought_decoding"] == "NOT_AVAILABLE"
-    assert status["model_execution"] == "NOT_CONNECTED"
+    assert status["model_execution"] == "OPTIONAL_LOCAL_WORKER_ONLY"
+    assert status["model_gateway_default"] == "DISABLED"
     assert status["raw_neural_signal_storage"] is False
     assert status["default_spend_usd"] == 0
 
