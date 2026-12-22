@@ -648,6 +648,6 @@ freshly rerun or independently reverified in this update.
 - Skiv credentials are read only from the backend environment variable `SKIV_API_KEY`; no key is accepted from or returned to browser code.
 - No upload, edit, delete, share, visibility change, publishing, or automatic GHOSTMIND ingestion is enabled.
 - Added unit tests for unconfigured state, invalid credentials, metadata minimization, collection summaries, search timestamp parsing, and query validation.
-- **Verification pending:** no CI run or live Skiv account test has yet been observed for this change.
+- **Verification passed:** backend PR workflow run 831 completed with 484 tests passed, 2 skipped, and 1 warning; Ruff checks passed; backend container build and persistent-data smoke test passed; dependency audit and Meshtastic contract passed. Repository integrity run 117 also passed. These checks validate the code revision, not a production deployment or live Skiv account connection.
 - **Not deployed or connected:** `SKIV_API_KEY` has not been configured in a deployment secret manager. The website panel cannot display the user's actual library until the backend is deployed and the key is configured.
 - Next gate: verify CI, configure the key privately, then test read-only access against the owner's own library. A later phase may add owner-selected transcript ingestion with provenance and retention controls.
