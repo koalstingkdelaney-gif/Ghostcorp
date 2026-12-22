@@ -8,7 +8,8 @@
 - Restricted capture classification to `internal`, and added whitespace-only capture rejection.
 - Private idea listing now reports the underlying queue status and completed worker result where available.
 - Added tests for worker-compatible payload shape, privacy restrictions, blank input rejection and queue-state visibility.
-- **Verification remains pending:** this environment has not run pytest or observed a passing GitHub Actions check. No production deployment or live worker execution is claimed.
+- **Verification passed on the current backend PR revision:** GitHub Actions run 739 passed the full pytest suite, Ruff undefined-name checks, backend container build, persistent-data smoke test, dependency audit and Meshtastic contract checks; repository integrity run 77 also passed. An earlier run found a test assertion using a non-exposed queue payload field; the test was corrected to inspect the persisted queue row, and the later run passed.
+- No production deployment or live worker execution is claimed.
 - Neural decoding, always-on microphone capture, BCI drivers, mobile/Quest UI and code-executing sandbox agents remain unimplemented.
 
 ---
