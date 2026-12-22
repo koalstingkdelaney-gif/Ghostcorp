@@ -66,9 +66,9 @@ From the repository root in an interactive Windows PowerShell 5.1 session:
 
     powershell -ExecutionPolicy Bypass -File .\tools\windows-multiseat\Invoke-GhostCorpMultiseatTestSuite.ps1
 
-The suite runs script/profile validation, compiles the Raw Input probe, captures read-only OS and hardware diagnostics, inventories present keyboards/mice/audio devices/monitors, and runs a timed background Raw Input capture (exercise all four physical devices during that window). It writes a timestamped JSON summary and diagnostics to Desktop\GhostCorp-Multiseat-TestSuite. Add -IncludePerformance for a timed CPU/memory/GPU-engine telemetry sample; supply -ProcessName YourGameProcess to include that process. This is resource telemetry, not an FPS benchmark.
+The suite runs script/profile validation, compiles the Raw Input probe, captures read-only OS and hardware diagnostics, inventories present keyboards/mice/audio devices/monitors, adds a detailed audio-endpoint/GPU-adapter/monitor JSON inventory, and runs a timed background Raw Input capture (exercise all four physical devices during that window). It writes a timestamped JSON summary and diagnostics to Desktop\GhostCorp-Multiseat-TestSuite. Add -IncludePerformance for a timed CPU/memory/GPU-engine telemetry sample; supply -ProcessName YourGameProcess to include that process. This is resource telemetry, not an FPS benchmark.
 
-The suite explicitly reports independent seat isolation, separate Windows sessions, input suppression/redirection, independent audio routing, and per-seat GPU assignment as BLOCKED because those capabilities are not implemented. A PASS from inventory or Raw Input detection must never be interpreted as proof of multiseat isolation.
+The suite still reports independent seat isolation, separate Windows sessions, input suppression/redirection, independent audio routing, and per-seat GPU assignment as BLOCKED because those capabilities are not implemented. The new audio/GPU diagnostic improves inventory only; it does not claim or apply routing. A PASS from inventory or Raw Input detection must never be interpreted as proof of multiseat isolation.
 
 ## Automated virtual validation
 
