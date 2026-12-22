@@ -1,3 +1,18 @@
+# Status — 2026-12-21 (GHOSTMIND worker integration refinement)
+
+## GHOSTMIND worker compatibility and lifecycle visibility
+
+- Corrected dispatch to use the existing worker-approved `research_summary` task type and `researcher` role rather than an unsupported custom task type.
+- Added the required `internal` privacy label, bounded output-token setting and constrained planning prompt expected by the existing worker/local-model gateway.
+- Existing worker policy still prohibits tool execution and code execution; the local gateway is loopback-only, has no cloud fallback, and remains disabled by default.
+- Restricted capture classification to `internal`, and added whitespace-only capture rejection.
+- Private idea listing now reports the underlying queue status and completed worker result where available.
+- Added tests for worker-compatible payload shape, privacy restrictions, blank input rejection and queue-state visibility.
+- **Verification remains pending:** this environment has not run pytest or observed a passing GitHub Actions check. No production deployment or live worker execution is claimed.
+- Neural decoding, always-on microphone capture, BCI drivers, mobile/Quest UI and code-executing sandbox agents remain unimplemented.
+
+---
+
 # Status — 2026-12-21 (GHOSTMIND initial slice)
 
 ## GHOSTMIND thought capture and sandbox dispatch
