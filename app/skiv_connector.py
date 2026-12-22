@@ -110,11 +110,11 @@ class SkivClient:
             word = row[2]
             if not isinstance(word, str) or not word:
                 continue
-            if word == "\\n":
-                if parts and not parts[-1].endswith("\\n"):
-                    parts.append("\\n")
+            if word == "\n":
+                if parts and not parts[-1].endswith("\n"):
+                    parts.append("\n")
             else:
-                if parts and not parts[-1].endswith((" ", "\\n")):
+                if parts and not parts[-1].endswith((" ", "\n")):
                     parts.append(" ")
                 parts.append(word)
         return "".join(parts)[:200000]
