@@ -242,6 +242,8 @@ class ConnectorOps:
             self.conn.commit()
             row = self.conn.execute("SELECT * FROM connector_routine_runs WHERE idempotency_key=?",
                                     (idempotency_key,)).fetchone()
+            if row["routine_id"] != routine_id:
+                raise ValueError("idempotency key is already assigned to another routine")
             return dict(row)
 
     def complete_run(self, run_id: int, status: str, summary: str, evidence: list[str]) -> dict:
@@ -269,6 +271,52 @@ class ConnectorOps:
             self.conn.commit()
             return dict(self.conn.execute("SELECT * FROM connector_routine_runs WHERE run_id=?",
                                           (run_id,)).fetchone())
+
+    def request_approval(self, action_type: str, target: str, summary: str, actor: str) -> dict:
+        if action_type not in {"publish", "send_message", "spend", "payment", "delete",
+                               "permission_change", "production_change", "external_contact"}:
+            raise ValueError("unsupported approval action type")
+        if not target.strip() or not summary.strip():
+            raise ValueError("target and summary are required")
+        with self.lock:
+            cur = self.conn.execute("""INSERT INTO connector_approvals
+                (action_type,target,payload_summary,requested_by,requested_at)
+                VALUES (?,?,?,?,?)""",
+                (action_type, _safe_text(target,240), _safe_text(summary,1000),
+                 _safe_text(actor,120), _now()))
+            approval_id = cur.lastrowid
+            self.conn.execute("""INSERT INTO connector_ops_events
+                (at,actor,event_type,subject,detail) VALUES (?,?,?,?,?)""",
+                (_now(), _safe_text(actor,120), "approval_requested", str(approval_id),
+                 _safe_text(action_type + ": " + target, 500)))
+            self.conn.commit()
+            return dict(self.conn.execute("SELECT * FROM connector_approvals WHERE approval_id=?",
+                                          (approval_id,)).fetchone())
+
+    def decide_approval(self, approval_id: int, decision: str, actor: str, note: str = "") -> dict:
+        if decision not in {"approved", "rejected"}:
+            raise ValueError("decision must be approved or rejected")
+        with self.lock:
+            cur = self.conn.execute("""UPDATE connector_approvals SET status=?,decided_by=?,
+                decided_at=?,decision_note=? WHERE approval_id=? AND status='pending'""",
+                (decision, _safe_text(actor,120), _now(), _safe_text(note,800), approval_id))
+            if cur.rowcount != 1:
+                self.conn.rollback()
+                raise LookupError("pending approval not found or already decided")
+            self.conn.execute("""INSERT INTO connector_ops_events
+                (at,actor,event_type,subject,detail) VALUES (?,?,?,?,?)""",
+                (_now(), _safe_text(actor,120), "approval_" + decision, str(approval_id),
+                 _safe_text(note,500)))
+            self.conn.commit()
+            return dict(self.conn.execute("SELECT * FROM connector_approvals WHERE approval_id=?",
+                                          (approval_id,)).fetchone())
+
+    def approvals(self, limit: int = 100) -> list[dict]:
+        limit = max(1, min(int(limit), 200))
+        with self.lock:
+            rows = self.conn.execute("SELECT * FROM connector_approvals ORDER BY approval_id DESC LIMIT ?",
+                                     (limit,)).fetchall()
+        return [dict(row) for row in rows]
 
     def events(self, limit: int = 100) -> list[dict]:
         limit = max(1, min(int(limit), 200))
@@ -324,6 +372,17 @@ class RoutineCompleteIn(BaseModel):
     evidence: list[str] = Field(default_factory=list, max_length=20)
 
 
+class ApprovalRequestIn(BaseModel):
+    action_type: str = Field(min_length=3, max_length=40)
+    target: str = Field(min_length=1, max_length=240)
+    summary: str = Field(min_length=1, max_length=1000)
+
+
+class ApprovalDecisionIn(BaseModel):
+    decision: str = Field(pattern=r"^(approved|rejected)$")
+    note: str = Field(default="", max_length=800)
+
+
 def build_connector_router(ops: ConnectorOps, require_owner, guard_mutation, actor_for_request):
     router = APIRouter(prefix="/api/connectors", tags=["connectors"])
 
@@ -352,6 +411,32 @@ def build_connector_router(ops: ConnectorOps, require_owner, guard_mutation, act
     @router.get("/events")
     def list_events(limit: int = 100, _=Depends(require_owner)):
         return {"items": ops.events(limit)}
+
+    @router.get("/approvals")
+    def list_approvals(limit: int = 100, _=Depends(require_owner)):
+        return {"items": ops.approvals(limit)}
+
+    @router.post("/approvals")
+    def request_approval(payload: ApprovalRequestIn, request: Request,
+                         _=Depends(require_owner)):
+        guard_mutation()
+        try:
+            return ops.request_approval(payload.action_type, payload.target,
+                                        payload.summary, actor_for_request(request))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.post("/approvals/{approval_id}/decision")
+    def decide_approval(approval_id: int, payload: ApprovalDecisionIn, request: Request,
+                        _=Depends(require_owner)):
+        guard_mutation()
+        try:
+            return ops.decide_approval(approval_id, payload.decision,
+                                       actor_for_request(request), payload.note)
+        except LookupError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @router.post("/{connector_id}/health")
     def record_health(connector_id: str, payload: HealthIn,
