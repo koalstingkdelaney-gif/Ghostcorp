@@ -44,7 +44,7 @@ def test_capability_requires_discovered_repository(tmp_path):
 def test_build_request_requires_allowlisted_repo_and_owner_approval(tmp_path):
     store = ForgeStore(str(tmp_path / "forge.db"))
     store.save_repository(repo(), evaluate_repository(repo()))
-    build_id = store.create_build("sample/project", "python")
+    with pytest.raises(ValueError, match="unsupported build profile"):\n        store.create_build("sample/project", "ruby")\n    build_id = store.create_build("sample/project", "python")
     build = store.builds()[0]
     assert build["id"] == build_id
     assert build["status"] == "AWAITING_OWNER_APPROVAL"
