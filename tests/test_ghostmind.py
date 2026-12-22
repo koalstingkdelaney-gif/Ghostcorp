@@ -84,7 +84,10 @@ def test_dispatch_creates_idempotent_sandbox_queue_task(tmp_path):
     task = runtime.tasks()[0]
     assert task["task_type"] == "research_summary"
     assert task["required_role"] == "researcher"
-    payload = __import__("json").loads(task["payload"])
+    payload_row = runtime.conn.execute(
+        "SELECT payload FROM agent_tasks WHERE task_key=?", (task["task_key"],)
+    ).fetchone()
+    payload = __import__("json").loads(payload_row["payload"])
     assert payload["privacy_class"] == "internal"
     assert "Idea: Research a new business opportunity" in payload["prompt"]
     assert payload["execution_mode"] == "sandbox_only"
