@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $toolDir = Join-Path $root 'tools/windows-multiseat'
-$scripts = @('Get-GhostCorpSeatDiagnostics.ps1','New-GhostCorpSeatProfile.ps1','Start-GhostCorpSeatSetup.ps1','Measure-GhostCorpSeatPerformance.ps1')
+$scripts = @('Get-GhostCorpSeatDiagnostics.ps1','New-GhostCorpSeatProfile.ps1','Start-GhostCorpSeatSetup.ps1','Measure-GhostCorpSeatPerformance.ps1','Test-GhostCorpRawInputDevices.ps1')
 foreach ($name in $scripts) {
     $path = Join-Path $toolDir $name
     $tokens = $null
