@@ -1840,4 +1840,4 @@ from .universal_forge import Forge, build_forge_router
 
 universal_forge = Forge(settings.db_path)
 app.include_router(build_forge_router(universal_forge, require_federation_admin,
-                                      guard_mutation, ai_registry_actor))
+                                      guard_mutation))
