@@ -40,6 +40,14 @@ Run from a Windows desktop PowerShell session:
 
 The Windows Forms UI lists detected displays, keyboards, mice and audio-related PnP devices. It lets the owner draft assignments for two seats, choose GPU preference labels, checks for duplicate monitor/keyboard/mouse assignments, and saves a JSON profile. It is a configuration editor only. GPU preference labels are descriptive hints, not enforced GPU routing.
 
+## Read-only performance telemetry
+
+Capture a resource snapshot during an idle baseline, then repeat during a dual-seat workload. Keep game settings and test scene identical. This collector does not change power plans, process priority, clocks, or device assignments.
+
+    powershell -ExecutionPolicy Bypass -File .\\Measure-GhostCorpSeatPerformance.ps1 -DurationSeconds 300 -IntervalSeconds 2 -ProcessName YourGameProcess
+
+It writes CSV and JSON reports to `Desktop\\GhostCorp-Benchmarks` by default. GPU engine counters are best-effort and may not be exposed by every driver. This is system telemetry, not an FPS benchmark; record average FPS, 1% lows and frame-time percentiles with a dedicated benchmark tool for both baseline and dual-seat runs.
+
 ## Automated virtual validation
 
 The repository now includes `tests/windows-multiseat/Test-GhostCorpMultiseat.ps1` and the GitHub Actions workflow `.github/workflows/multiseat-windows.yml`. On a hosted Windows runner it parses all three PowerShell scripts, accepts a valid two-seat profile, and confirms duplicate keyboard assignment is rejected. This validates script syntax and profile rules only; it does not emulate Windows input routing, multi-session behavior, device drivers, audio routing, GPU scheduling, or game performance. Check the pull request's Actions checks for the actual run result.
