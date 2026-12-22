@@ -92,3 +92,32 @@ def test_search_query_bounds_are_enforced():
         "/api/skiv/search", params={"q": "x"}
     )
     assert response.status_code == 422
+
+
+def test_transcript_is_returned_as_text_without_persisting(monkeypatch):
+    def fake_get(url, **kwargs):
+        assert url == "https://api.skiv.com/api/files/i/speech/abc123"
+        return httpx.Response(200, json=[
+            [0.0, 0.2, "GhostCorp"], [0.2, 0.4, "works"], [0.4, 0.4, "\n"],
+            [0.5, 0.7, "Build"], [0.7, 0.9, "the"], [0.9, 1.1, "world"],
+        ])
+
+    monkeypatch.setattr("app.skiv_connector.httpx.get", fake_get)
+    response = app_for(SkivClient(api_key="test-key")).get(
+        "/api/skiv/videos/abc123/transcript"
+    )
+    assert response.status_code == 200
+    assert response.json() == {
+        "svid": "abc123", "transcript": "GhostCorp works\nBuild the world"
+    }
+
+
+def test_transcript_rejects_untrusted_video_id_before_upstream_request(monkeypatch):
+    def unexpected_get(*args, **kwargs):
+        raise AssertionError("invalid ID must not reach Skiv")
+
+    monkeypatch.setattr("app.skiv_connector.httpx.get", unexpected_get)
+    response = app_for(SkivClient(api_key="test-key")).get(
+        "/api/skiv/videos/../transcript"
+    )
+    assert response.status_code in (404, 422)
