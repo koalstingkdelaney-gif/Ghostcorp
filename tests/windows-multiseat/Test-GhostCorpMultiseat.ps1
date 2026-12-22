@@ -14,13 +14,13 @@ foreach ($name in $scripts) {
     Write-Host ('PASS PowerShell syntax: ' + $name)
 }
 $rawInputSource = Get-Content -LiteralPath (Join-Path $toolDir 'Test-GhostCorpRawInputDevices.ps1') -Raw
-$requiredSeatMap = @('VID_0D62&PID_D96E','VID_03F0&PID_2941','VID_046D&PID_C318','VID_046D&PID_C077','seat-1','seat-2','seatActivity','seatLabel')
+$requiredSeatMap = @('VID_0D62&PID_D96E','VID_03F0&PID_2941','VID_046D&PID_C318','VID_046D&PID_C077','seat-1','seat-2','seatActivity','seatLabel','inputType','header.Type == 0 ? "mouse"','header.Type == 1 ? "keyboard"')
 foreach ($required in $requiredSeatMap) {
     if ($rawInputSource -notlike ('*' + $required + '*')) {
         throw ('Missing logical input-seat mapping element: ' + $required)
     }
 }
-Write-Host 'PASS logical keyboard/mouse seat map contains all four configured hardware IDs'
+Write-Host 'PASS logical keyboard/mouse seat map contains all four configured hardware IDs and Raw Input device-type classification'
 $validator = Join-Path $toolDir 'New-GhostCorpSeatProfile.ps1'
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ('gc-seat-test-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp | Out-Null
