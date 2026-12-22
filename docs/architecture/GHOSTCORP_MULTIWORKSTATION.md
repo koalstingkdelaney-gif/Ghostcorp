@@ -41,6 +41,9 @@ This topology is promising for ordinary secondary-seat work. It does not guarant
 ### 1. Host inventory and compatibility
 Enumerate displays, adapters, physical HID devices, audio endpoints, RAM, CPU, Windows build, USB hub ancestry and PnP IDs. Read-only by default.
 
+### 1a. Physical input identity probe
+Use the Windows Raw Input API to observe which physical HID handle emits keyboard or mouse activity. The diagnostic records only the device name and event count; it does not record key contents or mouse coordinates, suppress input, or redirect events. This verifies the physical device map without claiming per-seat input isolation. A production input broker remains a separate milestone and must use supported, reviewable Windows interfaces.
+
 ### 2. Seat orchestrator
 Maintain explicit Seat 1 / Seat 2 assignments for display, GPU preference, keyboard, mouse, audio endpoints and optional USB hub. Validate assignments before activation. Support dry-run, preview, rollback, recovery hotkey and append-only audit log. Require elevation and explicit confirmation for device/session changes.
 
@@ -72,6 +75,6 @@ Provide restore-point/backup instructions before driver/session changes. Provide
 
 ## Delivery status
 - User-confirmed: separate display outputs work; second monitor is connected to integrated Radeon.
-- Implemented on this branch: read-only hardware diagnostics; JSON draft seat-profile generator; structural validator that detects duplicate monitor/keyboard/mouse assignments; Windows Forms graphical draft seat editor with device lists, GPU preference labels and duplicate-assignment checks; read-only CPU/RAM/GPU-engine telemetry export for baseline comparisons; hosted Windows CI syntax/profile test harness.
+- Implemented on this branch: read-only hardware diagnostics; privacy-preserving Raw Input device activity probe (pending target-PC execution); JSON draft seat-profile generator; structural validator that detects duplicate monitor/keyboard/mouse assignments; Windows Forms graphical draft seat editor with device lists, GPU preference labels and duplicate-assignment checks; read-only CPU/RAM/GPU-engine telemetry export for baseline comparisons; hosted Windows CI syntax/profile test harness.
 - Not implemented: independent input driver, Windows session broker, actual device assignment engine, enforced GPU routing, production installer, activation/rollback.
-- Not verified: PowerShell execution on the target PC, GUI behavior on target Windows build, simultaneous independent seats, game performance, same-account safety.
+- Not verified: Raw Input probe execution on the target PC, PowerShell execution on the target PC, GUI behavior on target Windows build, simultaneous independent seats, game performance, same-account safety.
