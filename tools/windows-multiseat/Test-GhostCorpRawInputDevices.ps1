@@ -131,11 +131,31 @@ $events = @()
 foreach ($entry in $form.Counts.GetEnumerator()) {
     $kind = if ($entry.Key -match 'VID_[0-9A-F]{4}&PID_[0-9A-F]{4}') { $matches[0] } else { 'Unresolved' }
     $class = if ($entry.Key -match 'VID_046D') { 'Logitech USB device' } elseif ($entry.Key -match 'VID_03F0') { 'HP USB device' } elseif ($entry.Key -match 'VID_0D62') { 'VID_0D62 USB device' } else { 'Other or composite HID device' }
-    $events += [pscustomobject]@{ deviceName=$entry.Key; vendorProductId=$kind; observedInputEvents=[int]$entry.Value; likelyDeviceFamily=$class }
+    $seat = if ($kind -eq 'VID_0D62&PID_D96E' -or $kind -eq 'VID_03F0&PID_2941') {
+        [pscustomobject]@{ id='seat-1'; label='Primary gaming'; assignment='configured-device-map' }
+    } elseif ($kind -eq 'VID_046D&PID_C318' -or $kind -eq 'VID_046D&PID_C077') {
+        [pscustomobject]@{ id='seat-2'; label='Secondary workstation'; assignment='configured-device-map' }
+    } else {
+        [pscustomobject]@{ id='unassigned'; label='Unassigned device'; assignment='none' }
+    }
+    $events += [pscustomobject]@{
+        deviceName=$entry.Key
+        vendorProductId=$kind
+        likelyDeviceFamily=$class
+        seatId=$seat.id
+        seatLabel=$seat.label
+        assignmentSource=$seat.assignment
+        observedInputEvents=[int]$entry.Value
+    }
 }
 
+$seatActivity = @(
+    [pscustomobject]@{ seatId='seat-1'; label='Primary gaming'; devicesObserved=@($events | Where-Object seatId -eq 'seat-1').Count; observedInputEvents=[int](($events | Where-Object seatId -eq 'seat-1' | Measure-Object observedInputEvents -Sum).Sum) }
+    [pscustomobject]@{ seatId='seat-2'; label='Secondary workstation'; devicesObserved=@($events | Where-Object seatId -eq 'seat-2').Count; observedInputEvents=[int](($events | Where-Object seatId -eq 'seat-2' | Measure-Object observedInputEvents -Sum).Sum) }
+    [pscustomobject]@{ seatId='unassigned'; label='Unassigned'; devicesObserved=@($events | Where-Object seatId -eq 'unassigned').Count; observedInputEvents=[int](($events | Where-Object seatId -eq 'unassigned' | Measure-Object observedInputEvents -Sum).Sum) }
+)
 $report = [ordered]@{
-    schemaVersion = '1.0'
+    schemaVersion = '1.1'
     product = 'GhostCorp Raw Input Device Probe'
     generatedAt = (Get-Date).ToString('o')
     captureDurationSeconds = $DurationSeconds
@@ -147,7 +167,13 @@ $report = [ordered]@{
         changesDeviceAssignments = $false
     }
     devicesObserved = @($events)
-    note = 'Raw Input activity counts identify which HID device generated events. Background mode uses RIDEV_INPUTSINK to observe activity while another window is foreground; it does not suppress, redirect, or assign input to seats.'
+    seatActivity = $seatActivity
+    seatMapping = [ordered]@{
+        seat1 = @('VID_0D62&PID_D96E','VID_03F0&PID_2941')
+        seat2 = @('VID_046D&PID_C318','VID_046D&PID_C077')
+        source = 'Built-in target-PC mapping; not a Windows device assignment'
+    }
+    note = 'Seat labels are a GhostCorp logical mapping based on configured hardware IDs. Raw Input observes device activity only. It does not route events to another app, suppress input, or isolate Windows sessions.'
 }
 $parent = Split-Path -Parent $OutputPath
 if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
