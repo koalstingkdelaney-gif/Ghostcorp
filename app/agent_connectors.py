@@ -15,7 +15,7 @@ import sqlite3
 import time
 import threading
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote, urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -53,10 +53,9 @@ def _public_https_url(value: str) -> tuple[str, str]:
         raise ValueError("IP-literal hosts are not allowed")
     if parsed.port not in (None, 443):
         raise ValueError("only standard HTTPS port 443 is allowed")
-    if parsed.query or parsed.fragment:
-        raise ValueError("base_url cannot contain a query or fragment")
-    path = parsed.path.rstrip("/")
-    return host, path
+    if parsed.query or parsed.fragment or parsed.path not in {"", "/"}:
+        raise ValueError("base_url must be an HTTPS origin; use allowed_path_prefixes for paths")
+    return host, ""
 
 
 def _resolve_public(host: str) -> None:
@@ -234,8 +233,12 @@ class AgentConnectorHub:
                                 (connection_id,)).fetchone()
         if not row:
             raise LookupError("connection not found")
-        if not path.startswith("/") or path.startswith("//") or ".." in path.split("/"):
+        decoded_path = unquote(path)
+        if (not path.startswith("/") or path.startswith("//") or
+                ".." in decoded_path.split("/") or "?" in path or "#" in path):
             raise ValueError("request path must be a safe absolute path")
+        if len(query) > 30 or sum(len(k) + len(v) for k, v in query.items()) > 4000:
+            raise ValueError("query parameters exceed connector limits")
         allowed = json.loads(row["allowed_paths"])
         if not any(path == prefix or path.startswith(prefix.rstrip("/") + "/") for prefix in allowed):
             raise PermissionError("request path is outside the connection's allowed prefixes")
