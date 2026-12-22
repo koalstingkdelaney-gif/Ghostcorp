@@ -2,7 +2,8 @@
 param(
     [ValidateRange(5,120)]
     [int]$DurationSeconds = 20,
-    [string]$OutputPath = (Join-Path ([Environment]::GetFolderPath('Desktop')) ('GhostCorp-RawInput-Map-{0}.json' -f (Get-Date -Format 'yyyyMMdd-HHmmss')))
+    [string]$OutputPath = (Join-Path ([Environment]::GetFolderPath('Desktop')) ('GhostCorp-RawInput-Map-{0}.json' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))),
+    [switch]$ValidateOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,6 +41,7 @@ public sealed class GhostCorpRawInputForm : Form
     private readonly Label status = new Label();
     private readonly Timer timer = new Timer();
     private readonly int durationSeconds;
+    public string RegistrationError { get; private set; }
     public Dictionary<string, int> Counts { get { return counts; } }
 
     public GhostCorpRawInputForm(int seconds)
@@ -58,8 +60,13 @@ public sealed class GhostCorpRawInputForm : Form
             RAWINPUTDEVICE[] devices = new RAWINPUTDEVICE[2];
             devices[0].UsagePage = 0x01; devices[0].Usage = 0x06; devices[0].Flags = 0; devices[0].Target = Handle;
             devices[1].UsagePage = 0x01; devices[1].Usage = 0x02; devices[1].Flags = 0; devices[1].Target = Handle;
-            if (!RegisterRawInputDevices(devices, (uint)devices.Length, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE))))
-                throw new InvalidOperationException("RegisterRawInputDevices failed: " + Marshal.GetLastWin32Error());
+            if (!RegisterRawInputDevices(devices, (uint)devices.Length, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) {
+                RegistrationError = "RegisterRawInputDevices failed: " + Marshal.GetLastWin32Error();
+                status.Text = RegistrationError;
+                timer.Interval = 1500;
+                timer.Start();
+                return;
+            }
             timer.Start();
         };
     }
@@ -108,9 +115,14 @@ public sealed class GhostCorpRawInputForm : Form
 if (-not ('GhostCorpRawInputForm' -as [type])) {
     Add-Type -TypeDefinition $source -ReferencedAssemblies @('System.Windows.Forms','System.Drawing')
 }
+if ($ValidateOnly) {
+    Write-Host 'PASS Raw Input probe C# source compiled successfully.'
+    exit 0
+}
 
 $form = [GhostCorpRawInputForm]::new($DurationSeconds)
 [void]$form.ShowDialog()
+if ($form.RegistrationError) { throw $form.RegistrationError }
 
 $events = @()
 foreach ($entry in $form.Counts.GetEnumerator()) {
