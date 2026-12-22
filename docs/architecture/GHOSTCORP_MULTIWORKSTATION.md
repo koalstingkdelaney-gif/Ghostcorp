@@ -72,6 +72,6 @@ Provide restore-point/backup instructions before driver/session changes. Provide
 
 ## Delivery status
 - User-confirmed: separate display outputs work; second monitor is connected to integrated Radeon.
-- Implemented on this branch: read-only hardware diagnostics; JSON draft seat-profile generator; structural validator that detects duplicate monitor/keyboard/mouse assignments; Windows Forms graphical draft seat editor with device lists, GPU preference labels and duplicate-assignment checks.
+- Implemented on this branch: read-only hardware diagnostics; JSON draft seat-profile generator; structural validator that detects duplicate monitor/keyboard/mouse assignments; Windows Forms graphical draft seat editor with device lists, GPU preference labels and duplicate-assignment checks; read-only CPU/RAM/GPU-engine telemetry export for baseline comparisons; hosted Windows CI syntax/profile test harness.
 - Not implemented: independent input driver, Windows session broker, actual device assignment engine, enforced GPU routing, production installer, activation/rollback.
 - Not verified: PowerShell execution on the target PC, GUI behavior on target Windows build, simultaneous independent seats, game performance, same-account safety.
