@@ -450,7 +450,7 @@ def build_connector_router(ops: ConnectorOps, require_owner, guard_mutation, act
 
     @router.post("/routines/{routine_id}/runs")
     def create_run(routine_id: str, payload: RoutineRunIn,
-                   _=Depends(require_owner), request=Depends()):
+                   request: Request, _=Depends(require_owner)):
         guard_mutation()
         try:
             return ops.create_run(routine_id, payload.idempotency_key, actor_for_request(request))
