@@ -105,8 +105,8 @@ ROUTINE_CATALOG = [
 ]
 
 SECRET_PATTERNS = [
-    re.compile(r"(?i)(authorization\\s*[:=]\\s*bearer\\s+)\\S+"),
-    re.compile(r"(?i)(access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|cookie)(\\s*[:=]\\s*)[^\\s,;]+"),
+    re.compile(r"(?i)(authorization\s*[:=]\s*bearer\s+)\S+"),
+    re.compile(r"(?i)(access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|cookie)(\s*[:=]\s*)[^\s,;]+"),
 ]
 
 
@@ -117,7 +117,7 @@ def _now() -> str:
 def _safe_text(value: str, limit: int = 1200) -> str:
     text = str(value or "")[:limit]
     for pattern in SECRET_PATTERNS:
-        text = pattern.sub(r"\\1[REDACTED]", text)
+        text = pattern.sub(r"\1[REDACTED]", text)
     return text
 
 
