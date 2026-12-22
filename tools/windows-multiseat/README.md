@@ -60,6 +60,16 @@ Capture a resource snapshot during an idle baseline, then repeat during a dual-s
 
 It writes CSV and JSON reports to `Desktop\\GhostCorp-Benchmarks` by default. GPU engine counters are best-effort and may not be exposed by every driver. This is system telemetry, not an FPS benchmark; record average FPS, 1% lows and frame-time percentiles with a dedicated benchmark tool for both baseline and dual-seat runs.
 
+## Run the complete safe test suite on the target PC
+
+From the repository root in an interactive Windows PowerShell 5.1 session:
+
+    powershell -ExecutionPolicy Bypass -File .\tools\windows-multiseat\Invoke-GhostCorpMultiseatTestSuite.ps1
+
+The suite runs script/profile validation, compiles the Raw Input probe, captures read-only OS and hardware diagnostics, inventories present keyboards/mice/audio devices/monitors, and runs a timed background Raw Input capture (exercise all four physical devices during that window). It writes a timestamped JSON summary and diagnostics to Desktop\GhostCorp-Multiseat-TestSuite. Add -IncludePerformance for a timed CPU/memory/GPU-engine telemetry sample; supply -ProcessName YourGameProcess to include that process. This is resource telemetry, not an FPS benchmark.
+
+The suite explicitly reports independent seat isolation, separate Windows sessions, input suppression/redirection, independent audio routing, and per-seat GPU assignment as BLOCKED because those capabilities are not implemented. A PASS from inventory or Raw Input detection must never be interpreted as proof of multiseat isolation.
+
 ## Automated virtual validation
 
 The repository includes `tests/windows-multiseat/Test-GhostCorpMultiseat.ps1` and `.github/workflows/multiseat-windows.yml`. The hosted Windows workflow parses the PowerShell scripts, tests valid and duplicate-device profile validation, and compiles the embedded C# Raw Input form using `-ValidateOnly`. It does not open the capture window or test physical keyboards/mice, input routing, multi-session behavior, drivers, audio routing, GPU scheduling, or game performance. This validates script syntax and profile rules only; it does not emulate Windows input routing, multi-session behavior, device drivers, audio routing, GPU scheduling, or game performance. Check the pull request's Actions checks for the actual run result.
