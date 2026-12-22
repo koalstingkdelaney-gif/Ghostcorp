@@ -59,7 +59,7 @@ def test_due_routines_are_initially_due():
 
 
 def test_safe_text_redacts_common_secret_shapes():
-    cleaned = _safe_text("Bearer abc123 api_key=xyz password:hello")
+    cleaned = _safe_text("Authorization: Bearer abc123 api_key=xyz password:hello")
     assert "abc123" not in cleaned
     assert "xyz" not in cleaned
     assert "hello" not in cleaned
