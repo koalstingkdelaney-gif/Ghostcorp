@@ -4,7 +4,7 @@ This folder is the Windows-side companion area for GhostCorp multiseat.
 
 ## Current scope
 
-The safe milestones are read-only inventory and draft seat-profile authoring. These tools do not install drivers, alter BIOS/registry, create accounts, reassign devices, or claim independent Windows sessions.
+The safe milestones are read-only inventory, draft seat-profile authoring, and a Windows graphical draft setup UI. These tools do not install drivers, alter BIOS/registry, create accounts, reassign devices, or claim independent Windows sessions.
 
 Target hardware reported: Ryzen 5 5600G integrated Radeon, RX 6600 XT, 32 GB RAM, HP Erica8 / 89D8 motherboard. Main monitor is on RX 6600 XT; second monitor is on motherboard output and confirmed as integrated Radeon.
 
@@ -20,29 +20,30 @@ A local Windows account is not a Microsoft account and does not require email re
 
 ## Run diagnostics
 
-Open PowerShell in this folder and run:
-
     powershell -ExecutionPolicy Bypass -File .\Get-GhostCorpSeatDiagnostics.ps1
 
 The script is read-only and writes a timestamped report to the Desktop.
 
-## Create a draft seat profile
-
-Run:
+## Create a draft profile from PowerShell
 
     powershell -ExecutionPolicy Bypass -File .\New-GhostCorpSeatProfile.ps1
 
-The script inventories monitors, GPUs, keyboards, mice and audio-related PnP devices, then writes a JSON draft to the Desktop. Edit the empty device IDs in the JSON using exact IDs from `availableDevices`.
-
-Validate an edited profile:
+This inventories devices and writes a JSON draft. Validate it with:
 
     powershell -ExecutionPolicy Bypass -File .\New-GhostCorpSeatProfile.ps1 -ValidateConfigPath .\my-seat-profile.json
 
-Validation checks the profile version, two-seat structure, supported session-mode labels and duplicate monitor/keyboard/mouse assignments. It does not apply the profile or prove that Windows can isolate those devices.
+## Graphical draft setup
+
+Run from a Windows desktop PowerShell session:
+
+    powershell -ExecutionPolicy Bypass -File .\Start-GhostCorpSeatSetup.ps1
+
+The Windows Forms UI lists detected displays, keyboards, mice and audio-related PnP devices. It lets the owner draft assignments for two seats, choose GPU preference labels, checks for duplicate monitor/keyboard/mouse assignments, and saves a JSON profile. It is a configuration editor only. GPU preference labels are descriptive hints, not enforced GPU routing.
 
 ## Current limitations
 
-- The profile is a configuration contract and preview only.
-- Keyboard/mouse reassignment, independent Windows sessions, USB/audio routing, signed drivers, activation/rollback and a production UI are not implemented.
+- The GUI and profile tools are draft/configuration tools only.
+- Keyboard/mouse reassignment, independent Windows sessions, USB/audio routing, signed drivers, activation/rollback and a production installer are not implemented.
 - Same-account mode is explicitly non-isolated.
+- PowerShell scripts have not yet been executed on the target PC; target-machine testing is required.
 - Do not install unsigned drivers or change Secure Boot, Memory Integrity, BIOS, registry or power limits for this prototype.
