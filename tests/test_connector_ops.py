@@ -34,8 +34,8 @@ def test_routine_runs_are_idempotent_and_completion_is_one_way():
     duplicate = ops.create_run("infra_health_15m", "infra-run-0001", "owner:test")
     assert first["run_id"] == duplicate["run_id"]
     assert first["status"] == "planned"
-    completed = ops.complete_run(first["run_id"], "succeeded", "All checks passed", ["ci://run/123"])
-    assert completed["status"] == "succeeded"
+    completed = ops.complete_run(first["run_id"], "succeeded", "All checks passed", ["ci://run/123"], "owner:operator")
+    assert completed["status"] == "succeeded"\n    assert ops.events()[0]["actor"] == "owner:operator"
     with pytest.raises(LookupError):
         ops.complete_run(first["run_id"], "failed", "late conflicting result", [])
     routine = next(x for x in ops.routines() if x["routine_id"] == "infra_health_15m")
