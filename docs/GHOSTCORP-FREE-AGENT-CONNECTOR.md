@@ -66,7 +66,7 @@ Then grant a provisioned machine agent `["read"]`. The provider token itself mus
 - Provider hosts and paths are selected by the owner, not by the agent.
 - OAuth refresh, provider-specific signing, MCP protocol transport and interactive browser automation are not implemented in this first milestone.
 - Do not point this gateway at private networks, local services, metadata endpoints, or arbitrary user-supplied URLs.
-- The hostname's DNS records are checked before requests, but production deployment should still use an outbound egress proxy/firewall with DNS/IP pinning to eliminate DNS-rebinding/TOCTOU risk.
+- Outbound requests fail closed unless a transport is explicitly injected. A normal HTTP client following a separate DNS preflight is not safe because DNS can change between validation and connection. Production network access remains blocked until a reviewed transport pins the validated IP to the actual TLS connection or an enforced egress proxy provides equivalent DNS/IP pinning.
 - Sensitive operations remain behind the existing approval ledger and are not executed by this gateway.
 
 ## Next milestones
@@ -80,4 +80,4 @@ Then grant a provisioned machine agent `["read"]`. The provider token itself mus
 
 ## Verification
 
-Focused tests cover grant enforcement, secret injection without disclosure, path boundaries, grant revocation and HTTPS origin validation. CI and live provider tests are still pending. No production deployment or persistent hosted worker is claimed.
+Focused tests cover grant enforcement, secret injection without disclosure, path boundaries, grant revocation, HTTPS origin validation and fail-closed behavior when no pinned outbound transport is configured. CI and live provider tests are still pending. No production deployment or persistent hosted worker is claimed.
