@@ -8,7 +8,7 @@
 2. **License/security evaluator:** records SPDX metadata, archive/disabled state, last-push age and review flags. This is preliminary triage, not legal advice, dependency scanning, malware analysis, or a security certification. License compatibility still needs human review.
 3. **Capability registry:** owner-only records connect a named capability and evidence description to a discovered repository.
 4. **Isolated build/test engine:** build requests begin as `AWAITING_OWNER_APPROVAL`. After approval, source is cloned without submodules and fixed Python/Node test commands run in a preinstalled Docker image with no network, read-only source mount, read-only root, dropped capabilities, no-new-privileges, CPU/memory/PID limits, and a timeout. Docker images are never pulled automatically. This is defense in depth, not a perfect sandbox; use disposable hosts and review source before approval.
-5. **Owner dashboard API:** `GET /api/forge/dashboard` and `GET /api/forge/status` expose bounded repository, capability and build summaries behind the existing owner gate.
+5. **Owner dashboard:** `GET /api/forge/ui` serves a small owner-only browser dashboard; `GET /api/forge/dashboard` and `GET /api/forge/status` expose bounded repository, capability and build summaries behind the existing owner gate.
 
 ## API
 
