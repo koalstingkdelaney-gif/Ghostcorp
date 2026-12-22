@@ -6,6 +6,7 @@ uploads, edits, deletes, shares, or changes visibility of Skiv assets.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 import httpx
@@ -98,6 +99,26 @@ class SkivClient:
             })
         return items
 
+    def transcript(self, video_id: str) -> str:
+        data = self._get("/api/files/i/speech/" + video_id)
+        if not isinstance(data, list):
+            raise SkivUnavailable
+        parts = []
+        for row in data[:50000]:
+            if not isinstance(row, (list, tuple)) or len(row) < 3:
+                continue
+            word = row[2]
+            if not isinstance(word, str) or not word:
+                continue
+            if word == "\\n":
+                if parts and not parts[-1].endswith("\\n"):
+                    parts.append("\\n")
+            else:
+                if parts and not parts[-1].endswith((" ", "\\n")):
+                    parts.append(" ")
+                parts.append(word)
+        return "".join(parts)[:200000]
+
     def search(self, query: str) -> list[dict]:
         data = self._get("/api/search", {"q": query})
         if not isinstance(data, list):
@@ -136,7 +157,7 @@ def build_skiv_router(require_admin, client: SkivClient | None = None):
             "previous_name": "muse.ai",
             "configured": skiv.configured,
             "mode": "read_only",
-            "capabilities": ["list_videos", "list_collections", "search_owned_videos"] if skiv.configured else [],
+            "capabilities": ["list_videos", "list_collections", "search_owned_videos", "read_transcript"] if skiv.configured else [],
             "writes_enabled": False,
         }
 
@@ -151,6 +172,15 @@ def build_skiv_router(require_admin, client: SkivClient | None = None):
     def collections():
         try:
             return {"items": skiv.collections()}
+        except (SkivNotConfigured, SkivUnauthorized, SkivUnavailable) as exc:
+            raise translate_error(exc) from exc
+
+    @router.get("/videos/{svid}/transcript", dependencies=[Depends(require_admin)])
+    def transcript(svid: str):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", svid):
+            raise HTTPException(422, "invalid Skiv video ID")
+        try:
+            return {"svid": svid, "transcript": skiv.transcript(svid)}
         except (SkivNotConfigured, SkivUnauthorized, SkivUnavailable) as exc:
             raise translate_error(exc) from exc
 
