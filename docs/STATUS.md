@@ -1,3 +1,20 @@
+# Status — 2026-12-21 (GHOSTMIND initial slice)
+
+## GHOSTMIND thought capture and sandbox dispatch
+
+- Added `app/ghostmind.py` with owner-authenticated endpoints under `/api/ghostmind`.
+- Added explicit-consent capture for text, voice transcripts and already-decoded neural-event metadata.
+- Persisted ideas in the existing GhostCorp SQLite database; no separate replacement service or database was introduced.
+- Added lightweight intent classification and dispatch into the existing division-scoped `AgentRuntime` queue.
+- Dispatch payloads carry sandbox-only intent and approval requirements. This flag is not a host/container isolation boundary.
+- Added `tests/test_ghostmind.py` and `docs/GHOSTMIND.md`.
+- Work is isolated in draft PR #92: https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/92
+- **Tests and CI have not yet been verified.** No deployment, model execution, live worker, mobile capture UI, microphone listener, EEG integration, or Quest integration is claimed.
+- Arbitrary thought decoding is not available. Neural events are metadata supplied by a future separately tested BCI adapter; raw EEG is not stored by this API.
+- Next gates: verify CI, add owner-facing web/mobile capture, enforce the existing sandbox in the worker, connect the local-only model gateway with explicit approval, and evaluate EEG hardware/SDKs.
+
+---
+
 # Status — 2026-12-21 (Muse connector update)
 
 ## Muse custom connector bridge
