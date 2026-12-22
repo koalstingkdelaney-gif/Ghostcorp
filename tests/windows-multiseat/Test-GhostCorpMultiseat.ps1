@@ -13,6 +13,15 @@ foreach ($name in $scripts) {
     }
     Write-Host ('PASS PowerShell syntax: ' + $name)
 }
+$setupSource = Get-Content -LiteralPath (Join-Path $toolDir 'Start-GhostCorpSeatSetup.ps1') -Raw
+foreach ($required in @("Class='AudioEndpoint'","displayNumber=$s.DisplayNumber",'audioEndpoints=$audioEndpoints','mediaControllers=$mediaControllers')) {
+    if ($setupSource -notlike ('*' + $required + '*')) { throw ('Setup editor is missing inventory/profile field: ' + $required) }
+}
+$profileSource = Get-Content -LiteralPath (Join-Path $toolDir 'New-GhostCorpSeatProfile.ps1') -Raw
+if ($profileSource -notlike '*audioEndpoints = @(Get-GcPnpInventory -Classes @(''AudioEndpoint''))*') {
+    throw 'Profile generator must inventory Windows audio endpoints separately from media controllers.'
+}
+Write-Host 'PASS setup editor stores display order and distinguishes audio endpoints from media controllers'
 $rawInputSource = Get-Content -LiteralPath (Join-Path $toolDir 'Test-GhostCorpRawInputDevices.ps1') -Raw
 $requiredSeatMap = @('VID_0D62&PID_D96E','VID_03F0&PID_2941','VID_046D&PID_C318','VID_046D&PID_C077','seat-1','seat-2','seatActivity','seatLabel','inputType','header.Type == 0 ? "mouse"','header.Type == 1 ? "keyboard"')
 foreach ($required in $requiredSeatMap) {
