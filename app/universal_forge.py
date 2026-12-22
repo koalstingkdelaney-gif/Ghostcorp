@@ -16,7 +16,8 @@ import time
 from pathlib import Path
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query\nfrom fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 SPDX_ALLOWLIST = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "0BSD", "MPL-2.0"}
