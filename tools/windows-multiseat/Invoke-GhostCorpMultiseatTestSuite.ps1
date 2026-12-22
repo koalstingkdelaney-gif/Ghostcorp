@@ -22,13 +22,13 @@ function Add-Result([string]$n,[string]$s,[string]$d){
  $c=if($s -eq 'PASS'){'Green'}elseif($s -eq 'BLOCKED'){'Yellow'}else{'Red'}
  Write-Host ("{0}: {1} - {2}" -f $s,$n,$d) -ForegroundColor $c
 }
-function Run-Child([string]$name,[string]$file,[string[]]$args){
+function Run-Child([string]$name,[string]$file,[string[]]$childArgs){
  $exe=Join-Path $PSHOME 'powershell.exe'
- $all=@('-NoProfile','-ExecutionPolicy','Bypass','-File',('"{0}"' -f $file))
- foreach($a in $args){if($a -match '\s'){$all+=('"{0}"' -f $a)}else{$all+=$a}}
- $p=Start-Process -FilePath $exe -ArgumentList ($all -join ' ') -Wait -PassThru -NoNewWindow
- if($p.ExitCode -eq 0){Add-Result $name 'PASS' 'Exit code 0.'}else{Add-Result $name 'FAIL' ("Exit code "+$p.ExitCode)}
- return $p.ExitCode
+ $invokeArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$file)+$childArgs
+ & $exe @invokeArgs
+ $childExitCode=$LASTEXITCODE
+ if($childExitCode -eq 0){Add-Result $name 'PASS' 'Exit code 0.'}else{Add-Result $name 'FAIL' ("Exit code "+$childExitCode)}
+ return $childExitCode
 }
 Write-Host 'GhostCorp Windows Multiseat Safe Test Suite' -ForegroundColor Cyan
 Write-Host 'Read-only. No drivers, registry, BIOS, accounts, power plans, or device assignments are changed.'
@@ -68,7 +68,7 @@ Add-Result 'Input suppression or redirection' 'BLOCKED' 'Not implemented; Raw In
 Add-Result 'Independent audio routing' 'BLOCKED' 'Inventory only; per-seat audio routing is not implemented.'
 Add-Result 'Per-seat GPU assignment' 'BLOCKED' 'GPU profile values are hints, not enforced routing.'
 $report=Join-Path $OutputDirectory ("TestSuite-{0}.json" -f $stamp)
-$summary=[ordered]@{schemaVersion='1.0';product='GhostCorp Windows Multiseat Safe Test Suite';generatedAt=(Get-Date).ToString('o');machine=$env:COMPUTERNAME;powershellVersion=$PSVersionTable.PSVersion.ToString();result=if($failed){'FAIL'}else{'PASS_WITH_BLOCKED_CAPABILITIES'};passed=@($results|Where-Object status -eq 'PASS').Count;failed=@($results|Where-Object status -eq 'FAIL').Count;blocked=@($results|Where-Object status -eq 'BLOCKED').Count;tests=@($results);notProofOfIndependentMultiseat=$true}
+$summary=[ordered]@{schemaVersion='1.0';product='GhostCorp Windows Multiseat Safe Test Suite';generatedAt=(Get-Date).ToString('o');machine=$env:COMPUTERNAME;powershellVersion=$PSVersionTable.PSVersion.ToString();result=if($failed){'FAIL'}else{'PASS_WITH_BLOCKED_CAPABILITIES'};passed=@($results.ToArray()|Where-Object status -eq 'PASS').Count;failed=@($results.ToArray()|Where-Object status -eq 'FAIL').Count;blocked=@($results.ToArray()|Where-Object status -eq 'BLOCKED').Count;tests=@($results.ToArray());notProofOfIndependentMultiseat=$true}
 $summary|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $report -Encoding UTF8
 Write-Host ("Suite: {0} | PASS {1} | FAIL {2} | BLOCKED {3}" -f $summary.result,$summary.passed,$summary.failed,$summary.blocked)
 Write-Host ("JSON report: "+$report) -ForegroundColor Cyan
