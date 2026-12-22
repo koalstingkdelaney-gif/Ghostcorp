@@ -7,7 +7,7 @@ Muse.ai was renamed to **Skiv** in March 2026. Existing account content, collect
 The first integration is intentionally read-only and owner-only:
 
 - Read the owner's video metadata and collection names from the Skiv API.
-- Search the owner's library for speech, on-screen text, objects, actions, sounds, titles, and descriptions.
+- Search the owner's library for speech, on-screen text, objects, actions, sounds, titles, and descriptions.\n- Load a selected video's speech transcript on demand for owner review; transcripts are returned to the browser only and are not persisted.
 - Display matching video IDs and timestamps in the existing GhostCorp Action Center.
 - Keep the Skiv API key in the backend deployment secret manager as \`SKIV_API_KEY\`.
 - Authenticate all GhostCorp endpoints with the existing owner-admin gate.
@@ -31,7 +31,7 @@ If the backend is not deployed or the secret is absent, the panel reports that t
 - The API key has not been supplied or configured in the deployment environment.
 - The connector has not been tested against the owner's live Skiv account.
 - This branch change does not deploy the backend or website.
-- Search returns matching video IDs and timestamp offsets. It does not copy the full video or transcript into GhostCorp memory.
+- Search returns matching video IDs and timestamp offsets. Transcript retrieval is on-demand and read-only; the text is not saved in GhostCorp memory.
 - GHOSTMIND ingestion of selected transcripts, citations, and owner-approved video notes is a later phase requiring an explicit review/retention workflow.
 - The existing \`/api/muse\` custom-connector bridge is separate and remains unchanged. It is for a Muse custom connector to queue bounded GhostCorp research; this Skiv adapter reads the video-hosting library.
 
