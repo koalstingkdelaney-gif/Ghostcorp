@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -132,3 +134,14 @@ def test_blank_and_public_capture_are_rejected(tmp_path):
         "privacy_class": "public", "consent_to_store": True,
     })
     assert public.status_code == 422
+
+
+def test_concurrent_idea_capture_serializes_shared_sqlite_connection(tmp_path):
+    store = GhostMindStore(str(tmp_path / "concurrent.db"))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        items = list(pool.map(
+            lambda i: store.capture("text", f"idea {i}", "internal"),
+            range(24),
+        ))
+    assert len({item["id"] for item in items}) == 24
+    assert len(store.list(100)) == 24
