@@ -13,6 +13,7 @@ import re
 import socket
 import sqlite3
 import time
+import threading
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -24,6 +25,13 @@ _ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$")
 _ENV = re.compile(r"^[A-Z][A-Z0-9_]{2,100}$")
 _HEADER = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 MAX_RESPONSE_BYTES = 256 * 1024
+
+
+def _synchronized(method):
+    def wrapped(self, *args, **kwargs):
+        with self.lock:
+            return method(self, *args, **kwargs)
+    return wrapped
 
 
 def _now() -> str:
@@ -89,6 +97,7 @@ class AgentConnectorHub:
     def __init__(self, db_path: str, transport=None):
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
         self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA busy_timeout=30000")
@@ -121,6 +130,7 @@ class AgentConnectorHub:
         """)
         self.conn.commit()
 
+    @_synchronized
     def create_connection(self, data: dict) -> dict:
         connection_id = data["connection_id"]
         if not _ID.fullmatch(connection_id):
@@ -154,6 +164,7 @@ class AgentConnectorHub:
         self.conn.commit()
         return self.connection(connection_id)
 
+    @_synchronized
     def connection(self, connection_id: str) -> dict | None:
         row = self.conn.execute("SELECT * FROM agent_connections WHERE connection_id=?",
                                 (connection_id,)).fetchone()
@@ -165,10 +176,12 @@ class AgentConnectorHub:
         item.pop("auth_prefix", None)
         return item
 
+    @_synchronized
     def connections(self) -> list[dict]:
         rows = self.conn.execute("SELECT connection_id FROM agent_connections ORDER BY provider").fetchall()
         return [self.connection(row["connection_id"]) for row in rows]
 
+    @_synchronized
     def grant(self, machine_id: str, connection_id: str, capabilities: list[str], actor: str) -> dict:
         if set(capabilities) - {"read"} or "read" not in capabilities:
             raise ValueError("only the read capability is currently supported")
@@ -184,12 +197,14 @@ class AgentConnectorHub:
         return {"machine_id": machine_id, "connection_id": connection_id,
                 "capabilities": sorted(set(capabilities)), "granted_by": actor}
 
+    @_synchronized
     def revoke(self, machine_id: str, connection_id: str) -> bool:
         cur = self.conn.execute("DELETE FROM agent_connection_grants WHERE machine_id=? AND connection_id=?",
                                 (machine_id, connection_id))
         self.conn.commit()
         return cur.rowcount == 1
 
+    @_synchronized
     def grants(self, machine_id: str) -> list[dict]:
         rows = self.conn.execute("""SELECT c.connection_id,c.provider,c.base_url,c.allowed_paths,
           c.description,g.capabilities FROM agent_connection_grants g
@@ -200,6 +215,7 @@ class AgentConnectorHub:
                  "description":r["description"],"capabilities":json.loads(r["capabilities"])}
                 for r in rows]
 
+    @_synchronized
     def _event(self, machine_id: str, connection_id: str, path: str, outcome: str, detail: str = ""):
         self.conn.execute("""INSERT INTO agent_connector_events
           (at,machine_id,connection_id,event_type,path,outcome,detail)
@@ -207,6 +223,7 @@ class AgentConnectorHub:
           (_now(), machine_id, connection_id, "api_read", path[:500], outcome, detail[:300]))
         self.conn.commit()
 
+    @_synchronized
     def read(self, machine: dict, connection_id: str, path: str, query: dict[str, str]) -> dict:
         grant = self.conn.execute("""SELECT capabilities FROM agent_connection_grants
           WHERE machine_id=? AND connection_id=?""",
