@@ -105,8 +105,8 @@ ROUTINE_CATALOG = [
 ]
 
 SECRET_PATTERNS = [
-    re.compile(r"(?i)(authorization\\s*[:=]\\s*bearer\\s+)\\S+"),
-    re.compile(r"(?i)(access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|cookie)(\\s*[:=]\\s*)[^\\s,;]+"),
+    re.compile(r"(?i)(authorization\s*[:=]\s*bearer\s+)\S+"),
+    re.compile(r"(?i)(access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|cookie)(\s*[:=]\s*)[^\s,;]+"),
 ]
 
 
@@ -117,7 +117,7 @@ def _now() -> str:
 def _safe_text(value: str, limit: int = 1200) -> str:
     text = str(value or "")[:limit]
     for pattern in SECRET_PATTERNS:
-        text = pattern.sub(r"\\1[REDACTED]", text)
+        text = pattern.sub(r"\1[REDACTED]", text)
     return text
 
 
@@ -224,7 +224,7 @@ class ConnectorOps:
                                           (connector_id,)).fetchone())
 
     def create_run(self, routine_id: str, idempotency_key: str, actor: str) -> dict:
-        if not idempotency_key or len(idempotency_key) > 160:
+        if len(idempotency_key) < 8 or len(idempotency_key) > 160:
             raise ValueError("a bounded idempotency key is required")
         with self.lock:
             routine = self.conn.execute("SELECT * FROM connector_routines WHERE routine_id=? AND enabled=1",
@@ -246,7 +246,7 @@ class ConnectorOps:
                 raise ValueError("idempotency key is already assigned to another routine")
             return dict(row)
 
-    def complete_run(self, run_id: int, status: str, summary: str, evidence: list[str]) -> dict:
+    def complete_run(self, run_id: int, status: str, summary: str, evidence: list[str], actor: str = "routine_worker") -> dict:
         if status not in {"succeeded", "partial", "failed", "blocked"}:
             raise ValueError("unsupported run status")
         if len(evidence) > 20:
@@ -266,7 +266,7 @@ class ConnectorOps:
                               (now, now, row["routine_id"]))
             self.conn.execute("""INSERT INTO connector_ops_events
                 (at,actor,event_type,subject,detail) VALUES (?,?,?,?,?)""",
-                (now, "routine_worker", "routine_run_completed", str(run_id),
+                (now, _safe_text(actor, 120), "routine_run_completed", str(run_id),
                  _safe_text(status + ": " + summary, 800)))
             self.conn.commit()
             return dict(self.conn.execute("SELECT * FROM connector_routine_runs WHERE run_id=?",
@@ -460,11 +460,12 @@ def build_connector_router(ops: ConnectorOps, require_owner, guard_mutation, act
             raise HTTPException(422, str(exc)) from exc
 
     @router.post("/runs/{run_id}/complete")
-    def complete_run(run_id: int, payload: RoutineCompleteIn,
+    def complete_run(run_id: int, payload: RoutineCompleteIn, request: Request,
                      _=Depends(require_owner)):
         guard_mutation()
         try:
-            return ops.complete_run(run_id, payload.status, payload.summary, payload.evidence)
+            return ops.complete_run(run_id, payload.status, payload.summary, payload.evidence,
+                                    actor_for_request(request))
         except LookupError as exc:
             raise HTTPException(409, str(exc)) from exc
         except ValueError as exc:
