@@ -37,6 +37,10 @@ if(Run-Child 'Syntax and seat-profile validation' $tests @()){$failed=$true}
 if(Run-Child 'Raw Input C# compile validation' $probe @('-ValidateOnly')){$failed=$true}
 $diagPath=Join-Path $OutputDirectory ("Diagnostics-{0}.txt" -f $stamp)
 if(Run-Child 'OS and hardware diagnostics' $diag @('-OutputPath',$diagPath)){$failed=$true}
+$audioGpuPath=Join-Path $OutputDirectory ("Audio-GPU-{0}.json" -f $stamp)
+$audioGpu=Join-Path $PSScriptRoot 'Get-GhostCorpAudioGpuDiagnostics.ps1'
+if(Run-Child 'Audio endpoint and GPU inventory' $audioGpu @('-OutputPath',$audioGpuPath)){$failed=$true}
+if(Test-Path -LiteralPath $audioGpuPath){Add-Result 'Audio/GPU inventory report' 'PASS' $audioGpuPath}else{Add-Result 'Audio/GPU inventory report' 'FAIL' 'Report missing.';$failed=$true}
 if(Test-Path -LiteralPath $diagPath){Add-Result 'Diagnostics report file' 'PASS' $diagPath}else{Add-Result 'Diagnostics report file' 'FAIL' 'Report missing.';$failed=$true}
 try{
  $pnp=@(Get-PnpDevice -PresentOnly -ErrorAction Stop)
