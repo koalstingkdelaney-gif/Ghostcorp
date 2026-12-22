@@ -28,4 +28,7 @@ jobs:
           persist-credentials: false
       - name: Parse scripts and test profile validation
         shell: powershell
-        run: .\tests\windows-multiseat\Test-GhostCorpMultiseat.ps1
+        run: .\\tests\\windows-multiseat\\Test-GhostCorpMultiseat.ps1
+      - name: Compile Raw Input probe without opening capture window
+        shell: powershell
+        run: .\\tools\\windows-multiseat\\Test-GhostCorpRawInputDevices.ps1 -ValidateOnly
