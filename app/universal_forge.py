@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query\nfrom fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 SPDX_ALLOWLIST = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "0BSD", "MPL-2.0"}
@@ -234,6 +234,36 @@ class BuildIn(BaseModel):
 
 def build_forge_router(forge: Forge, require_admin, guard_mutation):
     router = APIRouter(prefix="/api/forge", tags=["universal-forge"])
+
+    @router.get("/ui", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
+    def owner_dashboard_ui():
+        return HTMLResponse("""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GhostCorp Universal Forge</title><style>
+:root{color-scheme:dark;font:15px system-ui;background:#090d12;color:#e8f0f6}
+body{margin:0;padding:24px;max-width:1100px;margin-inline:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:25px;margin:0}p,small{color:#9aabb9}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:22px 0}
+article{background:#121a22;border:1px solid #273441;border-radius:12px;padding:16px}
+strong{font-size:25px;display:block;margin-top:8px}
+section{margin:22px 0}h2{font-size:17px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#c7d6e2}
+button{background:#183b3a;color:#eafffb;border:1px solid #31716c;border-radius:8px;padding:9px 14px}
+</style></head><body><header><div><h1>GhostCorp Universal Forge</h1><p>Owner-only repository intelligence and capability operations</p></div><button id="refresh">Refresh</button></header>
+<div class="grid" id="counts"></div><section><h2>Repositories</h2><pre id="repositories">Loading…</pre></section>
+<section><h2>Capabilities</h2><pre id="capabilities">Loading…</pre></section>
+<section><h2>Build queue</h2><pre id="builds">Loading…</pre></section>
+<small>Metadata triage is not a security certification. Third-party builds require explicit approval and an isolated worker.</small>
+<script>
+const el=id=>document.getElementById(id);
+async function load(){el("refresh").disabled=true;try{
+const r=await fetch("/api/forge/dashboard?limit=50",{credentials:"same-origin",headers:{Accept:"application/json"}});
+if(!r.ok)throw new Error(r.status===401||r.status===403?"Owner sign-in required":"Dashboard request failed: "+r.status);
+const d=await r.json(),c=d.status.counts;
+el("counts").replaceChildren(...Object.entries(c).map(([k,v])=>{const a=document.createElement("article"),s=document.createElement("strong");a.textContent=k.replaceAll("_"," ");s.textContent=String(v);a.append(s);return a}));
+for(const [key,id] of [["repositories","repositories"],["capabilities","capabilities"],["builds","builds"]])el(id).textContent=JSON.stringify(d[key],null,2);
+}catch(e){for(const id of ["repositories","capabilities","builds"])el(id).textContent=e.message}finally{el("refresh").disabled=false}}
+el("refresh").addEventListener("click",load);load();
+</script></body></html>""")
 
     @router.get("/status", dependencies=[Depends(require_admin)])
     def status():
