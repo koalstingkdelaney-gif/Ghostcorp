@@ -40,6 +40,16 @@ Run from a Windows desktop PowerShell session:
 
 The Windows Forms UI lists detected displays, keyboards, mice and audio-related PnP devices. It lets the owner draft assignments for two seats, choose GPU preference labels, checks for duplicate monitor/keyboard/mouse assignments, and saves a JSON profile. It is a configuration editor only. GPU preference labels are descriptive hints, not enforced GPU routing.
 
+## Identify physical input devices with Raw Input
+
+Run the privacy-preserving activity probe from an interactive Windows desktop:
+
+    powershell -ExecutionPolicy Bypass -File .\\Test-GhostCorpRawInputDevices.ps1 -DurationSeconds 20
+
+During the capture window, type briefly on each keyboard and move each mouse. The report records only the originating HID device name and an event count. It does not store typed characters or mouse coordinates, suppress input, reassign devices, or isolate seats. Use the resulting vendor/product IDs to confirm the physical Seat 1 / Seat 2 map.
+
+This is a diagnostic milestone only. Windows still sends input to the active interactive session; the probe does not create independent workstations.
+
 ## Read-only performance telemetry
 
 Capture a resource snapshot during an idle baseline, then repeat during a dual-seat workload. Keep game settings and test scene identical. This collector does not change power plans, process priority, clocks, or device assignments.
