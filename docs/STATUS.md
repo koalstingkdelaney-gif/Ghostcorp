@@ -6,9 +6,10 @@
 - Added the required `internal` privacy label, bounded output-token setting and constrained planning prompt expected by the existing worker/local-model gateway.
 - Existing worker policy still prohibits tool execution and code execution; the local gateway is loopback-only, has no cloud fallback, and remains disabled by default.
 - Restricted capture classification to `internal`, and added whitespace-only capture rejection.
-- Private idea listing now reports the underlying queue status and completed worker result where available.
+- Private idea listing now reports the underlying queue status and completed worker result where available, using a synchronized task lookup.
+- GHOSTMIND's shared SQLite connection now serializes concurrent capture, read, status and dispatch-state operations.
 - Added tests for worker-compatible payload shape, privacy restrictions, blank input rejection and queue-state visibility.
-- **Verification passed on the current backend PR revision:** GitHub Actions run 739 passed the full pytest suite, Ruff undefined-name checks, backend container build, persistent-data smoke test, dependency audit and Meshtastic contract checks; repository integrity run 77 also passed. An earlier run found a test assertion using a non-exposed queue payload field; the test was corrected to inspect the persisted queue row, and the later run passed.
+- **Verification passed on the current backend PR revision:** GitHub Actions run 748 passed 477 tests (2 skipped), Ruff undefined-name checks, backend container build, persistent-data smoke test, dependency audit and Meshtastic contract checks; repository integrity run 81 also passed. An earlier run found a test assertion using a non-exposed queue payload field; the test was corrected to inspect the persisted queue row, and the later run passed.
 - No production deployment or live worker execution is claimed.
 - Neural decoding, always-on microphone capture, BCI drivers, mobile/Quest UI and code-executing sandbox agents remain unimplemented.
 
