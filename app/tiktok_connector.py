@@ -94,7 +94,7 @@ class TikTokClient:
 
     def initialize_video_direct_post(self, video_url: str, caption: str, privacy_level: str,
                                      *, disable_comment: bool = False, disable_duet: bool = False,
-                                     disable_stitch: bool = False, confirm_owner_consent: bool = False) -> dict:
+                                     disable_stitch: bool = False, is_aigc: bool = False, confirm_owner_consent: bool = False) -> dict:
         """Start a direct post only after the UI has shown creator info and captured explicit consent."""
         if not confirm_owner_consent:
             raise PermissionError("explicit owner consent is required before publishing")
@@ -109,7 +109,7 @@ class TikTokClient:
         post_info = {"privacy_level": privacy_level, "title": caption,
                      "disable_comment": bool(disable_comment), "disable_duet": bool(disable_duet),
                      "disable_stitch": bool(disable_stitch),
-                     "brand_content_toggle": False, "brand_organic_toggle": False}
+                     "brand_content_toggle": False, "brand_organic_toggle": False, "is_aigc": bool(is_aigc)}
         return self._post("/post/publish/video/init/", {
             "post_info": post_info,
             "source_info": {"source": "PULL_FROM_URL", "video_url": video_url},
