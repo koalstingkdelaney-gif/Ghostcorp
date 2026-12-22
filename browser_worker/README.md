@@ -63,6 +63,16 @@ python browser_worker/muse_worker.py --task-file task.json --output result.json
 
 The worker refuses to run without all three selectors. It records the task id, final response text, URL, and timestamps. It does not claim success if the response cannot be detected.
 
+## Continuous queue mode
+
+Keep the worker running and drop one JSON task file per assignment into a local queue folder:
+
+\`\`\`bash
+python browser_worker/muse_worker.py --watch-dir ./muse-queue --results-dir ./muse-results
+\`\`\`
+
+The worker claims files by atomic rename, processes one task at a time, writes result or error JSON, and moves source files into \`processed/\` or \`failed/\`. Stop it with Ctrl+C. Do not put secrets in task files.
+
 ## Runtime and cost
 
 The software is free and open source. It does not require a TinyFish subscription or paid browser API. The browser still needs a machine to run on. It can run on an owner-controlled computer or a volunteer GhostCorp node. A GitHub-hosted CI runner is not a durable signed-in browser host, and an Android phone cannot be assumed to provide an always-on desktop Chromium session. Do not add paid infrastructure by default.
