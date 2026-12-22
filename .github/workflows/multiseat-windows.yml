@@ -1,0 +1,31 @@
+name: GhostCorp multiseat Windows validation
+
+on:
+  push:
+    branches:
+      - feat/ghostcorp-multiseat-companion
+    paths:
+      - "tools/windows-multiseat/**"
+      - "tests/windows-multiseat/**"
+      - ".github/workflows/multiseat-windows.yml"
+  pull_request:
+    paths:
+      - "tools/windows-multiseat/**"
+      - "tests/windows-multiseat/**"
+      - ".github/workflows/multiseat-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Parse scripts and test profile validation
+        shell: powershell
+        run: .\tests\windows-multiseat\Test-GhostCorpMultiseat.ps1
