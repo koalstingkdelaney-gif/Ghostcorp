@@ -139,6 +139,15 @@ class ConnectorOps:
                 health_state TEXT NOT NULL DEFAULT 'unknown', last_checked_at TEXT NOT NULL DEFAULT '',
                 evidence_ref TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS connector_ops_events (
+                event_id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL,
+                actor TEXT NOT NULL, event_type TEXT NOT NULL, subject TEXT NOT NULL,
+                detail TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TRIGGER IF NOT EXISTS connector_ops_events_no_update
+              BEFORE UPDATE ON connector_ops_events BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+            CREATE TRIGGER IF NOT EXISTS connector_ops_events_no_delete
+              BEFORE DELETE ON connector_ops_events BEGIN SELECT RAISE(ABORT, 'append-only'); END;
             CREATE TABLE IF NOT EXISTS connector_routines (
                 routine_id TEXT PRIMARY KEY, name TEXT NOT NULL, interval_minutes INTEGER NOT NULL,
                 connector_ids TEXT NOT NULL, mode TEXT NOT NULL, instructions TEXT NOT NULL,
@@ -203,9 +212,14 @@ class ConnectorOps:
             cur = self.conn.execute("""UPDATE connector_registry SET health_state=?,
                 last_checked_at=?, evidence_ref=?, updated_at=? WHERE connector_id=?""",
                 (state, _now(), _safe_text(evidence_ref, 300), _safe_text(actor, 120), connector_id))
-            self.conn.commit()
             if cur.rowcount != 1:
+                self.conn.rollback()
                 raise LookupError("connector not found")
+            self.conn.execute("""INSERT INTO connector_ops_events
+                (at,actor,event_type,subject,detail) VALUES (?,?,?,?,?)""",
+                (_now(), _safe_text(actor,120), "connector_health_recorded", connector_id,
+                 _safe_text(state + " " + evidence_ref, 500)))
+            self.conn.commit()
             return dict(self.conn.execute("SELECT * FROM connector_registry WHERE connector_id=?",
                                           (connector_id,)).fetchone())
 
@@ -217,9 +231,14 @@ class ConnectorOps:
                                         (routine_id,)).fetchone()
             if not routine:
                 raise LookupError("enabled routine not found")
-            self.conn.execute("""INSERT OR IGNORE INTO connector_routine_runs
+            cur = self.conn.execute("""INSERT OR IGNORE INTO connector_routine_runs
                 (routine_id,idempotency_key,status,actor,created_at)
                 VALUES (?,?,?,?,?)""", (routine_id, idempotency_key, "planned", _safe_text(actor,120), _now()))
+            if cur.rowcount == 1:
+                self.conn.execute("""INSERT INTO connector_ops_events
+                    (at,actor,event_type,subject,detail) VALUES (?,?,?,?,?)""",
+                    (_now(), _safe_text(actor,120), "routine_run_planned", routine_id,
+                     _safe_text(idempotency_key,160)))
             self.conn.commit()
             row = self.conn.execute("SELECT * FROM connector_routine_runs WHERE idempotency_key=?",
                                     (idempotency_key,)).fetchone()
@@ -243,9 +262,20 @@ class ConnectorOps:
                                     (run_id,)).fetchone()
             self.conn.execute("UPDATE connector_routines SET last_run_at=?,updated_at=? WHERE routine_id=?",
                               (now, now, row["routine_id"]))
+            self.conn.execute("""INSERT INTO connector_ops_events
+                (at,actor,event_type,subject,detail) VALUES (?,?,?,?,?)""",
+                (now, "routine_worker", "routine_run_completed", str(run_id),
+                 _safe_text(status + ": " + summary, 800)))
             self.conn.commit()
             return dict(self.conn.execute("SELECT * FROM connector_routine_runs WHERE run_id=?",
                                           (run_id,)).fetchone())
+
+    def events(self, limit: int = 100) -> list[dict]:
+        limit = max(1, min(int(limit), 200))
+        with self.lock:
+            rows = self.conn.execute("SELECT * FROM connector_ops_events ORDER BY event_id DESC LIMIT ?",
+                                     (limit,)).fetchall()
+        return [dict(row) for row in rows]
 
     def runs(self, limit: int = 50) -> list[dict]:
         limit = max(1, min(int(limit), 200))
@@ -318,6 +348,10 @@ def build_connector_router(ops: ConnectorOps, require_owner, guard_mutation, act
     def list_due(_=Depends(require_owner)):
         return {"items": ops.due_routines(), "dispatch_mode": "advisory_only",
                 "note": "A separate authorized worker must claim and execute due routines."}
+
+    @router.get("/events")
+    def list_events(limit: int = 100, _=Depends(require_owner)):
+        return {"items": ops.events(limit)}
 
     @router.post("/{connector_id}/health")
     def record_health(connector_id: str, payload: HealthIn,
