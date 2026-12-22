@@ -38,7 +38,7 @@ Run from a Windows desktop PowerShell session:
 
     powershell -ExecutionPolicy Bypass -File .\Start-GhostCorpSeatSetup.ps1
 
-The Windows Forms UI lists detected displays, keyboards, mice and audio-related PnP devices. It lets the owner draft assignments for two seats, choose GPU preference labels, checks for duplicate monitor/keyboard/mouse assignments, and saves a JSON profile. It is a configuration editor only. GPU preference labels are descriptive hints, not enforced GPU routing.
+The Windows Forms UI lists detected displays, keyboards, mice and Windows `AudioEndpoint` devices separately from `MEDIA` controller devices. It stores the seat's display order hint (1 or 2), selected monitor instance ID, and draft input/audio device IDs. It checks for duplicate monitor/keyboard/mouse assignments and saves a JSON profile. Display order is not a guaranteed physical-display mapping, audio selection does not route sound, and GPU preference labels are descriptive hints, not enforced GPU routing.
 
 ## Identify physical input devices with Raw Input
 
@@ -66,7 +66,7 @@ From the repository root in an interactive Windows PowerShell 5.1 session:
 
     powershell -ExecutionPolicy Bypass -File .\tools\windows-multiseat\Invoke-GhostCorpMultiseatTestSuite.ps1
 
-The suite runs script/profile validation, compiles the Raw Input probe, captures read-only OS and hardware diagnostics, inventories present keyboards/mice/audio devices/monitors, adds a detailed audio-endpoint/GPU-adapter/monitor JSON inventory, and runs a timed background Raw Input capture (exercise all four physical devices during that window). It writes a timestamped JSON summary and diagnostics to Desktop\GhostCorp-Multiseat-TestSuite. Add -IncludePerformance for a timed CPU/memory/GPU-engine telemetry sample; supply -ProcessName YourGameProcess to include that process. This is resource telemetry, not an FPS benchmark.
+The suite runs script/profile validation, compiles the Raw Input probe, captures read-only OS and hardware diagnostics, inventories present keyboards/mice/audio endpoints, media controllers and monitors, adds a detailed audio-endpoint/GPU-adapter/monitor JSON inventory, and runs a timed background Raw Input capture (exercise all four physical devices during that window). It writes a timestamped JSON summary and diagnostics to Desktop\GhostCorp-Multiseat-TestSuite. Add -IncludePerformance for a timed CPU/memory/GPU-engine telemetry sample; supply -ProcessName YourGameProcess to include that process. This is resource telemetry, not an FPS benchmark.
 
 The suite still reports independent seat isolation, separate Windows sessions, input suppression/redirection, independent audio routing, and per-seat GPU assignment as BLOCKED because those capabilities are not implemented. The new audio/GPU diagnostic improves inventory only; it does not claim or apply routing. A PASS from inventory or Raw Input detection must never be interpreted as proof of multiseat isolation.
 
@@ -80,7 +80,7 @@ Run the same checks locally from the repository root:
 
 ## Current limitations
 
-- The GUI and profile tools are draft/configuration tools only.
+- The GUI and profile tools are draft/configuration tools only. Audio endpoint inventory is now distinguished from underlying media-controller PnP devices; no audio routing is applied.
 - Keyboard/mouse reassignment, independent Windows sessions, USB/audio routing, signed drivers, activation/rollback and a production installer are not implemented.
 - Same-account mode is explicitly non-isolated.
 - The Raw Input probe has been executed successfully on the target PC and observed all four mapped HID devices. Other PowerShell tools and the graphical editor still require target-machine execution.
