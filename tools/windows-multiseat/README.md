@@ -40,6 +40,14 @@ Run from a Windows desktop PowerShell session:
 
 The Windows Forms UI lists detected displays, keyboards, mice and audio-related PnP devices. It lets the owner draft assignments for two seats, choose GPU preference labels, checks for duplicate monitor/keyboard/mouse assignments, and saves a JSON profile. It is a configuration editor only. GPU preference labels are descriptive hints, not enforced GPU routing.
 
+## Automated virtual validation
+
+The repository now includes `tests/windows-multiseat/Test-GhostCorpMultiseat.ps1` and the GitHub Actions workflow `.github/workflows/multiseat-windows.yml`. On a hosted Windows runner it parses all three PowerShell scripts, accepts a valid two-seat profile, and confirms duplicate keyboard assignment is rejected. This validates script syntax and profile rules only; it does not emulate Windows input routing, multi-session behavior, device drivers, audio routing, GPU scheduling, or game performance. Check the pull request's Actions checks for the actual run result.
+
+Run the same checks locally from the repository root:
+
+    powershell -ExecutionPolicy Bypass -File .\\tests\\windows-multiseat\\Test-GhostCorpMultiseat.ps1
+
 ## Current limitations
 
 - The GUI and profile tools are draft/configuration tools only.
