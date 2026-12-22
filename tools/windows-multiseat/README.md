@@ -75,3 +75,10 @@ Run the same checks locally from the repository root:
 - Same-account mode is explicitly non-isolated.
 - The Raw Input probe has been executed successfully on the target PC and observed all four mapped HID devices. Other PowerShell tools and the graphical editor still require target-machine execution.
 - Do not install unsigned drivers or change Secure Boot, Memory Integrity, BIOS, registry or power limits for this prototype.
+
+
+### Updating and launching the probe
+
+Run `Update-GhostCorpRawInputProbe.ps1` from the feature branch to remove the known obsolete temporary copy, download the current probe into `%LOCALAPPDATA%\GhostCorp\DualSeat`, validate that the expected command-line switches are present, and launch it. Add `-BackgroundCapture` to observe input while another window is foreground. The updater replaces only its own installed probe and the known old temp filename; it does not delete unrelated files.
+
+The updater is user-invoked. It does not grant ChatGPT persistent or unattended access to the PC. I can update the GitHub source; the PC receives those changes the next time the user runs the updater. No remote shell, hidden service, or always-on access is installed.
