@@ -134,7 +134,8 @@ $config = [ordered]@{
     availableDevices = [ordered]@{
         monitors = @(Get-GcMonitors)
         keyboardsAndMice = @(Get-GcPnpInventory -Classes @('Keyboard','Mouse'))
-        audioDevices = @(Get-GcPnpInventory -Classes @('MEDIA'))
+        audioEndpoints = @(Get-GcPnpInventory -Classes @('AudioEndpoint'))
+        mediaControllers = @(Get-GcPnpInventory -Classes @('MEDIA'))
     }
 }
 
