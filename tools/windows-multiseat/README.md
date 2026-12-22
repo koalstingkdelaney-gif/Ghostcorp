@@ -46,6 +46,8 @@ Run the privacy-preserving activity probe from an interactive Windows desktop:
 
     powershell -ExecutionPolicy Bypass -File .\\Test-GhostCorpRawInputDevices.ps1 -DurationSeconds 20
 
+To test device activity while another app is foreground (for example, a game on the primary display), run: `powershell -ExecutionPolicy Bypass -File .\\Test-GhostCorpRawInputDevices.ps1 -DurationSeconds 30 -BackgroundCapture`.
+
 During the capture window, keep the probe window in the foreground, type harmlessly on each keyboard, and move each mouse. The report records only the originating HID device name and an event count. It does not store typed characters or mouse coordinates, suppress input, reassign devices, or isolate seats. On the owner's target PC, the probe successfully observed all four mapped devices: Logitech mouse `VID_046D&PID_C077` (573 events), HP mouse `VID_03F0&PID_2941` (370), primary keyboard `VID_0D62&PID_D96E` (2), and Logitech keyboard `VID_046D&PID_C318` (4). These counts are one 30-second capture, not a throughput benchmark.
 
 For CI or a local compile check that does not open the capture window, run: `powershell -ExecutionPolicy Bypass -File .\\Test-GhostCorpRawInputDevices.ps1 -ValidateOnly`. This compiles the embedded C# Windows Raw Input form but does not test physical hardware. This is a diagnostic milestone only. Windows still sends input to the active interactive session; the probe does not create independent workstations.
