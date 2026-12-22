@@ -22,8 +22,8 @@ from pydantic import BaseModel, Field
 
 SPDX_ALLOWLIST = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "0BSD", "MPL-2.0"}
 PROFILES = {
-    "python": ("python:3.12-slim", ["python", "-m", "pytest", "-q"]),
-    "node": ("node:22-slim", ["npm", "test", "--", "--runInBand"]),
+    "python": ("ghostcorp-forge-python:3.12", ["python", "-m", "pytest", "-q"]),
+    "node": ("ghostcorp-forge-node:22", ["npm", "test", "--", "--runInBand"]),
 }
 SAFE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
@@ -123,6 +123,8 @@ class ForgeStore:
         return [dict(r) | {"evidence": json.loads(r["evidence_json"])} for r in rows]
 
     def create_build(self, full_name: str, profile: str) -> int:
+        if profile not in PROFILES:
+            raise ValueError("unsupported build profile")
         row = self.db.execute("SELECT evaluation_json FROM forge_repositories WHERE full_name=?", (full_name,)).fetchone()
         if not row:
             raise LookupError("repository not found")
@@ -266,7 +268,7 @@ def build_forge_router(forge: Forge, require_admin, guard_mutation, actor):
             forge.store.add_capability(body.repository_full_name, body.capability, body.description)
         except LookupError as exc:
             raise HTTPException(404, str(exc)) from exc
-        return {"created": True, "actor": actor(None), "capabilities": forge.store.capabilities(100)}
+        return {"created": True, "capabilities": forge.store.capabilities(100)}
 
     @router.post("/builds", dependencies=[Depends(require_admin)])
     def request_build(body: BuildIn):
