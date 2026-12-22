@@ -6,8 +6,6 @@ thoughts, invoke a model, execute code, or perform external side effects.
 """
 from __future__ import annotations
 
-import json
-import re
 import sqlite3
 import time
 import uuid
