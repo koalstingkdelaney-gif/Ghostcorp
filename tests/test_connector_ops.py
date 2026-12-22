@@ -1,6 +1,3 @@
-import json
-import sqlite3
-
 import pytest
 
 from app.connector_ops import ConnectorOps, _safe_text
