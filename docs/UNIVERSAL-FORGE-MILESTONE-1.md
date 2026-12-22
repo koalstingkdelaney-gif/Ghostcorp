@@ -24,7 +24,7 @@ All routes use the existing `require_federation_admin` owner gate and global pau
 ## Environment and operations
 
 - Reuses the configured GhostCorp SQLite database path; no new database service is required.
-- Install Git and Docker on the worker host. Preload `python:3.12-slim` and/or `node:22-slim` manually. The service uses `--pull=never`.
+- Install Git and Docker on the worker host. Build and preload the locally maintained `ghostcorp-forge-python:3.12` and/or `ghostcorp-forge-node:22` worker images manually. They must contain the relevant test runner and approved dependency cache; the service uses `--pull=never` and will not install packages or fetch dependencies during a build.
 - Optional `GHOSTCORP_FORGE_WORKSPACES` sets the temporary clone workspace; default is `/tmp/ghostcorp-forge`.
 - Add `httpx` (already a project dependency).
 - Do not expose build approval to untrusted users. Do not mount secrets or production data into the Docker container.
