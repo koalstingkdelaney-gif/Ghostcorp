@@ -16,6 +16,7 @@ in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdela
 
 - [What is implemented and what is not](docs/ai-intelligence/STATUS.md)
 - [Connector operations registry, routines, approvals and reliability policy](docs/CONNECTOR-OPERATIONS.md)
+- [GhostCorp free-first Skydive-style agent connector](docs/GHOSTCORP-FREE-AGENT-CONNECTOR.md)
 - [Contributing and local development](CONTRIBUTING.md)
 - [Security and responsible disclosure](SECURITY.md)
 - [Open-source tools and a realistic revenue path](docs/OPEN-SOURCE-AND-REVENUE.md)
