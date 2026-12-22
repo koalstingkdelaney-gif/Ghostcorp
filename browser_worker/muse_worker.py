@@ -153,11 +153,56 @@ def run_task(profile_dir: Path, chat_url: str, task_id: str, prompt: str,
             context.close()
 
 
+def watch_queue(queue_dir: Path, results_dir: Path, profile_dir: Path,
+                chat_url: str, timeout_seconds: int, poll_seconds: int) -> None:
+    """Continuously process JSON tasks dropped into queue_dir, one at a time."""
+    queue_dir.mkdir(parents=True, exist_ok=True)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    processed_dir = queue_dir / "processed"
+    failed_dir = queue_dir / "failed"
+    processed_dir.mkdir(exist_ok=True)
+    failed_dir.mkdir(exist_ok=True)
+    print(f"Watching {queue_dir} for Muse task JSON files. Press Ctrl+C to stop.")
+    while True:
+        pending = sorted(queue_dir.glob("*.json"))
+        for task_path in pending:
+            claimed_path = task_path.with_suffix(".working")
+            try:
+                # Atomic rename prevents two local worker processes from taking
+                # the same task at the same time.
+                task_path.rename(claimed_path)
+                task_id, prompt = load_task(claimed_path)
+                output_path = results_dir / f"{task_id}.result.json"
+                if output_path.exists():
+                    raise ValueError("result already exists for this task_id; refusing duplicate send")
+                result = run_task(profile_dir, chat_url, task_id, prompt,
+                                  output_path, timeout_seconds)
+                claimed_path.rename(processed_dir / f"{claimed_path.stem}.json")
+                print(json.dumps({"task_id": task_id, "status": result["status"]}))
+            except Exception as exc:
+                error = {
+                    "source_file": task_path.name,
+                    "status": "failed",
+                    "error": str(exc)[:500],
+                    "failed_at": utc_now(),
+                }
+                error_path = results_dir / f"{task_path.stem}.error.json"
+                error_path.write_text(json.dumps(error, indent=2), encoding="utf-8")
+                if claimed_path.exists():
+                    claimed_path.rename(failed_dir / f"{claimed_path.stem}.json")
+                print(json.dumps({"task_file": task_path.name, "status": "failed",
+                                  "error": str(exc)[:200]}), file=sys.stderr)
+        time.sleep(poll_seconds)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="GhostCorp local Muse chat worker")
     parser.add_argument("--login", action="store_true", help="open a visible browser for owner sign-in")
     parser.add_argument("--task-file", type=Path)
     parser.add_argument("--output", type=Path, default=Path("muse-result.json"))
+    parser.add_argument("--watch-dir", type=Path, help="continuously process JSON tasks from this directory")
+    parser.add_argument("--results-dir", type=Path, default=Path("muse-results"))
+    parser.add_argument("--poll-seconds", type=int, default=5)
     parser.add_argument("--chat-url", default=os.environ.get("MUSE_CHAT_URL", "https://muse.ai/"))
     parser.add_argument("--profile", type=Path, default=Path(os.environ.get("GHOSTCORP_MUSE_PROFILE", str(DEFAULT_PROFILE))))
     parser.add_argument("--timeout", type=int, default=int(os.environ.get("MUSE_RESPONSE_TIMEOUT_SECONDS", "180")))
@@ -166,14 +211,23 @@ def main() -> int:
         if args.login:
             run_login(args.profile, args.chat_url)
             return 0
-        if not args.task_file:
-            parser.error("--task-file is required unless --login is used")
         if not 10 <= args.timeout <= 900:
             raise ValueError("timeout must be between 10 and 900 seconds")
+        if args.watch_dir:
+            if not 1 <= args.poll_seconds <= 300:
+                raise ValueError("poll interval must be between 1 and 300 seconds")
+            watch_queue(args.watch_dir, args.results_dir, args.profile, args.chat_url,
+                        args.timeout, args.poll_seconds)
+            return 0
+        if not args.task_file:
+            parser.error("--task-file is required unless --login or --watch-dir is used")
         task_id, prompt = load_task(args.task_file)
         result = run_task(args.profile, args.chat_url, task_id, prompt, args.output, args.timeout)
         print(json.dumps({"task_id": task_id, "status": result["status"], "output": str(args.output)}))
         return 0
+    except KeyboardInterrupt:
+        print("muse-worker: stopped", file=sys.stderr)
+        return 130
     except (ValueError, RuntimeError, TimeoutError, PlaywrightTimeoutError) as exc:
         print(f"muse-worker: {exc}", file=sys.stderr)
         return 2
