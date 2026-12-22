@@ -81,3 +81,17 @@ def test_connection_rejects_non_https_and_embedded_credentials(monkeypatch):
     data["base_url"] = "https://user:pass@api.example.com"
     with pytest.raises(ValueError):
         hub.create_connection(data)
+
+
+def test_connection_and_grant_lifecycle_are_audited(monkeypatch):
+    hub = _configured_hub(monkeypatch)
+    hub.grant("gca_test_agent", "demo-api", ["read"], "owner:test")
+    assert hub.revoke("gca_test_agent", "demo-api") is True
+    event_types = [event["event_type"] for event in hub.events()]
+    assert event_types[:3] == ["grant_revoked", "grant_created", "connection_configured"]
+
+
+def test_write_capability_is_not_available(monkeypatch):
+    hub = _configured_hub(monkeypatch)
+    with pytest.raises(ValueError):
+        hub.grant("gca_test_agent", "demo-api", ["read", "write"], "owner:test")
