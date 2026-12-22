@@ -46,9 +46,9 @@ Run the privacy-preserving activity probe from an interactive Windows desktop:
 
     powershell -ExecutionPolicy Bypass -File .\\Test-GhostCorpRawInputDevices.ps1 -DurationSeconds 20
 
-During the capture window, type briefly on each keyboard and move each mouse. The report records only the originating HID device name and an event count. It does not store typed characters or mouse coordinates, suppress input, reassign devices, or isolate seats. Use the resulting vendor/product IDs to confirm the physical Seat 1 / Seat 2 map.
+During the capture window, keep the probe window in the foreground, type harmlessly on each keyboard, and move each mouse. The report records only the originating HID device name and an event count. It does not store typed characters or mouse coordinates, suppress input, reassign devices, or isolate seats. Use the resulting vendor/product IDs to confirm the physical Seat 1 / Seat 2 map.
 
-This is a diagnostic milestone only. Windows still sends input to the active interactive session; the probe does not create independent workstations.
+For CI or a local compile check that does not open the capture window, run: `powershell -ExecutionPolicy Bypass -File .\\Test-GhostCorpRawInputDevices.ps1 -ValidateOnly`. This compiles the embedded C# Windows Raw Input form but does not test physical hardware. This is a diagnostic milestone only. Windows still sends input to the active interactive session; the probe does not create independent workstations.
 
 ## Read-only performance telemetry
 
@@ -60,7 +60,7 @@ It writes CSV and JSON reports to `Desktop\\GhostCorp-Benchmarks` by default. GP
 
 ## Automated virtual validation
 
-The repository now includes `tests/windows-multiseat/Test-GhostCorpMultiseat.ps1` and the GitHub Actions workflow `.github/workflows/multiseat-windows.yml`. On a hosted Windows runner it parses all three PowerShell scripts, accepts a valid two-seat profile, and confirms duplicate keyboard assignment is rejected. This validates script syntax and profile rules only; it does not emulate Windows input routing, multi-session behavior, device drivers, audio routing, GPU scheduling, or game performance. Check the pull request's Actions checks for the actual run result.
+The repository includes `tests/windows-multiseat/Test-GhostCorpMultiseat.ps1` and `.github/workflows/multiseat-windows.yml`. The hosted Windows workflow parses the PowerShell scripts, tests valid and duplicate-device profile validation, and compiles the embedded C# Raw Input form using `-ValidateOnly`. It does not open the capture window or test physical keyboards/mice, input routing, multi-session behavior, drivers, audio routing, GPU scheduling, or game performance. This validates script syntax and profile rules only; it does not emulate Windows input routing, multi-session behavior, device drivers, audio routing, GPU scheduling, or game performance. Check the pull request's Actions checks for the actual run result.
 
 Run the same checks locally from the repository root:
 
@@ -71,5 +71,5 @@ Run the same checks locally from the repository root:
 - The GUI and profile tools are draft/configuration tools only.
 - Keyboard/mouse reassignment, independent Windows sessions, USB/audio routing, signed drivers, activation/rollback and a production installer are not implemented.
 - Same-account mode is explicitly non-isolated.
-- PowerShell scripts have not yet been executed on the target PC; target-machine testing is required.
+- PowerShell scripts and the physical Raw Input probe have not yet been executed on the target PC; target-machine testing is required.
 - Do not install unsigned drivers or change Secure Boot, Memory Integrity, BIOS, registry or power limits for this prototype.
