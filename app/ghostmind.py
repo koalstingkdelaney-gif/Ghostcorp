@@ -109,7 +109,8 @@ class GhostMindStore:
             "capture_modes": ["text", "voice_transcript", "neural_event_metadata"],
             "counts": counts,
             "raw_neural_signal_storage": False,
-            "model_execution": "NOT_CONNECTED",
+            "model_execution": "OPTIONAL_LOCAL_WORKER_ONLY",
+            "model_gateway_default": "DISABLED",
             "default_spend_usd": 0,
             "autonomy": "SANDBOX_ONLY",
         }
