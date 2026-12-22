@@ -73,7 +73,7 @@ if ($ValidateConfigPath) {
         Write-Host 'Seat profile structure is valid. This does not activate multiseat or prove device isolation.' -ForegroundColor Green
         exit 0
     }
-    $result.Errors | ForEach-Object { Write-Error $_ }
+    $result.Errors | ForEach-Object { Write-Host ('INVALID: ' + $_) -ForegroundColor Red }
     exit 2
 }
 
