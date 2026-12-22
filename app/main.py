@@ -849,6 +849,10 @@ app.include_router(create_muse_connector_router(
     agent_runtime, federation, guard_mutation, store, lambda: settings.paused
 ))
 
+# Owner-only, read-only access to the Skiv (formerly Muse.ai) media library.
+from .skiv_connector import build_skiv_router
+app.include_router(build_skiv_router(require_federation_admin))
+
 
 def require_agent(authorization: str = Header(default="")):
     scheme, _, token = authorization.partition(" ")
