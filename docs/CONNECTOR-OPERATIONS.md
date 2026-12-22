@@ -91,3 +91,20 @@ Approval is an audit decision, not an execution command. An approved item does n
 - Automatic retries/circuit breakers in the job execution path.
 
 The current implementation is the persistent registry, routine definitions, run ledger, approval ledger, owner-only API and append-only audit foundation. Do not describe the entire connector fleet as automated or operational until the worker, provider adapters, CI and deployment gates are verified.
+
+
+## Worker integration boundary
+
+The repository already has a division-scoped durable agent task queue (`app/agent_runtime.py`) with serialized claims, lease tokens, bounded retries, dead-lettering, and lifecycle gating. The existing local-model worker (`app/worker.py` and `scripts/run_worker.py`) can process only its allowlisted internal drafting/research task types. It does not execute connector calls and must not receive general tool execution privileges.
+
+Do not create a second general-purpose task queue for connector routines. The next implementation should add a narrow connector-routine dispatcher that reuses the existing task identity, lease, retry, audit, and lifecycle controls while keeping provider adapters separate. The dispatcher must:
+
+1. Accept only registered routine IDs and an explicit adapter capability allowlist.
+2. Start with read-only health and inventory checks; no outbound messages, publishing, payments, trading, deletion, permission changes, or production writes.
+3. Bind every claimed run to a worker identity, lease, routine ID, idempotency key, and bounded evidence set.
+4. Re-check the global pause and owner authorization immediately before each provider operation.
+5. Record provider result, timestamps, actor, and sanitized evidence in the connector run/event ledger.
+6. Fail closed when credentials, provider identity, adapter capability, or evidence is missing; do not infer healthy from an empty response.
+7. Include concurrent-claim, lease-expiry, retry, dead-letter, pause, role-isolation, and secret-redaction tests before enabling a hosted worker.
+
+Current boundary: the queue and local-model worker are implemented foundations; connector routine dispatch and provider adapters are not implemented. No always-on worker or hosted service is claimed.
