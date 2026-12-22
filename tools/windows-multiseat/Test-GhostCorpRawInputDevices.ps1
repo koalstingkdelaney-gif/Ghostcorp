@@ -109,7 +109,7 @@ if (-not ('GhostCorpRawInputForm' -as [type])) {
     Add-Type -TypeDefinition $source -ReferencedAssemblies @('System.Windows.Forms','System.Drawing')
 }
 
-$form = New-Object GhostCorpRawInputForm($DurationSeconds)
+$form = [GhostCorpRawInputForm]::new($DurationSeconds)
 [void]$form.ShowDialog()
 
 $events = @()
