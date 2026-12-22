@@ -105,8 +105,8 @@ ROUTINE_CATALOG = [
 ]
 
 SECRET_PATTERNS = [
-    re.compile(r"(?i)(authorization\s*[:=]\s*bearer\s+)\S+"),
-    re.compile(r"(?i)(access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|cookie)(\s*[:=]\s*)[^\s,;]+"),
+    re.compile(r"(?i)(authorization\s*:\s*bearer\s+)\S+"),
+    re.compile(r"(?i)((?:access[_-]?token|refresh[_-]?token|api[_-]?key|client[_-]?secret|password|cookie)\s*[:=]\s*)[^\s,;]+"),
 ]
 
 
