@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $toolDir = Join-Path $root 'tools/windows-multiseat'
 $scripts = @('Get-GhostCorpSeatDiagnostics.ps1','New-GhostCorpSeatProfile.ps1','Start-GhostCorpSeatSetup.ps1')
 foreach ($name in $scripts) {
@@ -26,14 +26,14 @@ try {
     }
     $validPath = Join-Path $temp 'valid.json'
     $valid | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $validPath -Encoding UTF8
-    & $validator -ValidateConfigPath $validPath
+    & (Join-Path $PSHOME 'powershell.exe') -NoProfile -File $validator -ValidateConfigPath $validPath
     if ($LASTEXITCODE -ne 0) { throw 'Valid profile was rejected.' }
     Write-Host 'PASS valid two-seat profile'
     $invalid = $valid | ConvertTo-Json -Depth 8 | ConvertFrom-Json
     $invalid.seats[1].keyboardInstanceIds = @('KBD-A')
     $invalidPath = Join-Path $temp 'duplicate.json'
     $invalid | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $invalidPath -Encoding UTF8
-    & $validator -ValidateConfigPath $invalidPath 2>$null
+    & (Join-Path $PSHOME 'powershell.exe') -NoProfile -File $validator -ValidateConfigPath $invalidPath 2>$null
     if ($LASTEXITCODE -ne 2) { throw ('Duplicate keyboard profile should exit 2; got ' + $LASTEXITCODE) }
     Write-Host 'PASS duplicate device assignment rejected'
 }
