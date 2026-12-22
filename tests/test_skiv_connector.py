@@ -40,6 +40,21 @@ def test_video_listing_strips_provider_urls_and_private_identifiers(monkeypatch)
     assert "fid" not in item
 
 
+    assert item["watch_url"] == "https://skiv.com/v/abc123"
+
+
+def test_hidden_video_does_not_get_a_standalone_watch_link(monkeypatch):
+    def fake_get(url, **kwargs):
+        return httpx.Response(200, json=[{
+            "svid": "hidden1", "title": "Hidden demo", "visibility": "hidden",
+        }])
+
+    monkeypatch.setattr("app.skiv_connector.httpx.get", fake_get)
+    response = app_for(SkivClient(api_key="test-key")).get("/api/skiv/videos")
+    assert response.status_code == 200
+    assert response.json()["items"][0]["watch_url"] is None
+
+
 def test_collection_listing_returns_metadata_only(monkeypatch):
     def fake_get(url, **kwargs):
         return httpx.Response(200, json=[{
