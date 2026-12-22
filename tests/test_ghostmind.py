@@ -91,6 +91,9 @@ def test_dispatch_creates_idempotent_sandbox_queue_task(tmp_path):
     assert task["division_slug"] == "research-lab"
     assert task["status"] == "queued"
     assert task["result"] == {}
+    listed = client.get("/api/ghostmind/ideas").json()["items"][0]
+    assert listed["task_status"] == "queued"
+    assert listed["task_result"] is None
     assert audit.events[-1][1] == "ghostmind_idea_dispatched"
 
 
