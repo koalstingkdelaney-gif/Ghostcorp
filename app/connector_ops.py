@@ -224,7 +224,7 @@ class ConnectorOps:
                                           (connector_id,)).fetchone())
 
     def create_run(self, routine_id: str, idempotency_key: str, actor: str) -> dict:
-        if not idempotency_key or len(idempotency_key) > 160:
+        if len(idempotency_key) < 8 or len(idempotency_key) > 160:
             raise ValueError("a bounded idempotency key is required")
         with self.lock:
             routine = self.conn.execute("SELECT * FROM connector_routines WHERE routine_id=? AND enabled=1",
