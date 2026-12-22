@@ -3,7 +3,8 @@ param(
     [ValidateRange(5,120)]
     [int]$DurationSeconds = 20,
     [string]$OutputPath = (Join-Path ([Environment]::GetFolderPath('Desktop')) ('GhostCorp-RawInput-Map-{0}.json' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))),
-    [switch]$ValidateOnly
+    [switch]$ValidateOnly,
+    [switch]$BackgroundCapture
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,25 +42,27 @@ public sealed class GhostCorpRawInputForm : Form
     private readonly Label status = new Label();
     private readonly Timer timer = new Timer();
     private readonly int durationSeconds;
+    private readonly bool backgroundCapture;
     public string RegistrationError { get; private set; }
     public Dictionary<string, int> Counts { get { return counts; } }
 
-    public GhostCorpRawInputForm(int seconds)
+    public GhostCorpRawInputForm(int seconds, bool captureInBackground)
     {
         durationSeconds = seconds;
+        backgroundCapture = captureInBackground;
         Text = "GhostCorp Raw Input Device Probe";
         Width = 560; Height = 170;
         StartPosition = FormStartPosition.CenterScreen;
         status.Dock = DockStyle.Fill;
         status.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
-        status.Text = "Move/type on each keyboard and mouse during the capture window. Key contents are not recorded.";
+        status.Text = backgroundCapture ? "Background capture active. Use other windows and test each keyboard/mouse. Key contents are not recorded." : "Keep this window in front. Test each keyboard/mouse. Key contents are not recorded.";
         Controls.Add(status);
         timer.Interval = seconds * 1000;
         timer.Tick += delegate { timer.Stop(); Close(); };
         Shown += delegate {
             RAWINPUTDEVICE[] devices = new RAWINPUTDEVICE[2];
-            devices[0].UsagePage = 0x01; devices[0].Usage = 0x06; devices[0].Flags = 0; devices[0].Target = Handle;
-            devices[1].UsagePage = 0x01; devices[1].Usage = 0x02; devices[1].Flags = 0; devices[1].Target = Handle;
+            devices[0].UsagePage = 0x01; devices[0].Usage = 0x06; devices[0].Flags = backgroundCapture ? 0x00000100u : 0u; devices[0].Target = Handle;
+            devices[1].UsagePage = 0x01; devices[1].Usage = 0x02; devices[1].Flags = backgroundCapture ? 0x00000100u : 0u; devices[1].Target = Handle;
             if (!RegisterRawInputDevices(devices, (uint)devices.Length, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) {
                 RegistrationError = "RegisterRawInputDevices failed: " + Marshal.GetLastWin32Error();
                 status.Text = RegistrationError;
@@ -120,7 +123,7 @@ if ($ValidateOnly) {
     exit 0
 }
 
-$form = [GhostCorpRawInputForm]::new($DurationSeconds)
+$form = [GhostCorpRawInputForm]::new($DurationSeconds, [bool]$BackgroundCapture)
 [void]$form.ShowDialog()
 if ($form.RegistrationError) { throw $form.RegistrationError }
 
@@ -136,6 +139,7 @@ $report = [ordered]@{
     product = 'GhostCorp Raw Input Device Probe'
     generatedAt = (Get-Date).ToString('o')
     captureDurationSeconds = $DurationSeconds
+    captureMode = if ($BackgroundCapture) { 'background-input-sink' } else { 'foreground-only' }
     privacy = [ordered]@{
         recordsKeyContents = $false
         recordsMouseCoordinates = $false
@@ -143,7 +147,7 @@ $report = [ordered]@{
         changesDeviceAssignments = $false
     }
     devicesObserved = @($events)
-    note = 'Raw Input activity counts identify which HID device generated events. This is a diagnostic only; it does not isolate, redirect, or assign input to seats.'
+    note = 'Raw Input activity counts identify which HID device generated events. Background mode uses RIDEV_INPUTSINK to observe activity while another window is foreground; it does not suppress, redirect, or assign input to seats.'
 }
 $parent = Split-Path -Parent $OutputPath
 if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
