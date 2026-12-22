@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 def _now() -> str:
@@ -117,7 +117,7 @@ class GhostMindStore:
 class IdeaCaptureIn(BaseModel):
     capture_kind: str = Field(pattern=r"^(text|voice_transcript|neural_event)$")
     content: str = Field(min_length=1, max_length=4000)
-    privacy_class: str = Field(default="internal", pattern=r"^(public|internal)$")
+    privacy_class: str = Field(default="internal", pattern=r"^internal$")
     source_device: str = Field(default="", max_length=80)
     signal_confidence: float | None = Field(default=None, ge=0, le=1)
     consent_to_store: bool = False
@@ -197,7 +197,7 @@ def build_ghostmind_router(ideas: GhostMindStore, runtime, federation, audit_sto
             "approval_required_for": ["code_execution", "publication", "external_contact",
                                       "spending", "production_changes"],
         }
-        outcome = runtime.enqueue(task_key, division, "", "ghostmind_idea", task_payload)
+        outcome = runtime.enqueue(task_key, division, "researcher", "research_summary", task_payload)
         if outcome == "duplicate":
             raise HTTPException(409, "a task for this idea already exists")
         if not ideas.mark_dispatched(idea_id, task_key):
