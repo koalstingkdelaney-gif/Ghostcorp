@@ -6,83 +6,202 @@ param(
     [string]$OutputDirectory = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'GhostCorp-Benchmarks')
 )
 $ErrorActionPreference = 'Stop'
-if (-not (Test-Path -LiteralPath $OutputDirectory)) { New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null }
+
+try {
+    if (-not (Test-Path -LiteralPath $OutputDirectory)) {
+        New-Item -ItemType Directory -Path $OutputDirectory -Force -ErrorAction Stop | Out-Null
+    }
+} catch {
+    Write-Error ("Cannot create telemetry output directory '{0}': {1}" -f $OutputDirectory,$_.Exception.Message)
+    exit 2
+}
+
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $csvPath = Join-Path $OutputDirectory "GhostCorp-telemetry-$stamp.csv"
 $jsonPath = Join-Path $OutputDirectory "GhostCorp-telemetry-$stamp.json"
-$rows = New-Object System.Collections.Generic.List[object]
-$counterPaths = @(
-    '\Processor(_Total)\% Processor Time',
-    '\Memory\Available MBytes',
-    '\PhysicalDisk(_Total)\% Disk Time'
-)
+$rows = New-Object 'System.Collections.Generic.List[object]'
 $gpuCounterAvailable = $false
+$gpuCounterNote = $null
+
 try {
-    $counterPaths += '\GPU Engine(*)\Utilization Percentage'
-    $null = Get-Counter -Counter $counterPaths -MaxSamples 1 -ErrorAction Stop
+    $null = Get-Counter -Counter '\GPU Engine(*)\Utilization Percentage' -MaxSamples 1 -ErrorAction Stop
     $gpuCounterAvailable = $true
 } catch {
-    $counterPaths = @('\Processor(_Total)\% Processor Time','\Memory\Available MBytes','\PhysicalDisk(_Total)\% Disk Time')
+    $gpuCounterNote = $_.Exception.Message
 }
-$end = (Get-Date).AddSeconds($DurationSeconds)
+
 Write-Host "Collecting read-only performance telemetry for $DurationSeconds seconds."
 Write-Host "No processes, power settings, clocks, or device assignments will be changed."
+$end = (Get-Date).AddSeconds($DurationSeconds)
+$sampleNumber = 0
+
 while ((Get-Date) -lt $end) {
     $now = Get-Date
-    $cpu = (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime
-    $mem = Get-CimInstance Win32_OperatingSystem
+    $sampleNumber++
+    $cpu = $null
+    $cpuSource = $null
+    $cpuError = $null
+    $memory = $null
+    $memoryError = $null
     $gpu = @()
+    $gpuError = $null
+    $game = $null
+    $processError = $null
+
+    try {
+        $cpuData = Get-CimInstance -ClassName Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop
+        if ($null -ne $cpuData -and $null -ne $cpuData.PercentProcessorTime) {
+            $cpu = [math]::Round([double]$cpuData.PercentProcessorTime,2)
+            $cpuSource = 'Win32_PerfFormattedData_PerfOS_Processor'
+        } else {
+            throw 'CPU performance class returned no _Total value.'
+        }
+    } catch {
+        $cpuError = $_.Exception.Message
+        try {
+            $cpuCounter = Get-Counter -Counter '\Processor(_Total)\% Processor Time' -ErrorAction Stop
+            $cpu = [math]::Round([double]$cpuCounter.CounterSamples[0].CookedValue,2)
+            $cpuSource = 'Get-Counter'
+            $cpuError = $null
+        } catch {
+            $cpuError = $_.Exception.Message
+        }
+    }
+
+    try {
+        $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+        if ($null -ne $os.FreePhysicalMemory) {
+            $memory = [math]::Round(([double]$os.FreePhysicalMemory / 1024),0)
+        } else {
+            throw 'Windows did not return FreePhysicalMemory.'
+        }
+    } catch {
+        $memoryError = $_.Exception.Message
+    }
+
     if ($gpuCounterAvailable) {
         try {
-            $sample = Get-Counter -Counter '\GPU Engine(*)\Utilization Percentage' -ErrorAction Stop
-            $gpu = @($sample.CounterSamples | Where-Object CookedValue -gt 0 | ForEach-Object {
-                [pscustomobject]@{ Instance = $_.InstanceName; UtilizationPercent = [math]::Round($_.CookedValue,2) }
+            $gpuSample = Get-Counter -Counter '\GPU Engine(*)\Utilization Percentage' -ErrorAction Stop
+            $gpu = @($gpuSample.CounterSamples | Where-Object { $_.CookedValue -gt 0 } | ForEach-Object {
+                [pscustomobject]@{
+                    Instance = $_.InstanceName
+                    UtilizationPercent = [math]::Round([double]$_.CookedValue,2)
+                }
             })
-        } catch { $gpu = @() }
+        } catch {
+            $gpuError = $_.Exception.Message
+            $gpuCounterAvailable = $false
+        }
     }
-    $game = $null
+
     if ($ProcessName) {
-        $p = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($p) { $game = [pscustomobject]@{ Name=$p.ProcessName; CpuSeconds=[math]::Round($p.CPU,2); WorkingSetBytes=[int64]$p.WorkingSet64; Id=$p.Id } }
+        try {
+            $proc = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($proc) {
+                $game = [pscustomobject]@{
+                    Name = $proc.ProcessName
+                    CpuSeconds = if ($null -ne $proc.CPU) { [math]::Round([double]$proc.CPU,2) } else { $null }
+                    WorkingSetBytes = [int64]$proc.WorkingSet64
+                    Id = $proc.Id
+                }
+            }
+        } catch {
+            $processError = $_.Exception.Message
+        }
     }
+
     $rows.Add([pscustomobject]@{
         Timestamp = $now.ToString('o')
-        CpuTotalPercent = [double]$cpu
-        AvailableMemoryMB = [math]::Round($mem.FreePhysicalMemory / 1024,0)
-        GpuEngines = $gpu
+        SampleNumber = $sampleNumber
+        CpuTotalPercent = $cpu
+        CpuSource = $cpuSource
+        AvailableMemoryMB = $memory
+        GpuEngines = @($gpu)
         TargetProcess = $game
+        Errors = [pscustomobject]@{
+            Cpu = $cpuError
+            Memory = $memoryError
+            Gpu = $gpuError
+            Process = $processError
+        }
     })
+
     Start-Sleep -Seconds $IntervalSeconds
 }
-$rows | ForEach-Object {
-    [pscustomobject]@{
-        Timestamp=$_.Timestamp
-        CpuTotalPercent=$_.CpuTotalPercent
-        AvailableMemoryMB=$_.AvailableMemoryMB
-        GpuEngineCount=$_.GpuEngines.Count
-        TargetProcessCpuSeconds=$_.TargetProcess.CpuSeconds
-        TargetProcessWorkingSetBytes=$_.TargetProcess.WorkingSetBytes
-    }
-} | Export-Csv -LiteralPath $csvPath -NoTypeInformation -Encoding UTF8
-$summary = [ordered]@{
-    schemaVersion='1.0'
-    product='GhostCorp Read-only Performance Telemetry'
-    capturedAt=(Get-Date).ToString('o')
-    durationSeconds=$DurationSeconds
-    intervalSeconds=$IntervalSeconds
-    processFilter=$ProcessName
-    gpuEngineCountersAvailable=$gpuCounterAvailable
-    sampleCount=$rows.Count
-    averages=[ordered]@{
-        cpuTotalPercent=if($rows.Count){[math]::Round((($rows | Measure-Object CpuTotalPercent -Average).Average),2)}else{$null}
-        availableMemoryMB=if($rows.Count){[math]::Round((($rows | Measure-Object AvailableMemoryMB -Average).Average),0)}else{$null}
-    }
-    samples=@($rows)
-    csvPath=$csvPath
-    safety=[ordered]@{readOnly=$true;changesSystemSettings=$false;terminatesProcesses=$false;changesPowerLimits=$false}
-    limitations=@('GPU engine counters may be unavailable on some Windows builds or drivers.','This is not an FPS benchmark. Use the same repeatable game benchmark for baseline and dual-seat runs.','Compare average FPS, 1% lows and frame-time percentiles using a dedicated benchmark tool.')
+
+if ($rows.Count -eq 0) {
+    Write-Error 'No telemetry samples were collected.'
+    exit 3
 }
-$summary | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $jsonPath -Encoding UTF8
+
+try {
+    $csvRows = @($rows.ToArray() | ForEach-Object {
+        [pscustomobject]@{
+            Timestamp = $_.Timestamp
+            SampleNumber = $_.SampleNumber
+            CpuTotalPercent = $_.CpuTotalPercent
+            CpuSource = $_.CpuSource
+            AvailableMemoryMB = $_.AvailableMemoryMB
+            GpuEngineCount = @($_.GpuEngines).Count
+            TargetProcessCpuSeconds = if ($_.TargetProcess) { $_.TargetProcess.CpuSeconds } else { $null }
+            TargetProcessWorkingSetBytes = if ($_.TargetProcess) { $_.TargetProcess.WorkingSetBytes } else { $null }
+            SampleErrors = (@($_.Errors.PSObject.Properties | Where-Object Value | ForEach-Object { "$($_.Name): $($_.Value)" }) -join ' | ')
+        }
+    })
+    $csvRows | Export-Csv -LiteralPath $csvPath -NoTypeInformation -Encoding UTF8 -ErrorAction Stop
+} catch {
+    Write-Error ("Could not write CSV telemetry: {0}" -f $_.Exception.Message)
+    exit 4
+}
+
+$cpuValues = @($rows.ToArray() | Where-Object { $null -ne $_.CpuTotalPercent } | ForEach-Object { [double]$_.CpuTotalPercent })
+$memoryValues = @($rows.ToArray() | Where-Object { $null -ne $_.AvailableMemoryMB } | ForEach-Object { [double]$_.AvailableMemoryMB })
+$averageCpu = if ($cpuValues.Count) { [math]::Round((($cpuValues | Measure-Object -Average).Average),2) } else { $null }
+$averageMemory = if ($memoryValues.Count) { [math]::Round((($memoryValues | Measure-Object -Average).Average),0) } else { $null }
+$errorSamples = @($rows.ToArray() | Where-Object { $_.Errors.Cpu -or $_.Errors.Memory -or $_.Errors.Gpu -or $_.Errors.Process }).Count
+
+$summary = [ordered]@{
+    schemaVersion = '1.1'
+    product = 'GhostCorp Read-only Performance Telemetry'
+    capturedAt = (Get-Date).ToString('o')
+    durationSeconds = $DurationSeconds
+    intervalSeconds = $IntervalSeconds
+    processFilter = $ProcessName
+    gpuEngineCountersAvailable = $gpuCounterAvailable
+    gpuCounterNote = $gpuCounterNote
+    sampleCount = $rows.Count
+    samplesWithErrors = $errorSamples
+    averages = [ordered]@{
+        cpuTotalPercent = $averageCpu
+        availableMemoryMB = $averageMemory
+    }
+    samples = @($rows.ToArray())
+    csvPath = $csvPath
+    safety = [ordered]@{
+        readOnly = $true
+        changesSystemSettings = $false
+        terminatesProcesses = $false
+        changesPowerLimits = $false
+    }
+    limitations = @(
+        'GPU engine counters may be unavailable on some Windows builds or drivers.',
+        'Unavailable counters are recorded as null with diagnostic messages rather than aborting the entire capture.',
+        'This is not an FPS benchmark. Use the same repeatable game benchmark for baseline and dual-seat runs.',
+        'Compare average FPS, 1% lows and frame-time percentiles using a dedicated benchmark tool.'
+    )
+}
+try {
+    $summary | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $jsonPath -Encoding UTF8 -ErrorAction Stop
+} catch {
+    Write-Error ("Could not write JSON telemetry: {0}" -f $_.Exception.Message)
+    exit 5
+}
+
 Write-Host "CSV: $csvPath"
 Write-Host "JSON: $jsonPath"
-Write-Host "Average CPU: $($summary.averages.cpuTotalPercent)% | Average available RAM: $($summary.averages.availableMemoryMB) MB"
+Write-Host "Samples: $($rows.Count) | Samples with metric errors: $errorSamples"
+Write-Host "Average CPU: $averageCpu% | Average available RAM: $averageMemory MB"
+if ($null -eq $averageCpu -and $null -eq $averageMemory) {
+    Write-Warning 'Files were saved, but Windows did not provide CPU or memory values. Inspect the per-sample Errors fields in the JSON.'
+    exit 6
+}
