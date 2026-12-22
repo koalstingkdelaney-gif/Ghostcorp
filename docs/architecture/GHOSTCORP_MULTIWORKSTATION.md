@@ -1,6 +1,6 @@
 # GhostCorp Multi-Workstation Architecture
 
-Status: architecture and diagnostic scaffold only. Not a production multiseat engine.
+Status: architecture, diagnostics and draft-profile tooling only. Not a production multiseat engine.
 
 ## Goal
 Create two independently usable local workstations on one Windows PC, prioritizing the primary gaming seat and avoiding Microsoft-account registration. This is an original implementation based on public, user-visible behavior; it does not copy ASTER source, binaries, drivers, or proprietary implementation details.
@@ -72,6 +72,6 @@ Provide restore-point/backup instructions before driver/session changes. Provide
 
 ## Delivery status
 - User-confirmed: separate display outputs work; second monitor is connected to integrated Radeon.
-- This branch: architecture and read-only diagnostics scaffold.
-- Not implemented: independent input driver, Windows session broker, device assignment engine, production UI, signed installer.
-- Not verified: simultaneous independent seats, game performance, same-account safety.
+- Implemented on this branch: read-only hardware diagnostics; JSON draft seat-profile generator; structural validator that detects duplicate monitor/keyboard/mouse assignments; safety labels that prohibit accidental activation.
+- Not implemented: independent input driver, Windows session broker, device assignment engine, production UI, signed installer, activation/rollback.
+- Not verified: PowerShell execution on the target PC, simultaneous independent seats, game performance, same-account safety.
