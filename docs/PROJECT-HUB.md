@@ -77,3 +77,13 @@ Every actionable item must have a stable work ID, one canonical repository/path,
 ### Latest connector audit correction
 
 The completion endpoint now passes the authenticated request actor into the routine completion event instead of hard-coding `routine_worker`. The regression test asserts the event actor is preserved. This fixes audit attribution for owner-triggered completion; it does not implement a scheduler worker. Latest code commit: [50ce0c8](https://github.com/koalstingkdelaney-gif/Ghostcorp/commit/50ce0c899b1088703992ad9508b8bbd7111e7ab0). CI for this commit has not yet reported a result at the time of this update.
+
+
+### Connector CI and worker architecture update (2026-12-22)
+
+- PR #95 head `50ce0c899b1088703992ad9508b8bbd7111e7ab0` completed both `GhostCorp repository integrity` and `GhostCorp agency tests` successfully.
+- The connector completion audit now records the authenticated actor, with a regression test.
+- Existing reusable task infrastructure is present in `app/agent_runtime.py`: division-scoped claims, lease tokens, bounded retries, dead-lettering, and lifecycle gating. `app/worker.py` is a local-model worker for allowlisted drafting/research tasks, not a connector tool executor.
+- Updated `docs/CONNECTOR-OPERATIONS.md` to require reusing the existing queue for a future narrow connector dispatcher. Provider adapters, connector execution, and an always-on hosted worker remain unimplemented.
+- Latest connector docs commit: [b5f5244](https://github.com/koalstingkdelaney-gif/Ghostcorp/commit/b5f52441fa6ed5dc7678816ac15c76288f75188d).
+- Do not mark PR #95 deployed or the connector fleet operational based on CI success.
