@@ -28,7 +28,7 @@ The script is read-only and writes a timestamped report to the Desktop.
 
     powershell -ExecutionPolicy Bypass -File .\New-GhostCorpSeatProfile.ps1
 
-This inventories devices and writes a JSON draft. Validate it with:
+This inventories devices and writes a JSON draft. The draft is pre-seeded with the target-PC logical pairing: Seat 1 / Display 1 = `VID_0D62&PID_D96E` keyboard + `VID_03F0&PID_2941` HP mouse; Seat 2 / Display 2 = `VID_046D&PID_C318` Logitech keyboard + `VID_046D&PID_C077` Logitech mouse. `displayNumber` is only a display-order hint; select the actual `monitorInstanceId` from the inventory before activation. These are profile defaults, not live Windows assignments. Validate it with:
 
     powershell -ExecutionPolicy Bypass -File .\New-GhostCorpSeatProfile.ps1 -ValidateConfigPath .\my-seat-profile.json
 
