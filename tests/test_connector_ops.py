@@ -20,6 +20,8 @@ def test_health_check_is_audited_and_secrets_are_redacted():
     ops = ConnectorOps(":memory:")
     result = ops.record_health("github", "healthy", "run=abc api_key=secret123", "owner:test")
     assert result["health_state"] == "healthy"
+    assert result["updated_at"].endswith("Z")
+    assert result["updated_at"] != "owner:test"
     assert "secret123" not in result["evidence_ref"]
     events = ops.events()
     assert events[0]["event_type"] == "connector_health_recorded"
