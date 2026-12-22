@@ -108,7 +108,7 @@ class TikTokClient:
             raise TikTokAPIError("creator cannot publish at this time")
         post_info = {"privacy_level": privacy_level, "title": caption,
                      "disable_comment": bool(disable_comment), "disable_duet": bool(disable_duet),
-                     "disable_stitch": bool(disable_stitch)}
+                     "disable_stitch": bool(disable_stitch),\n                     "brand_content_toggle": False, "brand_organic_toggle": False}
         return self._post("/post/publish/video/init/", {
             "post_info": post_info,
             "source_info": {"source": "PULL_FROM_URL", "video_url": video_url},
