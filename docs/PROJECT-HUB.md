@@ -57,3 +57,18 @@ Do not paste private credentials, personal secrets, or entire chat transcripts i
 ## Current verification boundary
 
 The project conversation summaries available during this update identify the workstreams above, and the canonical backend README/status files were inspected. This does **not** establish that every historical conversation has been retrieved, that ChatGPT can automatically merge/move conversation threads, or that all listed integrations are running. ChatGPT conversation organization is controlled by the ChatGPT project UI. This hub provides a durable cross-linking index for implementation and handoffs; it must be extended as additional threads are reviewed.
+
+## Active engineering handoff (checked 2026-12-22)
+
+The following pull requests were re-read from GitHub during this update; treat their live GitHub state as authoritative:
+
+| Work item | Pull request | Current state | Latest observed CI |
+|---|---|---|---|
+| Unified project hub | [#100](https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/100) | Open, draft, mergeable | GhostCorp repository integrity: success on the previously checked head commit. A documentation update will trigger fresh CI. |
+| Connector operations control plane | [#95](https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/95) | Open, draft, mergeable | GhostCorp repository integrity: success; GhostCorp agency tests: success on the observed head commit. |
+
+**Next sequence:** (1) keep #100 as the cross-workstream index; (2) review and finish #95 because it supplies the operational control plane; (3) connect client projects through authenticated, versioned backend APIs; (4) add end-to-end tests for each client; (5) only then mark services connected or deployed. Do not merge draft PRs or represent a successful CI run as production deployment.
+
+### Cross-project linking rule
+
+Every actionable item must have a stable work ID, one canonical repository/path, a responsible workstream, acceptance criteria, a test command or CI evidence URL, dependency links, and a status. Conversation summaries are decision records, not substitutes for code review or implementation evidence. Keep credentials and private conversation contents out of Git.
