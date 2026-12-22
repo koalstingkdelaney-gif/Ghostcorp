@@ -11,10 +11,11 @@ import re
 import sqlite3
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 CONNECTOR_CATALOG = [
@@ -231,12 +232,18 @@ class ConnectorOps:
             raise ValueError("too many evidence references")
         safe_evidence = [_safe_text(x, 300) for x in evidence]
         with self.lock:
+            now = _now()
             cur = self.conn.execute("""UPDATE connector_routine_runs SET status=?,completed_at=?,
                 summary=?,evidence_json=? WHERE run_id=? AND status='planned'""",
-                (status, _now(), _safe_text(summary), json.dumps(safe_evidence), run_id))
-            self.conn.commit()
+                (status, now, _safe_text(summary), json.dumps(safe_evidence), run_id))
             if cur.rowcount != 1:
+                self.conn.rollback()
                 raise LookupError("planned run not found or already completed")
+            row = self.conn.execute("SELECT routine_id FROM connector_routine_runs WHERE run_id=?",
+                                    (run_id,)).fetchone()
+            self.conn.execute("UPDATE connector_routines SET last_run_at=?,updated_at=? WHERE routine_id=?",
+                              (now, now, row["routine_id"]))
+            self.conn.commit()
             return dict(self.conn.execute("SELECT * FROM connector_routine_runs WHERE run_id=?",
                                           (run_id,)).fetchone())
 
@@ -263,7 +270,7 @@ class ConnectorOps:
                 due.append(routine)
                 continue
             try:
-                last_epoch = time.mktime(time.strptime(last, "%Y-%m-%dT%H:%M:%SZ"))
+                last_epoch = datetime.strptime(last, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
             except ValueError:
                 due.append(routine)
                 continue
@@ -314,7 +321,7 @@ def build_connector_router(ops: ConnectorOps, require_owner, guard_mutation, act
 
     @router.post("/{connector_id}/health")
     def record_health(connector_id: str, payload: HealthIn,
-                      _=Depends(require_owner), request=Depends()):
+                      request: Request, _=Depends(require_owner)):
         guard_mutation()
         try:
             return ops.record_health(connector_id, payload.state, payload.evidence_ref,
