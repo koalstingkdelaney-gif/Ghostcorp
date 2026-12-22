@@ -8,7 +8,8 @@ The first integration is intentionally read-only and owner-only:
 
 - Read the owner's video metadata and collection names from the Skiv API.
 - Search the owner's library for speech, on-screen text, objects, actions, sounds, titles, and descriptions.\n- Load a selected video's speech transcript on demand for owner review; transcripts are returned to the browser only and are not persisted.
-- Display matching video IDs and timestamps in the existing GhostCorp Action Center.
+- Display video metadata and safe links back to owner-accessible Skiv video pages in the existing GhostCorp Action Center. Hidden videos do not receive standalone page links.
+- Display matching video IDs and timestamp offsets for in-library search results.
 - Keep the Skiv API key in the backend deployment secret manager as \`SKIV_API_KEY\`.
 - Authenticate all GhostCorp endpoints with the existing owner-admin gate.
 - Never expose the Skiv key, raw provider file IDs, or direct CDN URLs to browser JavaScript.
