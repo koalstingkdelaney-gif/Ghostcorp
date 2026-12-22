@@ -82,7 +82,12 @@ def test_dispatch_creates_idempotent_sandbox_queue_task(tmp_path):
     assert result["execution_mode"] == "sandbox_only"
     assert result["approval_required"] is True
     task = runtime.tasks()[0]
-    assert task["task_type"] == "ghostmind_idea"
+    assert task["task_type"] == "research_summary"
+    assert task["required_role"] == "researcher"
+    payload = __import__("json").loads(task["payload"])
+    assert payload["privacy_class"] == "internal"
+    assert "Idea: Research a new business opportunity" in payload["prompt"]
+    assert payload["execution_mode"] == "sandbox_only"
     assert task["division_slug"] == "research-lab"
     assert task["status"] == "queued"
     assert task["result"] == {}
@@ -107,3 +112,16 @@ def test_status_does_not_claim_thought_decoding_or_model_execution(tmp_path):
     assert status["model_execution"] == "NOT_CONNECTED"
     assert status["raw_neural_signal_storage"] is False
     assert status["default_spend_usd"] == 0
+
+
+def test_blank_and_public_capture_are_rejected(tmp_path):
+    client, _, _, _ = setup(tmp_path)
+    blank = client.post("/api/ghostmind/ideas", json={
+        "capture_kind": "text", "content": "   ", "consent_to_store": True,
+    })
+    assert blank.status_code == 422
+    public = client.post("/api/ghostmind/ideas", json={
+        "capture_kind": "text", "content": "private thought",
+        "privacy_class": "public", "consent_to_store": True,
+    })
+    assert public.status_code == 422
