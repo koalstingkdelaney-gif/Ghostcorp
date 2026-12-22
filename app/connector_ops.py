@@ -460,11 +460,12 @@ def build_connector_router(ops: ConnectorOps, require_owner, guard_mutation, act
             raise HTTPException(422, str(exc)) from exc
 
     @router.post("/runs/{run_id}/complete")
-    def complete_run(run_id: int, payload: RoutineCompleteIn,
+    def complete_run(run_id: int, payload: RoutineCompleteIn, request: Request,
                      _=Depends(require_owner)):
         guard_mutation()
         try:
-            return ops.complete_run(run_id, payload.status, payload.summary, payload.evidence,\n                                    actor_for_request(request))
+            return ops.complete_run(run_id, payload.status, payload.summary, payload.evidence,
+                                    actor_for_request(request))
         except LookupError as exc:
             raise HTTPException(409, str(exc)) from exc
         except ValueError as exc:
