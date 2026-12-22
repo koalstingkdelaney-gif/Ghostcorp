@@ -18,11 +18,11 @@ Skydive describes a team of persistent AI agents with their own browser/computer
 - Agents can list only their own grants and make GET requests only within the configured path prefixes.
 - Redirects are rejected; non-HTTPS origins, IP-literal hosts, non-public DNS results, traversal paths and oversized responses are rejected.
 - Request timeouts, query-size limits and response-size limits are bounded.
-- Connection and grant state is persistent in the existing GhostCorp SQLite database.
+- Connection and grant state is persistent in the existing GhostCorp SQLite database. Configuration, grant, revocation and request outcomes are written to an append-only event journal.
 - Gateway access is serialized through a process lock and events are recorded in an append-only table.
 
 ### Owner routes
-- `GET /api/owner/agent-connections`
+- `GET /api/owner/agent-connections/events` — append-only connector configuration, grant, revocation and request events.\n- `GET /api/owner/agent-connections`
 - `POST /api/owner/agent-connections`
 - `POST /api/owner/agent-connections/{connection_id}/grant`
 - `DELETE /api/owner/agent-connections/{connection_id}/grant/{machine_id}`
