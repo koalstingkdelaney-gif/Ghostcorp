@@ -246,7 +246,7 @@ class ConnectorOps:
                 raise ValueError("idempotency key is already assigned to another routine")
             return dict(row)
 
-    def complete_run(self, run_id: int, status: str, summary: str, evidence: list[str]) -> dict:
+    def complete_run(self, run_id: int, status: str, summary: str, evidence: list[str], actor: str = "routine_worker") -> dict:
         if status not in {"succeeded", "partial", "failed", "blocked"}:
             raise ValueError("unsupported run status")
         if len(evidence) > 20:
@@ -266,7 +266,7 @@ class ConnectorOps:
                               (now, now, row["routine_id"]))
             self.conn.execute("""INSERT INTO connector_ops_events
                 (at,actor,event_type,subject,detail) VALUES (?,?,?,?,?)""",
-                (now, "routine_worker", "routine_run_completed", str(run_id),
+                (now, _safe_text(actor, 120), "routine_run_completed", str(run_id),
                  _safe_text(status + ": " + summary, 800)))
             self.conn.commit()
             return dict(self.conn.execute("SELECT * FROM connector_routine_runs WHERE run_id=?",
@@ -464,7 +464,7 @@ def build_connector_router(ops: ConnectorOps, require_owner, guard_mutation, act
                      _=Depends(require_owner)):
         guard_mutation()
         try:
-            return ops.complete_run(run_id, payload.status, payload.summary, payload.evidence)
+            return ops.complete_run(run_id, payload.status, payload.summary, payload.evidence,\n                                    actor_for_request(request))
         except LookupError as exc:
             raise HTTPException(409, str(exc)) from exc
         except ValueError as exc:
