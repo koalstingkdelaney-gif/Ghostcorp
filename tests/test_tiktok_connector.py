@@ -22,11 +22,13 @@ class FakeResponse:
 
 
 class FakeClient:
-    payload = {"data": {"privacy_level_options": ["SELF_ONLY"], "can_post": True}, "error": {"code": "ok"}}
     def __init__(self, *args, **kwargs): pass
     def __enter__(self): return self
     def __exit__(self, *args): return False
-    def post(self, *args, **kwargs): return FakeResponse(self.payload)
+    def post(self, url, *args, **kwargs):
+        if url.endswith("/creator_info/query/"):
+            return FakeResponse({"data": {"privacy_level_options": ["SELF_ONLY"], "can_post": True}, "error": {"code": "ok"}})
+        return FakeResponse({"data": {"publish_id": "test-publish-id"}, "error": {"code": "ok"}})
 
 
 def test_direct_post_requires_explicit_consent(monkeypatch):
@@ -40,7 +42,7 @@ def test_direct_post_checks_creator_privacy_options_and_posts(monkeypatch):
     monkeypatch.setattr("app.tiktok_connector.httpx.Client", FakeClient)
     client = TikTokClient("test-token")
     result = client.initialize_video_direct_post("https://media.example/video.mp4", "caption", "SELF_ONLY", confirm_owner_consent=True)
-    assert result == {}
+    assert result["publish_id"] == "test-publish-id"
 
 
 def test_direct_post_rejects_unavailable_privacy_option(monkeypatch):
