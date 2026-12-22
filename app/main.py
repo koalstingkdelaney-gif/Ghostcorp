@@ -107,6 +107,10 @@ async def prevent_world_response_storage(request: Request, call_next):
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
         response.headers["Vary"] = "Cookie"
+    elif request.url.path == "/api/skiv" or request.url.path.startswith("/api/skiv/"):
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Vary"] = "Cookie, X-Federation-Admin"
     return response
 
 
