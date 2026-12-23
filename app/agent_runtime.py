@@ -155,6 +155,21 @@ class AgentRuntime:
             raise
 
     @_synchronized
+    def validate_lease(self, agent, task_id, lease_token):
+        """Verify a live queue lease without completing or extending it."""
+        if type(task_id) is not int or task_id <= 0 or not isinstance(lease_token, str):
+            return False
+        digest = hashlib.sha256(lease_token.encode()).hexdigest()
+        row = self.conn.execute(
+            """SELECT 1 FROM agent_tasks
+               WHERE id=? AND division_slug=? AND claimed_by=? AND lease_token_hash=?
+                 AND status='claimed' AND lease_until>=?""",
+            (task_id, agent.get("division_slug", ""), agent.get("machine_id", ""),
+             digest, int(time.time()))
+        ).fetchone()
+        return row is not None
+
+    @_synchronized
     def complete(self, agent, task_id, lease_token, result):
         encoded = json.dumps(result, separators=(",", ":"), ensure_ascii=False)
         if len(encoded.encode("utf-8")) > self.max_payload_bytes:
