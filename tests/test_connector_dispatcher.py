@@ -30,7 +30,8 @@ def fixture():
 def validate(agent, task, routines, adapters=None, *, paused=False, owner_authorized=True):
     return validate_connector_task(
         agent, task, routines, adapters or {},
-        paused=paused, owner_authorized=owner_authorized, now_epoch=1000,
+        paused=paused, owner_authorized=owner_authorized,
+        lease_validator=lambda _agent, _task_id, _lease: True, now_epoch=1000,
     )
 
 
@@ -55,6 +56,18 @@ def test_pause_and_owner_authorization_fail_closed(kwargs, reason):
     agent, task, routines = fixture()
     with pytest.raises(ConnectorDispatchBlocked, match=reason):
         validate(agent, task, routines, **kwargs)
+
+
+def test_queue_rejects_a_lease_not_confirmed_by_the_runtime():
+    agent, task, routines = fixture()
+    with pytest.raises(ConnectorDispatchBlocked, match="queue_lease_not_valid"):
+        validate_connector_task(
+            agent, task, routines,
+            {"github": {"health_read"}, "render": {"health_read"}},
+            paused=False, owner_authorized=True,
+            lease_validator=lambda _agent, _task_id, _lease: False,
+            now_epoch=1000,
+        )
 
 
 def test_non_operator_or_unprovisioned_worker_is_rejected():
