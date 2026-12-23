@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 TASK_TYPE = "connector_routine"
@@ -31,6 +31,7 @@ def validate_connector_task(
     *,
     paused: bool,
     owner_authorized: bool,
+    lease_validator: Callable[[Mapping[str, Any], int, str], bool],
     now_epoch: int | None = None,
 ) -> dict[str, Any]:
     """Return a minimal read-only plan, or fail closed.
@@ -64,6 +65,8 @@ def validate_connector_task(
         raise ConnectorDispatchBlocked("lease_missing_or_invalid")
     if type(expiry) is not int or expiry <= now:
         raise ConnectorDispatchBlocked("lease_expired_or_invalid")
+    if not callable(lease_validator) or not lease_validator(agent, task_id, lease):
+        raise ConnectorDispatchBlocked("queue_lease_not_valid")
 
     payload = task.get("payload")
     if not isinstance(payload, Mapping) or set(payload) != {"routine_id", "idempotency_key"}:
