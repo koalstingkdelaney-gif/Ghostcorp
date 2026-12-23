@@ -108,3 +108,26 @@ Do not create a second general-purpose task queue for connector routines. The ne
 7. Include concurrent-claim, lease-expiry, retry, dead-letter, pause, role-isolation, and secret-redaction tests before enabling a hosted worker.
 
 Current boundary: the queue and local-model worker are implemented foundations; connector routine dispatch and provider adapters are not implemented. No always-on worker or hosted service is claimed.
+
+## Connector dispatch preflight milestone
+
+The isolated connector-routine-dispatch-preflight branch adds a pure preflight
+policy for a future connector queue consumer. It is not a worker and does not
+make provider calls.
+
+- Accepts only the connector_routine task type and an explicit allowlist of
+  read-only routine IDs.
+- Requires a provisioned operator identity, matching division, a non-expired
+  claimed-task lease, owner authorization, and a disabled global pause.
+- Requires a minimal payload containing only a routine ID and bounded
+  idempotency key.
+- Requires a declared health_read or inventory_read adapter capability for
+  every connector in the routine before returning a plan.
+- Rejects draft-only and finance routines, missing adapters, extra task fields,
+  stale leases, and incomplete identity. It never treats missing adapters as
+  healthy and never invokes an adapter.
+
+This is a policy boundary only. It does not claim that provider adapters,
+lease renewal, routine ledger completion, retries, or a hosted dispatcher are
+implemented. Those require a separately reviewed execution layer and tests
+against the existing agent queue.
