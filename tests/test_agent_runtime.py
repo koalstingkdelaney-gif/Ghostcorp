@@ -74,3 +74,17 @@ def test_registered_agent_must_explicitly_enter_working_before_claim(tmp_path):
     assert runtime.claim(agent) is None
     lifecycle.transition(agent["machine_id"], "WORKING", goal="Startup complete")
     assert runtime.claim(agent)["task_key"] == "task-lifecycle-gate"
+
+
+def test_validate_lease_checks_worker_token_status_and_expiry(tmp_path):
+    runtime, token = setup(tmp_path)
+    agent = runtime.authenticate(token)
+    runtime.enqueue("task-lease-check", "research-lab", "researcher", "research", {})
+    task = runtime.claim(agent)
+    assert runtime.validate_lease(agent, task["task_id"], task["lease_token"]) is True
+    assert runtime.validate_lease(agent, task["task_id"], "wrong-token-" + "x" * 20) is False
+    other = dict(agent, machine_id="different-agent")
+    assert runtime.validate_lease(other, task["task_id"], task["lease_token"]) is False
+    runtime.conn.execute("UPDATE agent_tasks SET lease_until=0 WHERE id=?", (task["task_id"],))
+    runtime.conn.commit()
+    assert runtime.validate_lease(agent, task["task_id"], task["lease_token"]) is False
