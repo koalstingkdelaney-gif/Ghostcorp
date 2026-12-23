@@ -118,7 +118,8 @@ make provider calls.
 - Accepts only the connector_routine task type and an explicit allowlist of
   read-only routine IDs.
 - Requires a provisioned operator identity, matching division, a non-expired
-  claimed-task lease, owner authorization, and a disabled global pause.
+  lease that is verified against the durable queue's claimed row, owner
+  authorization, and a disabled global pause.
 - Requires a minimal payload containing only a routine ID and bounded
   idempotency key.
 - Requires a declared health_read or inventory_read adapter capability for
