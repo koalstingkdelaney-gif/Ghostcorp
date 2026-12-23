@@ -114,3 +114,32 @@ def test_extra_payload_fields_are_rejected_to_prevent_hidden_commands():
         validate(agent, task, routines, {
             "github": {"health_read"}, "render": {"health_read"},
         })
+
+
+def test_preflight_uses_real_agent_runtime_lease_validation(tmp_path):
+    from app.agent_runtime import AgentRuntime
+    from app.federation import FederationRegistry
+
+    db = str(tmp_path / "dispatch.db")
+    federation = FederationRegistry(db)
+    federation.create_division("operations", "Operations", "")
+    created = federation.create_agent("operations", "operator")
+    runtime = AgentRuntime(db)
+    agent = runtime.authenticate(created["agent_token"])
+    runtime.enqueue(
+        "connector-task-01", "operations", "operator", "connector_routine",
+        {"routine_id": "infra_health_15m", "idempotency_key": "infra-run-0002"},
+    )
+    task = runtime.claim(agent)
+    assert task is not None
+    plan = validate_connector_task(
+        agent, task, [{
+            "routine_id": "infra_health_15m", "enabled": True,
+            "mode": "read_only", "connector_ids": ["github", "render"],
+        }],
+        {"github": {"health_read"}, "render": {"inventory_read"}},
+        paused=False, owner_authorized=True,
+        lease_validator=runtime.validate_lease,
+    )
+    assert plan["task_id"] == task["task_id"]
+    assert plan["provider_calls_executed"] is False
