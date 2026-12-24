@@ -534,16 +534,148 @@ private fun DeviceScreen(
 
 @Composable
 private fun HomeScreen(network: String, backendStatus: String, backgroundHealthStatus: String, onOwnerSignIn: () -> Unit) {
-    SectionCard("System status", "Phone connectivity: $network\nGhostCorp backend: $backendStatus\nBackground health check: $backgroundHealthStatus\nOwner app session: not enrolled") {
-        Text("Website browser sign-in does not authenticate this Android installation. Device authorization is still required.", color = Color(0xFFFFC58A), style = MaterialTheme.typography.bodySmall)
-        Button(onClick = onOwnerSignIn) { Text("Open GhostCorp owner sign-in") }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF142A35)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("GHOSTCORP  /  SPECTRE", color = Color(0xFF75E0C0), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "Your operations.\nOne command center.",
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(
+                    "A private control surface for Jarvis, the Hive, maps, public-safety intelligence and your connected devices.",
+                    color = Color(0xFFD0DCE4),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusPill("PHONE", network, Color(0xFF75E0C0))
+                }
+                Button(
+                    onClick = onOwnerSignIn,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Continue to owner sign-in")
+                }
+            }
+        }
+
+        Text("SYSTEM OVERVIEW", color = Color(0xFF75E0C0), style = MaterialTheme.typography.labelLarge)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            StatusTile(
+                "BACKEND",
+                backendStatus,
+                "HTTPS health check",
+                Modifier.weight(1f)
+            )
+            StatusTile(
+                "BACKGROUND",
+                backgroundHealthStatus,
+                "Last health result",
+                Modifier.weight(1f)
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            StatusTile(
+                "JARVIS",
+                "Not connected",
+                "Conversation service",
+                Modifier.weight(1f)
+            )
+            StatusTile(
+                "AI HIVE",
+                "Workers unavailable",
+                "Live execution",
+                Modifier.weight(1f)
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            StatusTile(
+                "MAPS",
+                "Provider missing",
+                "Tiles and place search",
+                Modifier.weight(1f)
+            )
+            StatusTile(
+                "RADAR",
+                "Feeds unverified",
+                "Public-source coverage",
+                Modifier.weight(1f)
+            )
+        }
+
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2634)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("OWNER CONTROL", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Your website session and this Android installation are separate security identities. Pair this device only through the verified GhostCorp owner flow.",
+                    color = Color.LightGray,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    "No simulated agent counts, invented incident feeds or fake connection indicators are shown here.",
+                    color = Color(0xFFFFC58A),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
-    SectionCard("Your GhostCorp workspace", "One app shell for Jarvis, maps, public safety, the AI hive and device tools.") {
-        Text("Use the navigation bar to open each module. Offline features are separated from services that still need a secure backend connection.", color = Color.LightGray)
-    }
-    SectionCard("Privacy controls", "Camera runs only when opened and permission is granted. Voice notes are stored locally on this device. No background camera or microphone capture.") {}
 }
 
+@Composable
+private fun StatusPill(label: String, value: String, accent: Color) {
+    Surface(
+        color = Color(0xFF203C46),
+        contentColor = accent,
+        shape = RoundedCornerShape(50)
+    ) {
+        Text(
+            "$label  •  $value",
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 2
+        )
+    }
+}
+
+@Composable
+private fun StatusTile(title: String, value: String, detail: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2634))
+    ) {
+        Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text(title, color = Color(0xFF75E0C0), style = MaterialTheme.typography.labelMedium)
+            Text(value, color = Color.White, style = MaterialTheme.typography.titleSmall)
+            Text(detail, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
 @Composable
 private fun JarvisScreen(notes: List<String>, onVoiceNote: () -> Unit, onSaveNote: (String) -> Unit, onDeleteNotes: () -> Unit, onExportNotes: () -> Unit, onImportNotes: () -> Unit, onOpenLocalChat: () -> Unit) {
     var draft by remember { mutableStateOf("") }
