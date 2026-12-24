@@ -53,6 +53,39 @@ Signing private keys belong in restricted CI secrets or a release-signing servic
 - Update checks use WorkManager with network constraints and bounded backoff; manual Check now is also available inside Spectre.
 - Provide pause/resume, release notes, current version, last check, result, and rollback status in the in-app Update Center.
 
+## Jarvis hands-free voice assistant and phone actions
+
+Product requirement: the owner can invoke Jarvis while Spectre is not visible, including from the Android home screen or while using another app, using a configurable wake phrase such as “Hey Jarvis”, where the device and Android assistant role support it. Jarvis should present a compact, accessible assistant surface and return to the prior app when dismissed.
+
+### Invocation and microphone privacy
+
+- Preferred integration: implement a proper Android VoiceInteractionService and request the system assistant role where supported. Evaluate Android hotword enrollment / DSP support per device; do not assume every Android OEM exposes third-party always-on hotword detection.
+- If system hotword integration is unavailable, offer an explicit user-started foreground listening mode with a persistent Android microphone notification and visible stop control. Do not secretly or invisibly record audio, and do not claim reliable wake-word detection while the app is force-stopped, microphone access is denied, or Android/OEM background restrictions prevent it.
+- Request microphone permission in context, explain battery impact, provide a clear pause/disable control, and never upload continuous ambient audio. Prefer on-device wake-word detection; only stream audio after wake phrase and an explicit interaction, with a visible listening indicator.
+- Respect Android microphone privacy indicators, foreground-service types and restrictions, battery optimizations, lock-screen security, and notification permission. Never try to bypass OS privacy controls.
+
+### Phone and app actions
+
+- Open Google/search inside Spectre's trusted in-app search surface by default. If the user explicitly asks to open the Google app, use the Android app launch mechanism when installed and permitted.
+- Calls: resolve the intended contact and number, read back the recipient, and ask for confirmation before initiating a call. Use the system dialer flow by default; direct calling requires the appropriate Android permission and explicit user approval.
+- Texts: compose the message, show the recipient and exact message, and obtain confirmation before sending. Use the system SMS composer by default. Direct SMS sending requires the relevant permission and, on many Android versions/distribution channels, default-SMS-role and policy requirements; do not silently send texts or evade those requirements.
+- Contact lookup must use the least-privilege supported contact picker where possible. Do not upload the address book or call/message people without the owner's explicit instruction and confirmation.
+- Require confirmation for consequential actions, ambiguous contacts, premium-rate numbers, international calls, and messages with sensitive content. Provide cancel and undo where technically possible.
+- Keep a visible action history showing what Jarvis heard, what it interpreted, the recipient/action, the confirmation, and the result. Do not claim a call connected or message delivered until Android/service results confirm it.
+- First-party GhostCorp controls remain inside Spectre. Android-owned permission, role-selection, call, and SMS confirmation surfaces may appear when required by the OS; return to the Jarvis surface afterward where possible.
+
+### Acceptance tests
+
+- [ ] User can choose and configure the supported Jarvis invocation method from Spectre settings.
+- [ ] On supported devices, the VoiceInteractionService / assistant-role invocation works from the home screen and while another app is foregrounded.
+- [ ] If hardware hotword is unsupported, Spectre clearly offers the foreground listening alternative and does not claim background wake-word availability.
+- [ ] Microphone permission denial, revocation, force-stop, reboot, battery restrictions, and notification denial are handled honestly and safely.
+- [ ] Wake-word detection is on-device where supported; ambient audio is not continuously uploaded.
+- [ ] Google search opens in the in-app surface by default.
+- [ ] Call and SMS recipient plus exact action are confirmed before execution; permission and Android role requirements are respected.
+- [ ] Contact ambiguity, cancellation, denied permission, offline backend, and failed call/SMS actions produce clear in-app results.
+- [ ] No app action silently bypasses Android privacy controls or sends a call/message without the owner's authorization.
+
 ## Update notifications
 
 The owner must receive an Android notification when a verified update becomes available, even when Spectre is not currently open, subject to Android notification permission and device connectivity.
