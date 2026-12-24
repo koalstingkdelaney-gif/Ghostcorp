@@ -192,3 +192,38 @@ Expose actual Android API level, One UI/build fingerprint, available memory clas
 ### Delivery status discipline
 
 The device profile and tests above are requirements, not proof that the feature exists. Keep wake-word support, update notifications, background delivery, and native in-app updates labeled planned or unverified until a signed build passes the corresponding physical-device tests. Never report a GitHub commit or pull request as an installed phone update.
+
+
+## Conversation-to-build automation
+
+The owner wants improvements discussed in ChatGPT conversations to reach the installed Spectre app without repeated manual APK downloads. Treat the conversation as a product request source, not as an executable deployment channel.
+
+Required pipeline:
+
+1. A conversation produces a scoped change proposal with affected modules, acceptance criteria, data/privacy impact, and rollback plan.
+2. The implementation is committed to the existing GhostCorp repository. Only committed repository changes can trigger CI; a chat message by itself cannot alter an installed APK or grant the assistant persistent access to the handset.
+3. The Spectre Android workflow runs unit tests and builds a preview APK automatically when Android source or this update specification changes.
+4. A production candidate is built only when the established release keystore is supplied through protected GitHub Actions secrets. The signing key must never be generated per run, placed in source control, or sent in a conversation.
+5. A release publication service must create a signed, monotonic manifest and publish compatible declarative content bundles. Spectre must fetch and verify them in-app, stage them, run health checks, then activate or roll back.
+6. Native APK updates use the same application ID and long-lived signing identity. Android/Play may require a system confirmation; a normal app cannot silently bypass that operating-system control.
+
+### Safe autonomy policy
+
+- Automatically build and test committed changes. Automatically stage and apply only signed, schema-valid, backward-compatible declarative content that passes the release policy.
+- Do not let arbitrary chat text, generated code, remote JavaScript, or a model response execute directly on the phone.
+- Native code, permissions, authentication, payments, device control, data export, and security-boundary changes require protected review and appropriate owner authorization before release.
+- Never install an unsigned APK, change the signing identity, disable Android protections, or represent a CI artifact as an installed update.
+- Preserve an immutable release record: source commit, CI run, test results, manifest sequence, content digest, signing-key identifier, rollout state, and rollback result.
+
+### Current pipeline implementation status
+
+- [x] Android CI runs unit tests and assembles a preview APK on relevant repository changes.
+- [x] CI emits a SHA-256 checksum for the preview artifact.
+- [x] CI supports a signed release-candidate build when protected release-keystore secrets are configured.
+- [ ] Production signing secrets and the owner's stable release keystore are configured and verified.
+- [ ] Signed manifest publisher and deployed /api/mobile/spectre/manifest endpoint exist.
+- [ ] In-app manifest verifier, content staging/rollback client, and update history are implemented.
+- [ ] Push notification sender, FCM token registration, and release notifications are deployed.
+- [ ] Physical Galaxy A16 update-over-install and content-update tests pass.
+
+A successful CI build is not the same as a release published to the phone. Until the unchecked items are complete, Spectre must display the update channel as not configured rather than claim hands-free updates are live.
