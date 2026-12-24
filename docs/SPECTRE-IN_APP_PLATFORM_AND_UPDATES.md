@@ -157,3 +157,38 @@ Initial physical-device target is the owner's Samsung Galaxy A16 5G, model SM-S1
 - [ ] Verify notification delivery with Spectre foregrounded, backgrounded, process removed, network unavailable, and notification permission denied.
 - [ ] Keep features marked unavailable until a physical-device test passes; offer a clearly labeled fallback instead of pretending a hardware capability exists.
 
+
+
+## Reference device: Samsung Galaxy A16 5G (SM-S166V, Verizon)
+
+The owner's supplied Android settings screenshot identifies the reference handset as Galaxy A16 5G, model SM-S166V. The screenshot does not establish RAM, chipset, Android release, free storage, or hotword-DSP support. Read those values from the handset at runtime and record them in a device diagnostic report; do not hard-code marketing specifications as observed device facts.
+
+### Resource budget and workload placement
+
+- Treat the A16 as the secure edge terminal and interaction device, not the AI fleet host.
+- Keep the native shell lightweight. Load one feature module at a time, release inactive views and media resources, paginate long feeds, and avoid retaining multiple WebViews or model runtimes.
+- Keep always-on wake detection, if supported by the exact firmware, to a small on-device keyword model. Do not run a general-purpose LLM continuously in the background.
+- Run large language models, multi-agent orchestration, research crawling, embeddings/indexing, simulation, and business workloads on remote workers with quotas, queues, timeouts, and per-agent resource limits.
+- Provide graceful offline behavior: local notes and cached read-only content remain available; actions requiring backend authorization are queued only when safe and are never represented as completed until confirmed by the service.
+- Use bounded encrypted local storage for notes, settings, cached manifests, and pending drafts. Evict caches before user data. Preserve the installation identity in Android Keystore across ordinary app updates.
+- Add a low-memory mode that pauses nonessential sync, unloads inactive modules, caps image/cache sizes, and leaves essential navigation, notifications, and user-initiated voice capture responsive.
+- Schedule bounded background work with WorkManager constraints and exponential backoff. Use push delivery for release alerts; do not maintain a permanent polling loop.
+
+### Runtime diagnostics required on the handset
+
+Expose actual Android API level, One UI/build fingerprint, available memory class, current memory pressure, free app storage, battery optimization state, notification permission, microphone permission, assistant-role state, network reachability, last successful backend health check, and update-manifest verification result. Mark unknown values as unknown. Distinguish phone connectivity from backend connectivity.
+
+### A16 acceptance tests before enabling hands-free claims
+
+- [ ] Confirm exact Android / One UI version and security patch from the physical handset.
+- [ ] Verify whether the exact Verizon firmware supports third-party VoiceInteractionService hotword enrollment and a DSP-backed hotword path. Chipset presence alone is not proof.
+- [ ] Test invocation from home screen, while another app is foregrounded, screen-off, after reboot, under battery saver, and after process recreation.
+- [ ] Verify clear microphone indicators, foreground-service notification where required, immediate mute/stop, permission revocation, and no ambient-audio upload or retention.
+- [ ] Measure cold start, wake false-accept / false-reject rates, memory pressure, thermal behavior, battery drain, and offline recovery on the actual device.
+- [ ] Verify content update staging, signature validation, atomic activation, rollback, and preservation of encrypted local data.
+- [ ] Verify native update-over-install with the same application ID and signing identity; uninstall-first is a release-blocking defect.
+- [ ] Verify push notification delivery in foreground, background, process-removed, battery-restricted, offline, and permission-denied states. Show in-app update history even when push delivery is unavailable.
+
+### Delivery status discipline
+
+The device profile and tests above are requirements, not proof that the feature exists. Keep wake-word support, update notifications, background delivery, and native in-app updates labeled planned or unverified until a signed build passes the corresponding physical-device tests. Never report a GitHub commit or pull request as an installed phone update.
