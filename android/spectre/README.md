@@ -20,3 +20,8 @@ gradle --no-daemon testDebugUnitTest assembleDebug
 Output: `app/build/outputs/apk/debug/app-debug.apk`. The `.github/workflows/spectre-android.yml` job runs those commands and stores a private, short-lived debug artifact. Debug signing uses a generated debug key, **not** the owner's production release key; it is not a reproducible bit-for-bit signed release and cannot be treated as a secure update channel. Never publish or install a binary from an untrusted source. Owner approval, reviewed release signing, secure update verification, actual device testing and deployed-backend security review are prerequisites for a release.
 
 This build has not been verified on a physical Android device. Installing and launching, Android permission flows, camera, location, persistence, accessibility and real backend connectivity remain unverified. No code provisions cloud hosting or guarantees 24/7 operation.
+
+
+## In-app operation and updates
+
+Spectre's product requirement is that first-party GhostCorp workflows remain inside the app and ordinary feature/content updates do not require uninstalling or reinstalling. See [the in-app platform and update architecture](../../docs/SPECTRE-IN_APP_PLATFORM_AND_UPDATES.md) for the two-lane update model, security requirements, Android platform limits, and release acceptance checklist. The current preview does not yet ship the update client, deployed manifest endpoint, pinned verification key, or production release-signing pipeline. Do not describe automatic updates as operational until those pieces and physical-device update-over-install tests pass.
