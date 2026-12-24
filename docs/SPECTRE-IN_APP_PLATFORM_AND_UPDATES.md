@@ -86,6 +86,10 @@ The public scanner directory and other third-party content should be shown in an
 - [ ] Local notes, preferences, enrollment, and module selection survive both content and native updates.
 - [ ] WorkManager checks only under configured network/battery constraints and uses bounded retries.
 - [ ] Owner can check, pause, resume, inspect history, and read release notes inside Spectre.
+- [ ] Verified update availability triggers one Android notification per release sequence, including while the app is closed, when push delivery and notification permission are available.
+- [ ] Notification tap deep-links to the in-app Update Center; denied notification permission is clearly surfaced without falsely claiming alerts are enabled.
+- [ ] FCM push payloads are treated only as hints; the app independently fetches and cryptographically verifies the signed manifest before offering an update.
+- [ ] WorkManager provides a bounded network-constrained fallback and notification deduplication survives process restarts.
 - [ ] Native update uses Play In-App Updates or Android PackageInstaller; no silent-install bypass.
 - [ ] First-party workflows do not require a generic browser handoff.
 - [ ] Physical-device tests cover update-over-install, process death, offline recovery, low storage, and rollback.
