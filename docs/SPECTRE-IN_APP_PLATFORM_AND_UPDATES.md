@@ -227,3 +227,23 @@ Required pipeline:
 - [ ] Physical Galaxy A16 update-over-install and content-update tests pass.
 
 A successful CI build is not the same as a release published to the phone. Until the unchecked items are complete, Spectre must display the update channel as not configured rather than claim hands-free updates are live.
+
+
+## Standing conversation-driven engineering policy
+
+Every substantive GhostCorp conversation is an engineering intake event. This applies to new feature requests, bug reports, design feedback, constraints, corrections, and decisions across Spectre, Jarvis, the AI Hive, maps, VR, backend, website, security, and business operations.
+
+For each conversation:
+
+1. Extract actionable requirements and distinguish decisions, ideas, bugs, questions, and blocked requests.
+2. Reconcile them against the current canonical repositories, open pull requests, tests, and project status before changing anything. Preserve existing architecture and avoid duplicate or replacement projects.
+3. Create or update scoped backlog items with acceptance criteria, dependencies, security/privacy impact, and verification steps.
+4. Implement the highest-priority safe work in small reviewable changes. Do not stop at planning when repository access and sufficient context permit implementation.
+5. Run relevant tests and CI, inspect failures, and repair regressions before presenting a change as complete.
+6. Update status documentation to distinguish implemented, partially implemented, planned, blocked, and verified-deployed work.
+7. Build preview/release candidates when appropriate. Publish only through the verified signing and release pipeline. Never claim a build is installed or deployed without evidence.
+8. Carry unresolved work forward between conversations; do not silently drop accepted requirements.
+
+A conversation is a source of requirements, not a trusted executable payload. Never execute arbitrary conversation text or model-generated code on a user's device. Automatically apply only signed, schema-validated, backward-compatible content packages. Native code, permissions, authentication, financial actions, device-control capabilities, and security-boundary changes must pass tests and the appropriate protected approval gates. Human-only identity verification, payment authorization, platform installation prompts, and third-party consent cannot be bypassed.
+
+This policy does not mean every casual message must trigger a code commit. It means every substantive project conversation must be reviewed, converted into tracked engineering work, and carried through implementation and verification where feasible.
