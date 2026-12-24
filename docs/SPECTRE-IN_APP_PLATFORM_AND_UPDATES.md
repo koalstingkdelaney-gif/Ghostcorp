@@ -131,3 +131,29 @@ The public scanner directory and other third-party content should be shown in an
 ## Current blockers
 
 The inspected Spectre preview does not yet have a deployed mobile update manifest endpoint, pinned release verification key, production release-signing configuration, or an established Play/private-package distribution channel. The Android app currently contains external browser intents for several first-party flows. Those are implementation gaps, not capabilities to claim as complete.
+## Reference-device profile: Samsung Galaxy A16 5G (Verizon)
+
+Initial physical-device target is the owner's Samsung Galaxy A16 5G, model SM-S166V. The supplied device screen identifies the model and carrier; Verizon's published A16 5G specifications list Exynos 1330 octa-core, 4 GB RAM, 128 GB storage, 6.7-inch 90 Hz FHD+ Super AMOLED display, 5,000 mAh battery, 5G, and Bluetooth 5.3. Confirm the exact installed Android / One UI build and available storage on-device before release qualification.
+
+### Architecture sized for this device
+
+- Treat the phone as the secure edge client, not the fleet inference server. Do not attempt to run thousands of model instances or large frontier models concurrently on 4 GB RAM.
+- Keep the always-available voice entrypoint lightweight: Android VoiceInteractionService / supported hotword DSP path when selected as the system assistant and available on the device; use on-device wake-word detection only when hardware/API support is verified.
+- Run the compact wake-word and command capture path locally. Send only the post-wake user request to the selected inference backend; show a clear listening state and provide mute/disable controls.
+- Use cloud or remote workers for large language models, multi-agent orchestration, long-running research, indexing, simulation, and business workflows. Apply timeouts, quotas, queueing, and graceful offline behavior.
+- Keep local persistence small and encrypted: device identity in Android Keystore, private notes and pending actions in app-private storage, bounded cache with eviction, and no raw ambient-audio archive.
+- Schedule background sync and update checks through WorkManager with network/battery constraints and bounded backoff. Use push notifications for prompt release alerts; do not poll continuously.
+- Make UI responsive on the 6.7-inch 90 Hz display and avoid heavyweight animations, oversized webviews, or keeping every module alive in memory. Load modules on demand and release inactive resources.
+- Add a low-memory mode that reduces cache, pauses nonessential background work, unloads inactive model/runtime components, and preserves the voice/notification control path.
+- Provide a diagnostics screen showing actual RAM pressure, free storage, battery restrictions, network state, backend reachability, wake-word availability, assistant-role status, and notification permission. Never display assumed connectivity as verified.
+
+### Device qualification and honest limits
+
+- [ ] Record exact Android version, One UI version, security patch, build fingerprint, RAM class, free storage, and battery-optimization state from the physical A16.
+- [ ] Verify whether this exact Verizon firmware exposes a usable third-party always-on hotword DSP model for the selected wake phrase. Do not infer support from the chipset alone.
+- [ ] Test the selected VoiceInteractionService as default digital assistant, screen-off invocation, app-switched invocation, reboot recovery, battery saver, and microphone permission revocation.
+- [ ] Benchmark startup latency, wake-word false accepts/rejects, memory use, thermal behavior, battery drain, and network failure on the actual handset.
+- [ ] Test content updates and signed APK update-over-install without uninstalling, while preserving Keystore identity and app data.
+- [ ] Verify notification delivery with Spectre foregrounded, backgrounded, process removed, network unavailable, and notification permission denied.
+- [ ] Keep features marked unavailable until a physical-device test passes; offer a clearly labeled fallback instead of pretending a hardware capability exists.
+
