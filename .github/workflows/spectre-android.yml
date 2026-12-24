@@ -1,18 +1,29 @@
-name: Spectre Android private debug APK
+name: Spectre Android build pipeline
+
 on:
   push:
-    paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
+    paths:
+      - 'android/spectre/**'
+      - 'docs/SPECTRE-IN_APP_PLATFORM_AND_UPDATES.md'
+      - '.github/workflows/spectre-android.yml'
   pull_request:
-    paths: ['android/spectre/**', '.github/workflows/spectre-android.yml']
-  schedule:
-    - cron: "23 6 * * *" # Daily cloud build; artifact is retained for 7 days.
+    paths:
+      - 'android/spectre/**'
+      - 'docs/SPECTRE-IN_APP_PLATFORM_AND_UPDATES.md'
+      - '.github/workflows/spectre-android.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: spectre-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -24,13 +35,75 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: '8.9'
-      - name: Build and test debug APK
+
+      - name: Run unit tests and build preview APK
         working-directory: android/spectre
         run: gradle --no-daemon testDebugUnitTest assembleDebug
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+
+      - name: Create preview checksum
+        run: |
+          cd android/spectre/app/build/outputs/apk/debug
+          sha256sum app-debug.apk > app-debug.apk.sha256
+
+      - name: Upload preview APK (not a production update)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ghostcorp-spectre-debug-apk
-          path: android/spectre/app/build/outputs/apk/debug/app-debug.apk
+          name: ghostcorp-spectre-preview-${{ github.sha }}
+          path: |
+            android/spectre/app/build/outputs/apk/debug/app-debug.apk
+            android/spectre/app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
-          retention-days: 7
-# Debug build only; no signing keys, release, production deployment or publication.
+          retention-days: 14
+
+      - name: Prepare release signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SPECTRE_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SPECTRE_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SPECTRE_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SPECTRE_RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing is not configured; no installable production APK will be published."
+            exit 0
+          fi
+          install -d -m 700 "$RUNNER_TEMP/spectre-signing"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/spectre-signing/release.jks"
+          chmod 600 "$RUNNER_TEMP/spectre-signing/release.jks"
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed release APK
+        if: steps.signing.outputs.enabled == 'true'
+        working-directory: android/spectre
+        env:
+          SPECTRE_RELEASE_STORE_FILE: ${{ runner.temp }}/spectre-signing/release.jks
+          SPECTRE_RELEASE_STORE_PASSWORD: ${{ secrets.SPECTRE_RELEASE_STORE_PASSWORD }}
+          SPECTRE_RELEASE_KEY_ALIAS: ${{ secrets.SPECTRE_RELEASE_KEY_ALIAS }}
+          SPECTRE_RELEASE_KEY_PASSWORD: ${{ secrets.SPECTRE_RELEASE_KEY_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Create release checksum
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          cd android/spectre/app/build/outputs/apk/release
+          sha256sum app-release.apk > app-release.apk.sha256
+
+      - name: Upload signed release candidate
+        if: steps.signing.outputs.enabled == 'true' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ghostcorp-spectre-release-candidate-${{ github.sha }}
+          path: |
+            android/spectre/app/build/outputs/apk/release/app-release.apk
+            android/spectre/app/build/outputs/apk/release/app-release.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/spectre-signing"
+
+# Preview builds are CI artifacts only. Signed release candidates require the
+# owner's existing production keystore and protected GitHub Actions secrets.
+# This workflow does not publish to a store or silently install updates.
