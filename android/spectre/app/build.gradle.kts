@@ -3,6 +3,18 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val releaseStoreFile = System.getenv("SPECTRE_RELEASE_STORE_FILE")
+val releaseStorePassword = System.getenv("SPECTRE_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("SPECTRE_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("SPECTRE_RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "net.ghostcorp.spectre"
     compileSdk = 35
@@ -16,8 +28,24 @@ android {
         versionCode = 4
         versionName = "0.3.1-preview"
     }
-    // Keep Java and Kotlin bytecode targets aligned. The previous build used
-    // javac's default 1.8 target while Kotlin emitted Java 17 bytecode.
+    signingConfigs {
+        create("release") {
+            if (hasReleaseSigning) {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            isMinifyEnabled = false
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -26,6 +54,7 @@ android {
         jvmTarget = "17"
     }
 }
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation("androidx.core:core-ktx:1.15.0")
