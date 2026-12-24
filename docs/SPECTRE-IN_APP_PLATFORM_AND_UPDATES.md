@@ -53,6 +53,21 @@ Signing private keys belong in restricted CI secrets or a release-signing servic
 - Update checks use WorkManager with network constraints and bounded backoff; manual Check now is also available inside Spectre.
 - Provide pause/resume, release notes, current version, last check, result, and rollback status in the in-app Update Center.
 
+## Update notifications
+
+The owner must receive an Android notification when a verified update becomes available, even when Spectre is not currently open, subject to Android notification permission and device connectivity.
+
+- Use Firebase Cloud Messaging (FCM) for prompt server-to-device update-available notifications when the push service is deployed and the device is enrolled. Push payloads are hints only; the app must fetch the manifest over HTTPS and verify its signature, expiry, compatibility, and digest before showing an actionable update.
+- Keep WorkManager as a resilient fallback: check on app launch and schedule bounded periodic checks with network constraints. Android may defer background work, so polling alone cannot guarantee an immediate alert.
+- Create a dedicated `spectre_updates` notification channel. Request Android 13+ `POST_NOTIFICATIONS` permission in a clear in-app explanation; if denied, keep the Update Center status visible and do not claim notifications are enabled.
+- Notify once per release sequence when a verified update is available. Avoid repeated alerts for the same release. A newly published release sequence may trigger a new alert.
+- Tapping the notification opens the Update Center directly inside Spectre, showing release notes, update type, compatibility, and an in-app install/apply action.
+- For content updates, notify when the signed bundle is verified and ready to apply. For native updates, explain that Android may require its normal package-install confirmation.
+- Optionally show completion, failure, or rollback notifications for an update the owner initiated. Do not send promotional or unrelated notifications.
+- Persist notification and release-sequence state locally so process restarts do not create duplicate alerts. Keep notification preferences and permission status visible in Settings.
+
+Notification delivery is not operational until the push sender, device token registration, authenticated token lifecycle, FCM configuration, Android notification channel, permission handling, and physical-device tests are deployed. Never send sensitive business data or pairing credentials in push payloads.
+
 ## In-app navigation and external services
 
 All first-party GhostCorp destinations (owner workspace, Jarvis, maps, Hive, Radar, VR, business operations, developer tools, and account settings) should be implemented as native screens or trusted embedded experiences with a shared session. Do not launch a generic browser intent for first-party workflows.
