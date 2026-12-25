@@ -1843,3 +1843,14 @@ from .connector_ops import ConnectorOps, build_connector_router
 connector_ops = ConnectorOps(settings.db_path)
 app.include_router(build_connector_router(connector_ops, require_federation_admin,
                                           guard_mutation, ai_registry_actor))
+
+
+# Free-first, Skydive-style agent connector gateway. Credentials are referenced
+# by server environment-variable name and injected only for scoped read calls.
+from .agent_connectors import AgentConnectorHub, build_agent_connector_router
+
+agent_connector_hub = AgentConnectorHub(settings.db_path)
+app.include_router(build_agent_connector_router(
+    agent_connector_hub, federation, require_federation_admin,
+    guard_mutation, ai_registry_actor, require_agent
+))
