@@ -17,6 +17,21 @@ def _now():
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
+ALLOWED_CAPABILITY_STATUSES = frozenset({
+    "PLANNED", "IN_PROGRESS", "IMPLEMENTED", "CI_TESTED",
+    "DEVICE_VERIFIED", "DEPLOYED", "OPERATIONAL", "BLOCKED", "REGRESSED",
+})
+
+
+def _decode_string_list(value):
+    """Decode registry list metadata without taking the whole catalogue down."""
+    try:
+        decoded = json.loads(value or "[]")
+    except (TypeError, json.JSONDecodeError):
+        return []
+    return decoded if isinstance(decoded, list) and all(isinstance(x, str) for x in decoded) else []
+
+
 CAPABILITIES = [
     ("infrastructure-discovery", "Discover permitted free infrastructure", "PLANNED"),
     ("distributed-compute", "Opt-in contributor compute registry", "IN_PROGRESS"),
@@ -81,12 +96,17 @@ class PlatformRegistry:
         self.conn.execute(
             """UPDATE platform_capabilities SET owner_action='Review dependencies and deployment prerequisites.'
             WHERE owner_action IS NULL OR TRIM(owner_action)=''""")
-        # Normalize legacy ambiguous states; the registry foundation is not a
-        # deployed distributed-compute fleet or a live financial integration.
+        # Normalize legacy and unknown states so every API response uses the
+        # documented vocabulary. Unknown values are BLOCKED for owner review,
+        # never silently promoted to an implemented or deployed state.
         self.conn.execute(
             """UPDATE platform_capabilities SET status='IN_PROGRESS', updated_at=?
-            WHERE slug IN ('distributed-compute','finance-controls') AND status='PARTIAL'""",
-            (_now(),))
+            WHERE UPPER(TRIM(status))='PARTIAL'""", (_now(),))
+        placeholders = ",".join("?" for _ in ALLOWED_CAPABILITY_STATUSES)
+        self.conn.execute(
+            f"""UPDATE platform_capabilities SET status='BLOCKED', updated_at=?
+            WHERE UPPER(TRIM(status)) NOT IN ({placeholders})""",
+            (_now(), *sorted(ALLOWED_CAPABILITY_STATUSES)))
         self.conn.commit()
 
     def capabilities(self):
@@ -97,8 +117,8 @@ class PlatformRegistry:
         result = []
         for row in rows:
             item = dict(row)
-            item["dependencies"] = json.loads(item["dependencies"])
-            item["permissions"] = json.loads(item["permissions"])
+            item["dependencies"] = _decode_string_list(item["dependencies"])
+            item["permissions"] = _decode_string_list(item["permissions"])
             result.append(item)
         return result
 
