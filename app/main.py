@@ -1833,3 +1833,53 @@ from .camera_intelligence import CameraCatalogue, build_camera_router
 camera_catalogue = CameraCatalogue(settings.db_path)
 app.include_router(build_camera_router(camera_catalogue, require_federation_admin,
                                        guard_mutation, ai_registry_actor))
+
+# Unified platform discovery endpoint shared by web, Spectre and Quest clients.
+# This reports server-side capabilities and truthful runtime state; it does not
+# imply that clients, external providers or background workers are connected.
+@app.get("/api/platform/manifest",
+         dependencies=[Depends(require_federation_admin)])
+def platform_manifest():
+    queue = agent_runtime.status()
+    artifacts = artifact_quarantine.status()
+    return {
+        "platform": "GhostCorp",
+        "manifest_version": "1.0.0",
+        "api_origin": "current",
+        "components": {
+            "backend": {"state": "available", "authority": "identity_policy_persistence"},
+            "jarvis": {"state": "orchestration_foundation", "execution": "governed_capabilities_only"},
+            "ai_hive": {
+                "state": "queue_foundation",
+                "queue_mode": queue.get("mode", "unknown"),
+                "live_workers_configured": False,
+            },
+            "ghostmind": {"state": "feature_branch_or_partial", "production_enabled": False},
+            "universal_forge": {"state": "owner_approval_gated_foundation"},
+            "spectre_android": {"state": "client_integration_not_verified"},
+            "website": {"state": "separate_client", "shared_api": True},
+            "muse": {
+                "state": "connector_foundation",
+                "write_enabled": os.environ.get("MUSE_CONNECTOR_WRITE_ENABLED", "0").strip().lower()
+                    in {"1", "true", "yes", "on"},
+            },
+            "atlas": {"state": "foundation_not_live_map_service"},
+            "quest_vr": {"state": "separate_client", "shared_api": True},
+            "artifact_quarantine": {
+                "enabled": bool(artifacts.get("enabled", False)),
+                "mode": artifacts.get("mode", "unknown"),
+            },
+        },
+        "shared_contracts": {
+            "identity": "owner-auth",
+            "authorization": "server-enforced",
+            "task_queue": "agent-runtime-v1",
+            "artifact_review": "owner-gated",
+            "external_effects": "approval-required",
+        },
+        "limits": [
+            "Manifest state is server-reported configuration, not proof of client connectivity.",
+            "Queue infrastructure does not imply that workers or AI models are running.",
+            "No payment, publication, messaging, or paid resource action is authorized by this manifest.",
+        ],
+    }
