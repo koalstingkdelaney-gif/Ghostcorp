@@ -17,9 +17,24 @@ def _now():
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
+ALLOWED_CAPABILITY_STATUSES = frozenset({
+    "PLANNED", "IN_PROGRESS", "IMPLEMENTED", "CI_TESTED",
+    "DEVICE_VERIFIED", "DEPLOYED", "OPERATIONAL", "BLOCKED", "REGRESSED",
+})
+
+
+def _decode_string_list(value):
+    """Decode registry list metadata without taking the whole catalogue down."""
+    try:
+        decoded = json.loads(value or "[]")
+    except (TypeError, json.JSONDecodeError):
+        return []
+    return decoded if isinstance(decoded, list) and all(isinstance(x, str) for x in decoded) else []
+
+
 CAPABILITIES = [
     ("infrastructure-discovery", "Discover permitted free infrastructure", "PLANNED"),
-    ("distributed-compute", "Opt-in contributor compute registry", "PARTIAL"),
+    ("distributed-compute", "Opt-in contributor compute registry", "IN_PROGRESS"),
     ("corporate-partnerships", "Corporate compute partnership pipeline", "PLANNED"),
     ("mesh-communications", "Meshtastic low-bandwidth communications adapter", "PLANNED"),
     ("persistent-memory", "Durable vector and knowledge-graph memory", "PLANNED"),
@@ -27,7 +42,7 @@ CAPABILITIES = [
     ("model-operations", "Local model catalogue and resource-aware routing", "PLANNED"),
     ("business-communications", "Authorized email and customer communication", "PLANNED"),
     ("security-recovery", "Security monitoring and recovery workflows", "PLANNED"),
-    ("finance-controls", "Ledger, budget and payout approval controls", "PARTIAL"),
+    ("finance-controls", "Ledger, budget and payout approval controls", "IN_PROGRESS"),
     ("vr-business-console", "VR headquarters business console", "PLANNED"),
     ("disaster-recovery", "Backup, failover and recovery verification", "PLANNED"),
 ]
@@ -43,7 +58,11 @@ class PlatformRegistry:
         self.conn.executescript("""
         CREATE TABLE IF NOT EXISTS platform_capabilities(
           slug TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
-          detail TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL
+          detail TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL,
+          dependencies TEXT NOT NULL DEFAULT '[]',
+          permissions TEXT NOT NULL DEFAULT '[]',
+          last_test TEXT NOT NULL DEFAULT '',
+          owner_action TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS compute_contributors(
           node_id TEXT PRIMARY KEY, display_name TEXT NOT NULL,
@@ -52,20 +71,56 @@ class PlatformRegistry:
           last_seen TEXT NOT NULL DEFAULT '', metrics TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL
         );
         """)
+        capability_columns = {row[1] for row in self.conn.execute('PRAGMA table_info(platform_capabilities)')}
+        for name, declaration in (
+            ("dependencies", "TEXT NOT NULL DEFAULT '[]'"),
+            ("permissions", "TEXT NOT NULL DEFAULT '[]'"),
+            ("last_test", "TEXT NOT NULL DEFAULT ''"),
+            ("owner_action", "TEXT NOT NULL DEFAULT ''"),
+        ):
+            if name not in capability_columns:
+                self.conn.execute(f"ALTER TABLE platform_capabilities ADD COLUMN {name} {declaration}")
         columns = {row[1] for row in self.conn.execute('PRAGMA table_info(compute_contributors)')}
         if 'metrics' not in columns:
             self.conn.execute("ALTER TABLE compute_contributors ADD COLUMN metrics TEXT NOT NULL DEFAULT '{}'")
         for slug, title, status in CAPABILITIES:
             self.conn.execute(
-                "INSERT OR IGNORE INTO platform_capabilities VALUES(?,?,?,?,?)",
-                (slug, title, status, "Initial platform capability tracking record.", _now()))
+                """INSERT OR IGNORE INTO platform_capabilities
+                (slug,title,status,detail,updated_at,dependencies,permissions,last_test,owner_action)
+                VALUES(?,?,?,?,?,?,?,?,?)""",
+                (slug, title, status, "Initial capability record; status reflects repository implementation, not deployment.",
+                 _now(), json.dumps([]), json.dumps([]), "", "Review dependencies and deployment prerequisites."))
+        # Backfill actionable guidance for rows created before this metadata
+        # existed. Empty strings are otherwise indistinguishable from missing
+        # owner instructions in the mobile and web command centers.
+        self.conn.execute(
+            """UPDATE platform_capabilities SET owner_action='Review dependencies and deployment prerequisites.'
+            WHERE owner_action IS NULL OR TRIM(owner_action)=''""")
+        # Normalize legacy and unknown states so every API response uses the
+        # documented vocabulary. Unknown values are BLOCKED for owner review,
+        # never silently promoted to an implemented or deployed state.
+        self.conn.execute(
+            """UPDATE platform_capabilities SET status='IN_PROGRESS', updated_at=?
+            WHERE UPPER(TRIM(status))='PARTIAL'""", (_now(),))
+        placeholders = ",".join("?" for _ in ALLOWED_CAPABILITY_STATUSES)
+        self.conn.execute(
+            f"""UPDATE platform_capabilities SET status='BLOCKED', updated_at=?
+            WHERE UPPER(TRIM(status)) NOT IN ({placeholders})""",
+            (_now(), *sorted(ALLOWED_CAPABILITY_STATUSES)))
         self.conn.commit()
 
     def capabilities(self):
         rows = self.conn.execute(
-            "SELECT slug,title,status,detail,updated_at FROM platform_capabilities ORDER BY slug"
+            """SELECT slug,title,status,detail,updated_at,dependencies,permissions,last_test,owner_action
+            FROM platform_capabilities ORDER BY slug"""
         ).fetchall()
-        return [dict(r) for r in rows]
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["dependencies"] = _decode_string_list(item["dependencies"])
+            item["permissions"] = _decode_string_list(item["permissions"])
+            result.append(item)
+        return result
 
     def enroll(self, display_name, consent_version, resources):
         display_name = str(display_name).strip()
