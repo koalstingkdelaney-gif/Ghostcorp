@@ -95,3 +95,14 @@ def test_write_capability_is_not_available(monkeypatch):
     hub = _configured_hub(monkeypatch)
     with pytest.raises(ValueError):
         hub.grant("gca_test_agent", "demo-api", ["read", "write"], "owner:test")
+
+ 
+def test_network_request_fails_closed_without_pinned_transport(monkeypatch):
+    hub = _configured_hub(monkeypatch, transport=None)
+    hub.grant("gca_test_agent", "demo-api", ["read"], "owner:test")
+    machine = {"machine_id": "gca_test_agent", "division_slug": "growth", "role": "analyst"}
+    monkeypatch.setenv("GHOSTCORP_DEMO_API_TOKEN", "never-return-this-token")
+    with pytest.raises(RuntimeError, match="secure outbound transport"):
+        hub.read(machine, "demo-api", "/v1/read/items", {})
+    assert hub.events()[0]["outcome"] == "blocked"
+    assert "never-return-this-token" not in json.dumps(hub.events())
