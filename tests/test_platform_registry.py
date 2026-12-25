@@ -130,3 +130,29 @@ def test_legacy_capability_schema_is_upgraded_and_partial_states_normalized(tmp_
     assert capability["permissions"] == []
     assert capability["last_test"] == ""
     assert capability["owner_action"]
+
+
+def test_legacy_unknown_status_is_blocked_and_bad_metadata_is_safe(tmp_path):
+    path = tmp_path / "invalid-metadata.db"
+    conn = sqlite3.connect(path)
+    conn.execute("""CREATE TABLE platform_capabilities(
+        slug TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
+        detail TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL,
+        dependencies TEXT NOT NULL DEFAULT '[]', permissions TEXT NOT NULL DEFAULT '[]'
+    )""")
+    conn.execute("""INSERT INTO platform_capabilities
+        (slug,title,status,detail,updated_at,dependencies,permissions)
+        VALUES('legacy-unknown','Legacy unknown','MAGIC','legacy','2026-11-01T00:00:00Z','not-json','{}')""")
+    conn.execute("""CREATE TABLE compute_contributors(
+        node_id TEXT PRIMARY KEY, display_name TEXT NOT NULL, consent_version TEXT NOT NULL,
+        resources TEXT NOT NULL, status TEXT NOT NULL, token_hash TEXT NOT NULL DEFAULT '',
+        last_seen TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+    )""")
+    conn.commit()
+    conn.close()
+
+    registry = PlatformRegistry(str(path))
+    item = next(row for row in registry.capabilities() if row["slug"] == "legacy-unknown")
+    assert item["status"] == "BLOCKED"
+    assert item["dependencies"] == []
+    assert item["permissions"] == []
