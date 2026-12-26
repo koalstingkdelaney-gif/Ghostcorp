@@ -107,6 +107,7 @@ _AUTO_BODY = _rx(
 _STOP = _rx(
     r"\A\W*stop\W*\Z",                 # the whole reply is just STOP
     r"\A\W*stop\b",                    # reply starts with "stop"
+    r"\A\W*no\W*\Z",                   # the whole reply is just "No" / "No." (as the sequencer)
     r"\bplease stop\b",
     r"\bstop (e-?mailing|contacting|sending|messaging|spamming|writing|this)\b",
     r"\bun-?subscribe\b", r"\bopt(ing)?[- ]?out\b",

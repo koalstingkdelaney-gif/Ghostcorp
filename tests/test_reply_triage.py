@@ -234,3 +234,14 @@ def test_apply_triage_without_email_logs_skip_and_rejects_bad_label(tmp_path):
     assert "reply_triage.suppression_skipped_no_email" in [e["action"] for e in _audit(store)]
     with pytest.raises(ValueError):
         apply_triage(store, "a@b.example", {"label": "send_now", "actions": []})
+
+
+def test_bare_no_is_stop_like_the_sequencer():
+    from app import outreach_sequencer
+    from app.reply_triage import classify_reply as _classify
+    for text in ("No", "No.", "no", " NO! ", "No.\n\nOn Mon, Dec 28, 2026 at 10:00 AM Ghost Corp wrote:\n> Hi"):
+        assert _classify("Re: scan", text, "owner@acme.com")["label"] == "stop", text
+    assert outreach_sequencer.classify_reply_text("No.") == "opt_out"
+    # "No" inside a longer reply is not a bare refusal.
+    assert _classify("Re: scan", "No problem, send it over please", "owner@acme.com")["label"] != "stop"
+    assert _classify("Re: scan", "Not today, maybe next quarter", "owner@acme.com")["label"] != "stop"

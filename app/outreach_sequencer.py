@@ -387,9 +387,10 @@ def classify_reply_text(text: str) -> str:
     else 'reply'. Conservative: anything stop-like counts as an opt-out."""
     lowered = (text or "").strip().lower()
     first = lowered.splitlines()[0] if lowered else ""
+    bare = re.sub(r"^\W+|\W+$", "", lowered)  # "No.", "no!", " STOP " -> "no", "stop"
     if re.search(r"\b(stop|unsubscribe|remove me|remove us|do not (email|contact)|"
                  r"don't (email|contact)|take me off|opt out|opt-out)\b", first) \
-            or lowered in {"stop", "stop.", "no", "no thanks", "no thank you"}:
+            or bare in {"stop", "no", "no thanks", "no thank you"}:
         return "opt_out"
     return "reply"
 
