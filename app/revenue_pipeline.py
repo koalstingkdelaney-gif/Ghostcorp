@@ -477,6 +477,15 @@ class StoreApprovalQueue:
 
     def _approve(self, draft_id: int, approved_by: str, expected_hash: str | None,
                  now=None) -> dict:
+        """Approve a pending touch.
+
+        The approval hash is pinned in pipeline state BEFORE the store records
+        the approval, so a pipeline-state failure (``PipelineStateUnavailable``)
+        leaves the touch pending rather than approved without a hash. A touch
+        that is already approved but has no pinned hash (approved by an older
+        host, or before pinning existed) can be repaired by approving it again
+        with the content hash the owner reviewed: the hash is pinned and the
+        store's approval is left as it is."""
         who = (approved_by or "").strip()
         if not who:
             raise DraftInvalid("approved_by is required")
@@ -485,7 +494,9 @@ class StoreApprovalQueue:
         touch = self._touch(draft_id)
         draft, sequence, meta = self._reconstruct(touch)
         status = self._public_status(touch, sequence)
-        if status != STATUS_PENDING:
+        repin = (status == STATUS_APPROVED and touch["status"] == STATUS_APPROVED
+                 and not (meta or {}).get("approval_hash"))
+        if status != STATUS_PENDING and not repin:
             raise DraftConflict(f"draft #{draft_id} is already {status}")
         self._refuse_if_open_deal(draft["lead_id"], draft_id)
         current = content_hash(draft)
@@ -495,16 +506,27 @@ class StoreApprovalQueue:
             raise DraftConflict("draft differs from the version you reviewed; reload and review again")
         address = self.postal_address()
         try:
-            approved = seq.record_approval(draft, who, now, postal_address=address)
+            approved = seq.record_approval(
+                draft, (touch.get("approved_by") or who) if repin else who, now,
+                postal_address=address)
         except seq.ApprovalError as exc:
             raise DraftInvalid(str(exc)) from exc
+        if meta is None:
+            self.state.save_touch_meta(int(draft_id), draft)
+        # Pin first: if this raises, nothing was approved.
+        self.state.pin_approval(int(draft_id), approved["approval_hash"])
+        if repin:
+            approved["approved_by"] = touch.get("approved_by") or ""
+            approved["approved_at"] = touch.get("approved_at") or ""
+            approved["queue_id"] = int(draft_id)
+            approved["repinned"] = True
+            return approved
         try:
             row = self.revenue_store.approve_touch(int(draft_id), who, postal_address=address)
         except RevenueStoreError as exc:
+            # The touch stays pending. Its pinned hash is the hash of this
+            # exact content, so a later approval pins the same value (no-op).
             raise _store_error(exc) from exc
-        if meta is None:
-            self.state.save_touch_meta(int(draft_id), draft)
-        self.state.pin_approval(int(draft_id), approved["approval_hash"])
         approved["approved_at"] = row.get("approved_at") or approved.get("approved_at")
         approved["queue_id"] = int(draft_id)
         return approved

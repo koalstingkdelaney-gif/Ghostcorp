@@ -795,3 +795,69 @@ def test_supabase_stop_active_sequence_for_lead_cancels_unsent_touches():
     assert revenue.sequence(seq_id)["stop_reason"] == "inbound_promoted"
     assert fake.tables["gc_agency_touches"][0]["status"] == "cancelled"
     assert revenue.stop_active_sequence_for_lead(9, "inbound_promoted") is None
+
+
+# --------------------------------------------------------------------------
+# Approval pins the hash before the store records the approval
+# --------------------------------------------------------------------------
+
+class _PinFailsOnce(PipelineState):
+    def __init__(self):
+        super().__init__(":memory:")
+        self.failures = 1
+
+    def pin_approval(self, touch_id, approval_hash):
+        if self.failures:
+            self.failures -= 1
+            from app.pipeline_state import PipelineStateUnavailable
+            raise PipelineStateUnavailable("pipeline state is down (test)")
+        super().pin_approval(touch_id, approval_hash)
+
+
+def test_pin_failure_leaves_the_touch_pending_and_a_retry_approves_it(monkeypatch):
+    client = _wire(monkeypatch)
+    state = _PinFailsOnce()
+    monkeypatch.setattr(main, "pipeline_state", state)
+    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(
+        main.revenue_store, state, lambda: main.store,
+        postal_address=lambda: main.settings.sender_postal_address))
+    _lead("owner@acmehvac.com")
+    _queue(client)
+    draft = client.get("/api/outreach/queue", headers=H).json()["pending"][0]
+    body = {"approved_by": "Owner", "expected_hash": draft["content_hash"]}
+    r = client.post(f"/api/outreach/queue/{draft['id']}/approve", headers=H, json=body)
+    assert r.status_code == 503
+    assert main.revenue_store.touch(draft["id"])["status"] == "awaiting_approval"
+    assert state.touch_meta(draft["id"])["approval_hash"] == ""
+    r = client.post(f"/api/outreach/queue/{draft['id']}/approve", headers=H, json=body)
+    assert r.status_code == 200, r.text
+    assert main.revenue_store.touch(draft["id"])["status"] == "approved"
+    assert state.touch_meta(draft["id"])["approval_hash"] == r.json()["draft"]["approval_hash"]
+    export = client.get("/api/outreach/approved", headers=H).json()
+    assert export["approved"][0]["sendable_now"] is True
+
+
+def test_approved_touch_without_a_pinned_hash_can_be_repinned_once(monkeypatch):
+    client = _wire(monkeypatch)
+    _lead("owner@acmehvac.com")
+    _queue(client)
+    draft = client.get("/api/outreach/queue", headers=H).json()["pending"][0]
+    # Approved by an older host that never pinned the hash.
+    main.revenue_store.approve_touch(draft["id"], "Old Host Owner", postal_address=ADDRESS)
+    export = client.get("/api/outreach/approved", headers=H).json()
+    assert export["approved"][0]["sendable_now"] is False
+    wrong = client.post(f"/api/outreach/queue/{draft['id']}/approve", headers=H,
+                        json={"approved_by": "Owner", "expected_hash": "0" * 64})
+    assert wrong.status_code == 409
+    assert main.pipeline_state.touch_meta(draft["id"])["approval_hash"] == ""
+    r = client.post(f"/api/outreach/queue/{draft['id']}/approve", headers=H,
+                    json={"approved_by": "Owner", "expected_hash": draft["content_hash"]})
+    assert r.status_code == 200, r.text
+    out = r.json()["draft"]
+    assert out["repinned"] is True and out["approved_by"] == "Old Host Owner"
+    assert main.revenue_store.touch(draft["id"])["approved_by"] == "Old Host Owner"
+    export = client.get("/api/outreach/approved", headers=H).json()
+    assert export["approved"][0]["sendable_now"] is True
+    again = client.post(f"/api/outreach/queue/{draft['id']}/approve", headers=H,
+                        json={"approved_by": "Owner", "expected_hash": draft["content_hash"]})
+    assert again.status_code == 409  # already approved AND pinned

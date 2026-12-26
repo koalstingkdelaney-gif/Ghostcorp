@@ -222,9 +222,18 @@ live**. Steps, each needing your approval:
 
 Existing SQLite state is not copied over. Touches queued or approved before the
 switch show `integrity: unverified`; an approved touch with no pinned approval
-hash is not sendable (reject and re-plan it). Processed message ids from SQLite
+hash is not sendable until it is repaired (below) or rejected and re-planned. Processed message ids from SQLite
 are not carried over, so do not re-ingest old messages right after switching
 (or ingest only messages newer than the switch).
+
+Approval order (both stores): the approval hash is pinned in pipeline state
+**before** the revenue store records the approval, so if pipeline state is
+unavailable (503) the touch stays `awaiting_approval` and you can simply approve
+it again. An approved touch that has no pinned hash (approved by an older host
+or before pinning existed) can be repaired by approving it again with the
+content hash shown on the review page: the hash is pinned, the original approver
+and time are kept, and the response says `repinned: true`. A touch that is
+already approved *and* pinned answers 409.
 
 Write-once rules (both stores): an approval hash and a Gmail thread id are set
 once; repeating the same value is a no-op, a different value is refused (409).
