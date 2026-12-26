@@ -130,3 +130,19 @@ def test_legacy_after_id_parameter_cannot_skip_pending_wakeups(room):
     assert len(first.json()["items"]) == 1
     assert first.json()["items"][0]["message_id"] == 1
     assert first.json()["has_more"] is True
+
+
+def test_render_rejects_data_path_without_explicit_persistent_mount(room, monkeypatch):
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.delenv("GHOSTCORP_BRIDGE_PERSISTENT_DIR", raising=False)
+    assert shared_conversation._storage_is_durable("/data/agency.db") is False
+    assert shared_conversation._storage_is_durable(":memory:") is False
+
+
+def test_render_accepts_only_database_inside_configured_writable_mount(tmp_path, monkeypatch):
+    monkeypatch.setenv("RENDER", "true")
+    mount = tmp_path / "persistent"
+    mount.mkdir()
+    monkeypatch.setenv("GHOSTCORP_BRIDGE_PERSISTENT_DIR", str(mount))
+    assert shared_conversation._storage_is_durable(str(mount / "bridge.db")) is True
+    assert shared_conversation._storage_is_durable(str(tmp_path / "outside.db")) is False
