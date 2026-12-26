@@ -16,7 +16,8 @@ touches, replies, deals, invoices and daily metrics.
 | Sending email | NOT PRESENT. Nothing in this module sends anything. |
 | Charging or collecting money | NOT PRESENT. Invoices are records only. |
 
-Tests: `tests/test_revenue_store.py` (69 tests). Run with
+Tests: `tests/test_revenue_store.py` (75 tests), plus store-level checks in
+`tests/test_revenue_pipeline_api.py`. Run with
 `python -m pytest -q tests/test_revenue_store.py`.
 
 ## Tables

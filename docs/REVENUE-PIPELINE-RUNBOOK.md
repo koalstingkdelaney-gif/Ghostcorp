@@ -31,9 +31,11 @@ draft → daily health check.
 | Reading Gmail, creating Gmail drafts, sending | NOT IMPLEMENTED here, by design: your own tooling / you |
 | Hosted checkout for invoices | NOT IMPLEMENTED (separate, owner-approved step) |
 
-Tests: `tests/test_revenue_pipeline_api.py` (20 end-to-end route tests),
-`tests/test_pipeline_state.py` (20 tests: Supabase state store, SQLite parity,
-fail-closed checks, fresh-host end-to-end routes, migration text),
+Tests: `tests/test_revenue_pipeline_api.py` (41 tests: end-to-end routes, warm-lead
+guards, pin-before-approve, batch reply lookups, one open deal per lead, 7-day
+health window), `tests/test_pipeline_state.py` (35 tests: Supabase state store,
+SQLite parity, fail-closed checks and error mapping, keyset/capped scans,
+fresh-host end-to-end routes, migration text),
 plus the existing `tests/test_approval_api.py` and `tests/test_revenue_workflow_api.py`,
 now wired to the store-backed queue.
 
