@@ -161,11 +161,12 @@ class QuotaLedger:
                 raise
 
     def status(self, agent_id):
-        rows = self.conn.execute(
-            "SELECT status,COUNT(*) AS count,COALESCE(SUM(CASE WHEN status='SETTLED' "
-            "THEN actual_seconds ELSE reserved_seconds END),0) AS seconds "
-            "FROM workload_quota_events WHERE agent_id=? AND created_at>=? GROUP BY status",
-            (agent_id, int(self._now()) - 86400)).fetchall()
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT status,COUNT(*) AS count,COALESCE(SUM(CASE WHEN status='SETTLED' "
+                "THEN actual_seconds ELSE reserved_seconds END),0) AS seconds "
+                "FROM workload_quota_events WHERE agent_id=? AND created_at>=? GROUP BY status",
+                (agent_id, int(self._now()) - 86400)).fetchall()
         return {"agent_id": agent_id, "window": "rolling_24_hours",
                 "events": [dict(row) for row in rows],
                 "default_daily_seconds": 1800, "default_concurrent_reservations": 1}

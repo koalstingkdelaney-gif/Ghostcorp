@@ -7,6 +7,7 @@ in progress. The workflow never sends email, charges, refunds or deploys code.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -17,6 +18,8 @@ import time
 import threading
 from pathlib import Path
 from urllib.parse import urlparse
+
+from app.sqlite_locking import locked
 
 
 # Postal region supplied by a customer, never inferred from IP or email.
@@ -35,6 +38,7 @@ class ServiceWorkflowError(ValueError):
 
 class WebsiteServiceWorkflow:
     def __init__(self, db_path: str):
+        self._lock = threading.RLock()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.db_path = db_path
@@ -85,6 +89,11 @@ class WebsiteServiceWorkflow:
         self.conn.execute("""CREATE INDEX IF NOT EXISTS idx_website_service_payment
                              ON website_service_requests(payment_sale_id) WHERE payment_sale_id <> ''""")
         self.conn.commit()
+
+    def _shared_conn_lock(self):
+        """File databases get a private connection for these transactions; an
+        in-memory database has only the shared one, which needs the lock."""
+        return self._lock if self.db_path == ":memory:" else contextlib.nullcontext()
 
     @staticmethod
     def fingerprint(client_ip: str, secret: str) -> str:
@@ -139,7 +148,7 @@ class WebsiteServiceWorkflow:
         if package not in allowed_packages:
             raise ServiceWorkflowError("select an available service package")
         now = int(time.time())
-        with self._intake_lock:
+        with self._intake_lock, self._shared_conn_lock():
             conn = self.conn if self.db_path == ":memory:" else sqlite3.connect(self.db_path, timeout=30)
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA foreign_keys=ON")
@@ -170,6 +179,7 @@ class WebsiteServiceWorkflow:
                     conn.close()
         return self.get(ident)
 
+    @locked
     def get(self, request_id: int) -> dict | None:
         row = self.conn.execute("SELECT * FROM website_service_requests WHERE id=?",
                                 (int(request_id),)).fetchone()
@@ -180,6 +190,7 @@ class WebsiteServiceWorkflow:
         result["proposal"] = json.loads(result.pop("proposal_json"))
         return result
 
+    @locked
     def list(self, limit: int = 100) -> list[dict]:
         limit = max(1, min(int(limit), 300))
         rows = self.conn.execute(
@@ -187,6 +198,7 @@ class WebsiteServiceWorkflow:
         ).fetchall()
         return [self.get(row["id"]) for row in rows]
 
+    @locked
     def intake_overview(self, limit: int = 50, offset: int = 0, region_code: str | None = None) -> dict:
         """Private operational queue; legacy records do not imply consent."""
         region_code = region_code.strip().upper() if region_code else None
@@ -205,6 +217,7 @@ class WebsiteServiceWorkflow:
                 "automatic_send_enabled": False, "automatic_payment_enabled": False,
                 "note": "Drafts require owner review; legacy records have unrecorded consent."}
 
+    @locked
     def next_step(self, request_id: int, *, now: int | None = None) -> dict:
         """Offer an owner-only, read-only next step; never contact or transact."""
         row = self.conn.execute(
@@ -241,6 +254,7 @@ class WebsiteServiceWorkflow:
             "automatic_contact": False, "automatic_payment": False, "automatic_execution": False,
         }
 
+    @locked
     def record_audit(self, request_id: int, audit: dict) -> dict:
         item = self.get(request_id)
         if not item:
@@ -254,6 +268,7 @@ class WebsiteServiceWorkflow:
         self.conn.commit()
         return self.get(request_id)
 
+    @locked
     def record_proposal(self, request_id: int, proposal: dict) -> dict:
         item = self.get(request_id)
         if not item:
@@ -267,6 +282,7 @@ class WebsiteServiceWorkflow:
         self.conn.commit()
         return self.get(request_id)
 
+    @locked
     def issue_customer_approval(self, request_id: int) -> tuple[dict, str]:
         item = self.get(request_id)
         if not item:
@@ -284,6 +300,7 @@ class WebsiteServiceWorkflow:
         self.conn.commit()
         return self.get(request_id), token
 
+    @locked
     def get_public_approval(self, token: str) -> dict:
         if not token or len(token) > 200:
             raise LookupError("approval link is invalid or expired")
@@ -298,6 +315,7 @@ class WebsiteServiceWorkflow:
                 "package": row["package"], "proposal": json.loads(row["proposal_json"]),
                 "expires_at": row["token_expires_at"]}
 
+    @locked
     def customer_decide(self, token: str, decision: str) -> dict:
         if decision not in {"ACCEPTED", "DECLINED"}:
             raise ServiceWorkflowError("decision must be ACCEPTED or DECLINED")
@@ -333,7 +351,7 @@ class WebsiteServiceWorkflow:
         # Lock the check and write together. SQLite's write lock also serializes
         # separate processes using the same DB. Separate file connections avoid
         # sharing this transaction with concurrent FastAPI worker threads.
-        with self._delivery_lock:
+        with self._delivery_lock, self._shared_conn_lock():
             conn = self.conn if self.db_path == ":memory:" else sqlite3.connect(self.db_path, timeout=30)
             conn.row_factory = sqlite3.Row
             try:

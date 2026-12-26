@@ -6,8 +6,11 @@ This module does not move money, convert assets, or connect to a payment provide
 import json
 import re
 import sqlite3
+import threading
 import time
 from pathlib import Path
+
+from app.sqlite_locking import locked
 
 
 def _now():
@@ -20,6 +23,7 @@ class SimulationLedger:
     CURRENCIES = {"USD", "BTC", "USDC"}
 
     def __init__(self, db_path: str):
+        self._lock = threading.RLock()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
@@ -40,6 +44,7 @@ class SimulationLedger:
         """)
         self.conn.commit()
 
+    @locked
     def record(self, event_id: str, payment_id: str, division_slug: str,
                event_type: str, amount_minor: int, currency: str, details: dict):
         if not re.fullmatch(r"[A-Za-z0-9._:-]{3,120}", event_id):
@@ -85,6 +90,7 @@ class SimulationLedger:
                 raise ValueError("event_id was already used with conflicting event data")
             return "duplicate"
 
+    @locked
     def summary(self):
         rows = self.conn.execute(
             """SELECT event_type,currency,COUNT(*) AS count

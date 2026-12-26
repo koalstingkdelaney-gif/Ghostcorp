@@ -4,10 +4,13 @@ import hashlib
 import json
 import re
 import sqlite3
+import threading
 import time
 import uuid
 from pathlib import Path
 from typing import Iterable
+
+from app.sqlite_locking import locked
 
 class LedgerError(ValueError):
     pass
@@ -16,6 +19,7 @@ _ACCOUNT = re.compile(r"^[a-z][a-z0-9_.-]{1,79}$")
 
 class CommerceLedger:
     def __init__(self, db_path: str):
+        self._lock = threading.RLock()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30)
@@ -38,6 +42,7 @@ class CommerceLedger:
         """)
         self.conn.commit()
 
+    @locked
     def post(self, *, source_ref: str, description: str, entries: Iterable[dict]) -> dict:
         if not isinstance(source_ref,str) or not 1 <= len(source_ref) <= 200:
             raise LedgerError("invalid source_ref")
@@ -95,6 +100,7 @@ class CommerceLedger:
             self.conn.rollback()
             raise
 
+    @locked
     def get(self, transaction_id: str) -> dict | None:
         row = self.conn.execute(
             "SELECT * FROM ledger_transactions WHERE transaction_id=?",
@@ -106,6 +112,7 @@ class CommerceLedger:
                WHERE transaction_id=? ORDER BY entry_id""",(transaction_id,)).fetchall()
         return {"transaction":dict(row),"entries":[dict(e) for e in entries]}
 
+    @locked
     def account_balance_minor(self, account: str) -> int:
         rows = self.conn.execute(
             """SELECT direction,COALESCE(SUM(amount_minor),0) AS total

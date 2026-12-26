@@ -9,8 +9,11 @@ import hashlib
 import re
 import secrets
 import sqlite3
+import threading
 import time
 from pathlib import Path
+
+from app.sqlite_locking import locked
 
 
 def _now() -> str:
@@ -23,6 +26,7 @@ def _token_hash(token: str) -> str:
 
 class FederationRegistry:
     def __init__(self, db_path: str):
+        self._lock = threading.RLock()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
@@ -54,6 +58,7 @@ class FederationRegistry:
     def valid_slug(value: str) -> bool:
         return bool(re.fullmatch(r"[a-z0-9][a-z0-9-]{1,38}[a-z0-9]", value))
 
+    @locked
     def create_division(self, slug: str, display_name: str, purpose: str):
         if not self.valid_slug(slug):
             raise ValueError("slug must be 3-40 lowercase letters, numbers, or hyphens")
@@ -67,6 +72,7 @@ class FederationRegistry:
         except sqlite3.IntegrityError as exc:
             raise ValueError("division slug already exists") from exc
 
+    @locked
     def create_agent(self, division_slug: str, role: str):
         allowed_roles = {"coordinator", "researcher", "builder", "tester", "analyst", "operator"}
         if role not in allowed_roles:
@@ -84,6 +90,7 @@ class FederationRegistry:
         return {"machine_id": machine_id, "division": division_slug, "role": role,
                 "status": "PROVISIONED", "agent_token": token}
 
+    @locked
     def status(self):
         divisions = self.conn.execute(
             "SELECT slug,display_name,purpose,status,created_at FROM divisions ORDER BY id"

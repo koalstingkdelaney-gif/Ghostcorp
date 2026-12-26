@@ -7,8 +7,11 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import time
 from pathlib import Path
+
+from app.sqlite_locking import locked
 
 
 FORMATS = {"pdf", "template", "software", "course", "game", "other"}
@@ -21,6 +24,7 @@ class ProductPipelineError(ValueError):
 
 class ProductPipeline:
     def __init__(self, db_path: str):
+        self._lock = threading.RLock()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30)
@@ -48,6 +52,7 @@ class ProductPipeline:
         """)
         self.conn.commit()
 
+    @locked
     def create(self, payload: dict) -> dict:
         required = ("title", "problem", "audience", "solution", "description", "format")
         values = {key: str(payload.get(key, "")).strip() for key in required}
@@ -77,6 +82,7 @@ class ProductPipeline:
         self.conn.commit()
         return self.get(cur.lastrowid)
 
+    @locked
     def get(self, product_id: int) -> dict | None:
         row = self.conn.execute("SELECT * FROM product_drafts WHERE id=?",
                                 (int(product_id),)).fetchone()
@@ -86,6 +92,7 @@ class ProductPipeline:
         result["validation"] = json.loads(result["validation"])
         return result
 
+    @locked
     def list(self, status: str = "ALL", limit: int = 100) -> list[dict]:
         if status != "ALL" and status not in STATUSES:
             raise ProductPipelineError("invalid product status")
@@ -99,6 +106,7 @@ class ProductPipeline:
         rows = self.conn.execute(query, args + (limit,)).fetchall()
         return [self.get(row["id"]) for row in rows]
 
+    @locked
     def record_validation(self, product_id: int, checks: list[dict],
                            evidence_summary: str) -> dict:
         product = self.get(product_id)
@@ -131,6 +139,7 @@ class ProductPipeline:
         self.conn.commit()
         return self.get(product_id)
 
+    @locked
     def decide(self, product_id: int, decision: str) -> dict:
         product = self.get(product_id)
         if not product:
