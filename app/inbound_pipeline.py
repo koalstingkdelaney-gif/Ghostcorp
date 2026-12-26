@@ -14,7 +14,9 @@ What this module does:
   ``awaiting_owner_approval``; nothing is sent.
 - ``promote_to_deal`` finds or creates the lead in the agency store (marked
   ``source=inbound_audit_request``) and opens a deal at stage ``replied``. It
-  never starts a cold outreach sequence. The cold planner skips inbound leads
+  never starts a cold outreach sequence, and it stops any cold sequence the
+  lead already had (reason ``inbound_promoted``), cancelling its unsent
+  touches. The cold planner skips inbound leads
   (``outreach_sequencer.INBOUND_LEAD_SOURCES``) and any lead with an open deal
   (``StoreApprovalQueue.blocked_lead_ids``).
 - Both promotion and the reply-draft route refuse an address that is
@@ -50,6 +52,7 @@ from app import outreach_sequencer as seq
 from app.proposals import PACKAGES
 
 INBOUND_SOURCE = "inbound_audit_request"  # listed in seq.INBOUND_LEAD_SOURCES
+PROMOTED_STOP_REASON = "inbound_promoted"  # stop_reason of a cold sequence ended by promotion
 
 BUSINESS_TZ = seq.BUSINESS_TZ
 BUSINESS_OPEN_HOUR = 9
@@ -302,11 +305,14 @@ def promote_to_deal(revenue_store, agency_store, request_row: dict, *,
         done = ledger.promotion(request_id)
         if done:
             deal = revenue_store.deal(done["deal_id"])
+            stopped = revenue_store.stop_active_sequence_for_lead(int(done["lead_id"]),
+                                                                  PROMOTED_STOP_REASON)
             return {"request_id": request_id, "lead_id": done["lead_id"], "deal": deal,
                     "created": False, "lead_created": False,
                     "contact_permission": done["contact_permission"],
                     "package_reason": done["package_reason"],
-                    "notes": ["request was already promoted"], "sequence_started": False}
+                    "notes": ["request was already promoted"], "sequence_started": False,
+                    "sequence_stopped": stopped}
 
     permission = "explicit_opt_in" if consent_recorded(request_row) else "not_recorded"
     if permission == "not_recorded":
@@ -349,6 +355,12 @@ def promote_to_deal(revenue_store, agency_store, request_row: dict, *,
         deal_id = revenue_store.upsert_deal(lead_id, "replied", package,
                                             pkg["upfront_usd"], pkg["monthly_usd"])
         deal, created = revenue_store.deal(deal_id), True
+    # The lead is warm now: stop any cold sequence still running for it, which
+    # cancels its unsent (draft / awaiting / approved) cold touches.
+    stopped = revenue_store.stop_active_sequence_for_lead(lead_id, PROMOTED_STOP_REASON)
+    if stopped is not None:
+        notes.append(f"stopped the lead's active cold sequence #{stopped}; "
+                     "its unsent cold touches were cancelled")
     if ledger is not None:
         ledger.record_promotion(request_id, lead_id, int(deal["id"]), permission, reason)
     try:
@@ -358,7 +370,8 @@ def promote_to_deal(revenue_store, agency_store, request_row: dict, *,
         notes.append("audit log write failed")
     return {"request_id": request_id, "lead_id": lead_id, "deal": deal, "created": created,
             "lead_created": lead_created, "contact_permission": permission,
-            "package_reason": reason, "notes": notes, "sequence_started": False}
+            "package_reason": reason, "notes": notes, "sequence_started": False,
+            "sequence_stopped": stopped}
 
 
 # --------------------------------------------------------------------------

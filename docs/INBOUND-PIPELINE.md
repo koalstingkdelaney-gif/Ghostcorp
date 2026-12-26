@@ -34,8 +34,8 @@ All under `/api/inbound`, owner-only.
 | Route | What it does |
 |---|---|
 | `GET /requests?limit=300` | Open requests (not `CUSTOMER_DECLINED` / `DELIVERED`), **oldest first**, each with `next_step` (from `service_workflow.next_step`), `contact_permission`, `age_seconds`, `age_business_seconds`, `older_than_1_business_hour`, `audit_findings`, `reply_draft_ready`, `promoted`, `deal_id`. Top-level `overdue` counts flagged requests. Read-only. |
-| `POST /requests/{id}/draft-reply` | Builds the speed-to-lead draft and stores it locally as the request's latest draft. Body (optional): `{"booking_url": "...", "sender": {"business_name", "postal_address", "from_name"}}`. Defaults: `GHOSTCORP_BOOKING_URL`, `GHOSTCORP_SENDER_BUSINESS_NAME`, `GHOSTCORP_SENDER_POSTAL_ADDRESS`. 422 if either is missing or invalid; 404 unknown id; 409 for a closed request. |
-| `POST /requests/{id}/promote` | Creates or finds the lead and opens a deal at `replied`. Calling it again returns the same deal with `created: false`. 422 if the address is suppressed. |
+| `POST /requests/{id}/draft-reply` | Builds the speed-to-lead draft and stores it locally as the request's latest draft. Body (optional): `{"booking_url": "...", "sender": {"business_name", "postal_address", "from_name"}}`. Defaults: `GHOSTCORP_BOOKING_URL`, `GHOSTCORP_SENDER_BUSINESS_NAME`, `GHOSTCORP_SENDER_POSTAL_ADDRESS`. 422 if either is missing or invalid, or if the address is suppressed; 404 unknown id; 409 for a closed request. |
+| `POST /requests/{id}/promote` | Creates or finds the lead and opens a deal at `replied`. Calling it again returns the same deal with `created: false`. Stops the lead's active cold sequence, if any (`sequence_stopped`). 422 if the address is suppressed, for new and existing leads alike. |
 
 Example (placeholders, not real values):
 
@@ -80,8 +80,10 @@ curl -sX POST "$API/api/inbound/requests/<id>/promote" -H "X-Federation-Admin: $
   and the response says so in `notes`.
 - If a lead with that email already exists (e.g. from cold discovery), it is reused
   and its source and permission are **not** changed; `notes` says so.
-- A suppressed address (earlier opt-out or bounce) is refused with 422: review it
-  by hand before any contact.
+- A suppressed address (earlier opt-out or bounce, a suppressed prospect key on the
+  existing lead, or a lead marked `contact_permission=opted_out`) is refused with 422,
+  by both promotion and the reply-draft route, whether the lead is new, already
+  exists or was promoted before: review it by hand before any contact.
 - If the lead already has an open deal, that deal is returned unchanged (a deal at
   `demo_booked` is never moved back to `replied`).
 
@@ -107,6 +109,11 @@ Prices come from the rate card. `package_reason` in the response says which rule
 - `StoreApprovalQueue.blocked_lead_ids` now also includes every lead with an open
   deal (`revenue_store.open_deal_lead_ids()`), so both `/api/outreach/plan` and
   `/api/outreach/queue` skip them. Promotion never calls `start_sequence`.
+- Promotion stops a cold sequence the lead already had (stop reason
+  `inbound_promoted`), which cancels its unsent touches (draft, awaiting approval or
+  approved). `POST /api/deals` does the same with reason `deal_opened`.
+- Approval refuses a cold touch whose lead has an open deal (409), and the approved
+  export and Gmail draft-payload route mark such a touch not sendable.
 
 ## Business hours
 

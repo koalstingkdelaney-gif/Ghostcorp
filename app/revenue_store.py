@@ -301,6 +301,7 @@ def _utc_z(value: datetime) -> str:
 class RevenueStore(Protocol):
     def start_sequence(self, lead_id: int) -> int: ...
     def stop_sequence(self, sequence_id: int, reason: str) -> bool: ...
+    def stop_active_sequence_for_lead(self, lead_id: int, reason: str) -> int | None: ...
     def save_draft(self, sequence_id: int, draft: Mapping[str, Any]) -> int: ...
     def approve_touch(self, touch_id: int, approved_by: str,
                       postal_address: str | None = None) -> dict: ...
@@ -571,6 +572,19 @@ class SqliteRevenueStore:
         why = _text(reason, "reason", 500, required=True)
         with self._tx() as db:
             return self._stop(db, seq, why)
+
+    def stop_active_sequence_for_lead(self, lead_id: int, reason: str) -> int | None:
+        """Stop the lead's active sequence (cancelling its unsent touches) and
+        return its id, or None when the lead has no active sequence."""
+        lead = _id(lead_id, "lead_id")
+        why = _text(reason, "reason", 500, required=True)
+        with self._tx() as db:
+            row = db.execute(
+                "SELECT id FROM gc_agency_sequences WHERE lead_id=? AND status='active'",
+                (lead,)).fetchone()
+            if row is None or not self._stop(db, int(row["id"]), why):
+                return None
+            return int(row["id"])
 
     def sequence(self, sequence_id: int) -> dict | None:
         row = self._read_one("SELECT * FROM gc_agency_sequences WHERE id=?",
@@ -1043,6 +1057,16 @@ class SupabaseRevenueStore(SupabaseCoreStore):
                       params={"sequence_id": "eq." + str(seq), "status": _in(_IN_FLIGHT_TOUCH)},
                       headers=dict(_MINIMAL), json={"status": "cancelled", "updated_at": now})
         return True
+
+    def stop_active_sequence_for_lead(self, lead_id: int, reason: str) -> int | None:
+        """Stop the lead's active sequence (cancelling its unsent touches) and
+        return its id, or None when the lead has no active sequence."""
+        lead = _id(lead_id, "lead_id")
+        why = _text(reason, "reason", 500, required=True)
+        active = self._active_sequence(lead)
+        if active is None or not self.stop_sequence(int(active["id"]), why):
+            return None
+        return int(active["id"])
 
     def sequence(self, sequence_id: int) -> dict | None:
         return self._one("gc_agency_sequences", _id(sequence_id, "sequence_id"))

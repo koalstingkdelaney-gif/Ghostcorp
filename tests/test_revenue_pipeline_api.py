@@ -708,3 +708,90 @@ def test_planning_day_is_indiana_local_holiday_aware_and_validated(monkeypatch):
     [touch_id] = queued["enqueued"]
     assert main.approval_queue.get(touch_id)["planned_for"] == "2026-12-28"
     assert main.pipeline_state.queued_on("2026-12-28") == 1
+
+
+# --------------------------------------------------------------------------
+# A warm lead (open deal / promoted inbound request) gets no cold touches
+# --------------------------------------------------------------------------
+
+def _touch_two_pending(client):
+    lead_id, first = _sent_lead(client)
+    queued = _queue(client, now=LATER)
+    assert len(queued["enqueued"]) == 1
+    pending = client.get("/api/outreach/queue", headers=H).json()["pending"]
+    assert [d["touch_number"] for d in pending] == [2]
+    return lead_id, pending[0]
+
+
+def test_promotion_stops_the_cold_sequence_and_cancels_touch_two(monkeypatch):
+    from app import inbound_pipeline as ip
+    client = _wire(monkeypatch)
+    lead_id, touch2 = _touch_two_pending(client)
+    row = {"id": 41, "contact_email": "owner@acmehvac.com", "business_name": "Acme HVAC",
+           "website_url": "https://acmehvac.com", "package": "AI Website",
+           "consent_recorded": True}
+    result = ip.promote_to_deal(main.revenue_store, main.store, row)
+    assert result["created"] is True and result["lead_id"] == lead_id
+    assert result["sequence_stopped"] is not None
+    seq_row = main.revenue_store.sequence(result["sequence_stopped"])
+    assert seq_row["status"] == "stopped" and seq_row["stop_reason"] == "inbound_promoted"
+    assert main.revenue_store.touch(touch2["id"])["status"] == "cancelled"
+    r = client.post(f"/api/outreach/queue/{touch2['id']}/approve", headers=H,
+                    json={"approved_by": "Owner", "expected_hash": touch2["content_hash"]})
+    assert r.status_code == 409
+    assert _queue(client, now=LATER)["enqueued"] == []  # never re-planned
+    # Promoting again changes nothing (no active sequence left).
+    assert ip.promote_to_deal(main.revenue_store, main.store, row)["sequence_stopped"] is None
+
+
+def test_approve_refuses_a_cold_touch_for_a_lead_with_an_open_deal(monkeypatch):
+    client = _wire(monkeypatch)
+    lead_id, touch2 = _touch_two_pending(client)
+    # A deal opened without stopping the sequence (e.g. by another host or an
+    # older code path) still blocks approval of the pending cold touch.
+    deal_id = main.revenue_store.upsert_deal(lead_id, "replied", "AI Website", 499, 0)
+    r = client.post(f"/api/outreach/queue/{touch2['id']}/approve", headers=H,
+                    json={"approved_by": "Owner", "expected_hash": touch2["content_hash"]})
+    assert r.status_code == 409 and "open deal" in r.text
+    assert main.revenue_store.touch(touch2["id"])["status"] == "awaiting_approval"
+    # Once the deal is lost, the cold touch could be approved again.
+    main.revenue_store.set_deal_stage(deal_id, "lost", "no budget")
+    r = client.post(f"/api/outreach/queue/{touch2['id']}/approve", headers=H,
+                    json={"approved_by": "Owner", "expected_hash": touch2["content_hash"]})
+    assert r.status_code == 200, r.text
+
+
+def test_approved_cold_touch_is_not_sendable_once_the_lead_has_an_open_deal(monkeypatch):
+    client = _wire(monkeypatch)
+    lead_id = _lead("owner@acmehvac.com")
+    _queue(client)
+    touch = _approve_all(client)[0]
+    main.revenue_store.upsert_deal(lead_id, "replied", "AI Website", 499, 0)
+    export = client.get("/api/outreach/approved", headers=H).json()
+    assert export["approved"][0]["sendable_now"] is False
+    assert "open deal" in export["approved"][0]["problem"]
+    r = client.post(f"/api/outreach/approved/{touch['id']}/gmail-draft-payload", headers=H,
+                    json={"from_addr": OWNER_GMAIL})
+    assert r.status_code == 409 and "open deal" in r.text
+
+
+def test_deal_route_stops_the_leads_cold_sequence(monkeypatch):
+    client = _wire(monkeypatch)
+    lead_id, touch2 = _touch_two_pending(client)
+    r = client.post("/api/deals", headers=H, json={"lead_id": lead_id, "package": "AI Website"})
+    assert r.status_code == 200, r.text
+    stopped = r.json()["sequence_stopped"]
+    assert main.revenue_store.sequence(stopped)["stop_reason"] == "deal_opened"
+    assert main.revenue_store.touch(touch2["id"])["status"] == "cancelled"
+
+
+def test_supabase_stop_active_sequence_for_lead_cancels_unsent_touches():
+    fake = FakePostgrest()
+    revenue = SupabaseRevenueStore("https://project.supabase.co", "service-role-test-key", client=fake)
+    seq_id = revenue.start_sequence(9)
+    fake.tables["gc_agency_touches"] = [{"id": 900, "sequence_id": seq_id, "touch_number": 2,
+                                         "status": "awaiting_approval"}]
+    assert revenue.stop_active_sequence_for_lead(9, "inbound_promoted") == seq_id
+    assert revenue.sequence(seq_id)["stop_reason"] == "inbound_promoted"
+    assert fake.tables["gc_agency_touches"][0]["status"] == "cancelled"
+    assert revenue.stop_active_sequence_for_lead(9, "inbound_promoted") is None

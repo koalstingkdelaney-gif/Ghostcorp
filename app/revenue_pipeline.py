@@ -398,6 +398,23 @@ class StoreApprovalQueue:
             "created_at": touch.get("created_at") or "",
         }
 
+    def open_deal_problem(self, lead_id: int) -> str:
+        """'' unless the lead has an open deal, in which case a cold touch must
+        not be approved or sent (the lead is warm; answer it as a deal)."""
+        if not lead_id:
+            return ""
+        open_deal = getattr(self.revenue_store, "open_deal_for_lead", None)
+        deal = open_deal(int(lead_id)) if open_deal is not None else None
+        if deal:
+            return (f"lead #{int(lead_id)} has an open deal #{deal['id']} ({deal.get('stage')}); "
+                    "cold touches are not sent to it; reject this touch")
+        return ""
+
+    def _refuse_if_open_deal(self, lead_id: int, draft_id: int) -> None:
+        problem = self.open_deal_problem(lead_id)
+        if problem:
+            raise DraftConflict(f"draft #{int(draft_id)} cannot be approved: {problem}")
+
     def _touch(self, touch_id: int) -> dict:
         try:
             touch = self.revenue_store.touch(int(touch_id))
@@ -470,6 +487,7 @@ class StoreApprovalQueue:
         status = self._public_status(touch, sequence)
         if status != STATUS_PENDING:
             raise DraftConflict(f"draft #{draft_id} is already {status}")
+        self._refuse_if_open_deal(draft["lead_id"], draft_id)
         current = content_hash(draft)
         if meta and meta.get("content_hash") and current != meta["content_hash"]:
             raise DraftConflict("draft content changed since it was queued; re-plan it")
@@ -563,6 +581,9 @@ class StoreApprovalQueue:
                 if not draft["approval_hash"]:
                     raise seq.NotSendable("approval hash is not recorded on this host; "
                                           "reject the touch and re-plan")
+                deal_problem = self.open_deal_problem(draft["lead_id"])
+                if deal_problem:
+                    raise seq.NotSendable(deal_problem)
                 seq.assert_sendable(draft, suppressions, bounces,
                                     postal_address=self.postal_address())
                 problem = ""

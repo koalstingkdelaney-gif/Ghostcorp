@@ -1117,6 +1117,9 @@ def outreach_gmail_draft_payload(touch_id: int, payload: GmailDraftPayloadIn, re
         raise _queue_error(exc) from exc
     if not draft.get("approval_hash"):
         raise HTTPException(409, "approval hash is not recorded on this host; reject and re-plan")
+    deal_problem = approval_queue.open_deal_problem(draft["lead_id"])
+    if deal_problem:
+        raise HTTPException(409, f"not sendable: {deal_problem}")
     suppressions, bounces = _send_time_checks([draft], payload.domain_suppressions,
                                               payload.known_bounces)
     try:
@@ -1255,8 +1258,12 @@ def create_deal(payload: DealIn, response: Response):
                                             pkg["upfront_usd"], pkg["monthly_usd"])
     except RevenueStoreError as exc:
         raise HTTPException(422, str(exc)) from exc
+    # A lead with an open deal gets no more cold touches: stop its cold
+    # sequence, which cancels unsent touches (approval also refuses them).
+    stopped = revenue_store.stop_active_sequence_for_lead(payload.lead_id, "deal_opened")
     store.log("federation_admin", "deal_opened", f"deal_id={deal_id}; lead_id={payload.lead_id}")
-    return {"deal": revenue_store.deal(deal_id), "created": True, "outbound_contact": "disabled"}
+    return {"deal": revenue_store.deal(deal_id), "created": True, "sequence_stopped": stopped,
+            "outbound_contact": "disabled"}
 
 
 @app.post("/api/deals/{deal_id}/advance", dependencies=[Depends(require_federation_admin)])
