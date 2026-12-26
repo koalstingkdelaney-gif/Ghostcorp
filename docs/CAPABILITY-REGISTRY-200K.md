@@ -63,12 +63,12 @@ Start with a controlled hierarchy:
 4. Capability family (e.g. diagnose, design, implement, verify, maintain).
 5. Specific capability (one measurable outcome with its own contract and evidence).
 
-The existing `docs/EXPANSION-CATALOGUE.md` is a seed inventory of planned entries. It currently documents 1,200 planned catalogue items; those entries are not implementation evidence. Preserve their identifiers and history when migrating.
+The existing `docs/EXPANSION-CATALOGUE.md` is a seed inventory of planned entries. It currently documents 1,230 planned catalogue items; those entries are not implementation evidence. Preserve their identifiers and history when migrating.
 
 Do not reach 200,000 by blindly multiplying every domain by generic verbs. Expansion candidates must be materially distinct: different inputs, outputs, constraints, evaluation criteria, prerequisites, or failure modes. Deduplicate semantically and require human or policy-approved review before promotion.
 
 Suggested staged targets:
-- Stage A: normalize the existing 1,200 planned entries and add metadata.
+- Stage A: normalize the existing 1,230 planned entries and add metadata.
 - Stage B: expand to 10,000 distinct, reviewed definitions across priority departments.
 - Stage C: expand to 50,000 with domain-specific procedures and test plans.
 - Stage D: reach 200,000+ only as distinct, searchable records with provenance and lifecycle states.
@@ -131,7 +131,7 @@ Metrics to report separately:
 3. Add additive schema migration and owner-only CRUD/search APIs.
 4. Add lifecycle transitions, audit history, pagination, filters, and bounded retrieval.
 5. Add tests for authorization, malformed records, duplicate IDs, stale versions, status transitions, and retrieval filters.
-6. Add a migration/import for the existing 1,200 planned entries without changing their status.
+6. Add a migration/import for the existing 1,230 planned entries without changing their status.
 7. Add CI checks and update the status document with exact test evidence.
 8. Only then begin systematic, reviewed expansion toward the 200,000+ target.
 
@@ -146,4 +146,4 @@ Metrics to report separately:
 
 ## Current status
 
-This document is the design foundation only. No new API, database schema, importer, retrieval service, or tests are implemented by this change. The next implementation PR must inspect and reuse the current AI catalog architecture and demonstrate tests before changing status.
+This document is the design foundation only. A first owner-only capability API, SQLite-backed records, keyword/alias search, version-checked updates, lifecycle transitions, audit history, and a seed importer have now been added on the implementation branch. Tests are authored but have not been run in this environment. Automatic task retrieval, semantic search, a dashboard, and Jarvis integration remain unimplemented. The next implementation PR must inspect and reuse the current AI catalog architecture and demonstrate tests before changing status.
