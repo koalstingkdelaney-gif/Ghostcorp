@@ -88,7 +88,7 @@ def test_whitespace_only_message_is_rejected(room):
 
 
 def test_duplicate_client_tokens_disable_bridge_and_reject_requests(room, monkeypatch):
-    monkeypatch.setenv("GHOSTCORP_CLAUDE_BRIDGE_TOKEN", "g" * 40)
+    monkeypatch.setenv("GHOSTCORP_CLAUDE_BRIDGE_TOKEN", "gpt" * 40)
     status = room.get("/api/collaboration/v1/status").json()
     assert status["configured"] is False
     response = room.get("/api/collaboration/v1/messages", headers=auth("gpt"))
