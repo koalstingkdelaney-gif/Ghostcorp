@@ -1,0 +1,73 @@
+name: GhostCorp six-hour operator checks
+
+# Companion to the six-hour ChatGPT operator schedule.
+# GitHub Actions performs repository-side checks only. It is not the
+# autonomous business agent and does not send outreach, spend money,
+# publish externally, deploy production, or move funds.
+on:
+  schedule:
+    - cron: "0 0,6,12,18 * * *" # Every six hours, UTC.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghostcorp-six-hour-operator-checks
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify repository and application health
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout canonical backend
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Verify required operating records
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            "docs/BUSINESS-OPERATING-LEDGER.md"
+            "docs/REPOSITORY-ECOSYSTEM.md"
+            "docs/REPOSITORY-WORK-LEDGER.json"
+            "docs/UNIFIED-AI-ARCHITECTURE-MAP.md"
+            "docs/WEBSITE-AUDIT-TRANSPORT-SECURITY-REVIEW.md"
+          )
+          for path in "${required[@]}"; do
+            test -s "$path" || { echo "Missing or empty operating record: $path"; exit 1; }
+          done
+          python -m json.tool docs/REPOSITORY-WORK-LEDGER.json >/dev/null
+          git diff --check
+          echo "Required business, architecture, repository and security records are present and valid." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
+
+      - name: Run static checks
+        run: python -m ruff check --select F821,F822,F823 app tests scripts
+
+      - name: Run complete test suite
+        run: python -m pytest -q
+
+      - name: Publish scope and truthful status
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## GhostCorp six-hour operator checks"
+            echo
+            echo "- Scheduled cadence: every six hours (00:00, 06:00, 12:00, 18:00 UTC)."
+            echo "- Scope: repository records, JSON validity, whitespace integrity, selected static checks, and application tests."
+            echo "- This workflow does not run Jarvis, provision AI agents, contact customers, process payments, deploy production, or keep a server alive."
+            echo "- A green run verifies only the checks above; it is not proof of business revenue or end-to-end production operation."
+          } >> "$GITHUB_STEP_SUMMARY"
