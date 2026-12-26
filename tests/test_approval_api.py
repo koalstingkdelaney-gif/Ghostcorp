@@ -71,7 +71,8 @@ def test_queue_list_approve_export(monkeypatch):
     assert export["approved"][0]["sendable_now"] is True
     assert "does not send" in export["note"]
 
-    again = client.post(f"/api/outreach/queue/{d['id']}/approve", headers=H, json={"approved_by": "Owner"})
+    again = client.post(f"/api/outreach/queue/{d['id']}/approve", headers=H,
+                        json={"approved_by": "Owner", "expected_hash": d["content_hash"]})
     assert again.status_code == 409
 
 
@@ -102,7 +103,9 @@ def test_approve_refuses_after_content_tamper(monkeypatch):
     assert "free" in body
     conn.execute("UPDATE gc_agency_touches SET body=? WHERE id=?",
                  (body.replace("free", "cheap"), d["id"]))
-    r = client.post(f"/api/outreach/queue/{d['id']}/approve", headers=H, json={"approved_by": "Owner"})
+    # The owner approves the hash they reviewed; the stored body no longer matches it.
+    r = client.post(f"/api/outreach/queue/{d['id']}/approve", headers=H,
+                    json={"approved_by": "Owner", "expected_hash": d["content_hash"]})
     assert r.status_code == 409
     assert client.get("/api/outreach/approved", headers=H).json()["count"] == 0
 
@@ -139,6 +142,70 @@ def test_owner_page_served_with_csp_and_banner(monkeypatch):
     assert js.status_code == 200 and "javascript" in js.headers["content-type"]
     assert "sessionStorage" in js.text and "X-Federation-Admin" in js.text
     assert ".innerHTML" not in js.text and "localStorage" not in js.text
+    # It sends the hash it displayed and uses the CSRF header for an owner session.
+    assert "expected_hash: d.content_hash" in js.text and "X-CSRF-Token" in js.text
+    assert 'fetch("/auth/me"' in js.text
     assert client.get("/owner/static/outreach-approvals.css").status_code == 200
     assert client.get("/owner/static/..%2Fmain.py").status_code == 404
     assert client.get("/owner/static/main.py").status_code == 404
+
+
+def _pending(client):
+    _add("owner@acmehvac.com")
+    _queue(client)
+    return client.get("/api/outreach/queue", headers=H).json()["pending"][0]
+
+
+def test_token_approval_is_recorded_as_admin_token_and_needs_hash_and_name(monkeypatch):
+    client = _client(monkeypatch)
+    d = _pending(client)
+    url = f"/api/outreach/queue/{d['id']}/approve"
+    assert client.post(url, headers=H, json={"approved_by": "Owner"}).status_code == 422
+    assert client.post(url, headers=H, json={"expected_hash": d["content_hash"]}).status_code == 422
+    assert client.post(url, headers=H, json={"approved_by": "Own\ner",
+                                             "expected_hash": d["content_hash"]}).status_code == 422
+    r = client.post(url, headers=H, json={"approved_by": "Owner", "expected_hash": d["content_hash"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["draft"]["approved_by"] == "admin-token:Owner"
+    assert main.revenue_store.touch(d["id"])["approved_by"] == "admin-token:Owner"
+    logged = main.store.conn.execute(
+        "SELECT detail FROM audit_log WHERE action='outreach_draft_approved'").fetchone()[0]
+    assert "by=admin-token:Owner" in logged and "auth=admin_token" in logged
+
+
+def _session(monkeypatch, client):
+    monkeypatch.setattr(main.owner_auth, "read_session",
+                        lambda cookie: {"sub": "owner-login", "csrf": "csrf-value"} if cookie else None)
+    monkeypatch.setattr(main.owner_auth, "site_origin", lambda: "https://example.org")
+    client.cookies.set(main.owner_auth.SESSION_COOKIE, "session")
+    return {"Origin": "https://example.org", "X-CSRF-Token": "csrf-value"}
+
+
+def test_owner_session_approval_records_the_verified_login(monkeypatch):
+    client = _client(monkeypatch)
+    d = _pending(client)
+    url = f"/api/outreach/queue/{d['id']}/approve"
+    session = _session(monkeypatch, client)
+    # Without CSRF the session is refused (and there is no token).
+    bad = client.post(url, headers={"Origin": "https://example.org"},
+                      json={"expected_hash": d["content_hash"]})
+    assert bad.status_code == 403
+    # The typed name is ignored: the verified GitHub login is recorded.
+    r = client.post(url, headers=session,
+                    json={"approved_by": "Somebody Else", "expected_hash": d["content_hash"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["draft"]["approved_by"] == "github:owner-login"
+    logged = main.store.conn.execute(
+        "SELECT detail FROM audit_log WHERE action='outreach_draft_approved'").fetchone()[0]
+    assert "by=github:owner-login" in logged and "auth=owner_session" in logged
+
+
+def test_token_with_a_failing_session_falls_back_to_admin_token(monkeypatch):
+    client = _client(monkeypatch)
+    d = _pending(client)
+    _session(monkeypatch, client)
+    r = client.post(f"/api/outreach/queue/{d['id']}/approve",
+                    headers={**H, "Origin": "https://example.org", "X-CSRF-Token": "wrong"},
+                    json={"approved_by": "Owner", "expected_hash": d["content_hash"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["draft"]["approved_by"] == "admin-token:Owner"

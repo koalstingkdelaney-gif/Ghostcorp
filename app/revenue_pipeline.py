@@ -403,19 +403,17 @@ class StoreApprovalQueue:
         who = (approved_by or "").strip()
         if not who:
             raise DraftInvalid("approved_by is required")
+        if not expected_hash:
+            raise DraftInvalid("expected_hash (the content hash you reviewed) is required")
         touch = self._touch(draft_id)
         draft, sequence, meta = self._reconstruct(touch)
         status = self._public_status(touch, sequence)
         if status != STATUS_PENDING:
             raise DraftConflict(f"draft #{draft_id} is already {status}")
         current = content_hash(draft)
-        if meta and meta.get("content_hash"):
-            if current != meta["content_hash"]:
-                raise DraftConflict("draft content changed since it was queued; re-plan it")
-        elif expected_hash is None:
-            raise DraftInvalid("this host has no queue record for the draft; approve it from "
-                               "the review page so the reviewed content hash is checked")
-        if expected_hash is not None and expected_hash != current:
+        if meta and meta.get("content_hash") and current != meta["content_hash"]:
+            raise DraftConflict("draft content changed since it was queued; re-plan it")
+        if expected_hash != current:
             raise DraftConflict("draft differs from the version you reviewed; reload and review again")
         try:
             approved = seq.record_approval(draft, who, now)

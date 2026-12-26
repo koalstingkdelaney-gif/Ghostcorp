@@ -17,10 +17,11 @@
   <main>
     <section aria-labelledby="access-heading" class="panel">
       <h2 id="access-heading">Owner access</h2>
+      <p id="identity" class="hint" role="status"></p>
       <form id="access-form" autocomplete="off">
         <label for="admin-token">Admin token</label>
         <input id="admin-token" name="admin-token" type="password" autocomplete="off" spellcheck="false" required>
-        <label for="approver">Your name (recorded on approvals)</label>
+        <label for="approver">Your name (recorded as admin-token:&lt;name&gt; when you use the token)</label>
         <input id="approver" name="approver" type="text" maxlength="120" autocomplete="name" required>
         <div class="row">
           <button type="submit">Load pending drafts</button>

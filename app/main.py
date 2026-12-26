@@ -5,6 +5,7 @@ endpoint that can fire. Proposals are drafts for the existing gated
 pipelines. Calling/SMS endpoints exist only to return the disabled state.
 """
 import os
+import re
 from fastapi import FastAPI, HTTPException, Header, Depends, Cookie, Request, Query
 from fastapi.responses import RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -78,32 +79,75 @@ FEDERATION_ADMIN_TOKEN = os.environ.get("FEDERATION_ADMIN_TOKEN", "")
 from . import owner_auth
 
 
+def _owner_identity(request: Request, x_federation_admin: str, session_cookie: str,
+                    x_csrf_token: str) -> dict:
+    """Authenticate an owner request and say how.
+
+    Returns ``{"method": "owner_session", "subject": <GitHub login>}`` for a
+    verified GitHub owner session (with same-origin + CSRF on mutations), or
+    ``{"method": "admin_token", "subject": ""}`` for the deployment-only
+    machine token. A verified session wins when both are present, so the
+    audit names the verified owner."""
+    session = owner_auth.read_session(session_cookie)
+    session_error = None
+    if session and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        origin = request.headers.get("origin", "").rstrip("/")
+        if not origin or not _secrets.compare_digest(origin, owner_auth.site_origin()):
+            session_error = "same-origin request required"
+        elif not _secrets.compare_digest(x_csrf_token, str(session["csrf"])):
+            session_error = "CSRF validation failed"
+    if session and session_error is None:
+        return {"method": "owner_session", "subject": str(session["sub"])}
+
+    # Machine/admin API clients may use the deployment-only bearer-like header.
+    if FEDERATION_ADMIN_TOKEN and _secrets.compare_digest(
+        x_federation_admin, FEDERATION_ADMIN_TOKEN
+    ):
+        return {"method": "admin_token", "subject": ""}
+
+    # Browser owner sessions are accepted only after GitHub OAuth identity
+    # verification and require CSRF + exact same-origin checks on mutations.
+    if not session:
+        if not FEDERATION_ADMIN_TOKEN:
+            raise HTTPException(503, "owner admin access is locked: sign-in is not configured")
+        raise HTTPException(403, "owner admin authorization required")
+    raise HTTPException(403, session_error)
+
+
+def owner_identity(
+    request: Request,
+    x_federation_admin: str = Header(default=""),
+    ghostcorp_owner_session: str = Cookie(default="", alias=owner_auth.SESSION_COOKIE),
+    x_csrf_token: str = Header(default=""),
+) -> dict:
+    return _owner_identity(request, x_federation_admin, ghostcorp_owner_session, x_csrf_token)
+
+
 def require_federation_admin(
     request: Request,
     x_federation_admin: str = Header(default=""),
     ghostcorp_owner_session: str = Cookie(default="", alias=owner_auth.SESSION_COOKIE),
     x_csrf_token: str = Header(default=""),
 ):
-    # Machine/admin API clients may use the deployment-only bearer-like header.
-    if FEDERATION_ADMIN_TOKEN and _secrets.compare_digest(
-        x_federation_admin, FEDERATION_ADMIN_TOKEN
-    ):
-        return True
-
-    # Browser owner sessions are accepted only after GitHub OAuth identity
-    # verification and require CSRF + exact same-origin checks on mutations.
-    session = owner_auth.read_session(ghostcorp_owner_session)
-    if not session:
-        if not FEDERATION_ADMIN_TOKEN:
-            raise HTTPException(503, "owner admin access is locked: sign-in is not configured")
-        raise HTTPException(403, "owner admin authorization required")
-    if request.method not in {"GET", "HEAD", "OPTIONS"}:
-        origin = request.headers.get("origin", "").rstrip("/")
-        if not origin or not _secrets.compare_digest(origin, owner_auth.site_origin()):
-            raise HTTPException(403, "same-origin request required")
-        if not _secrets.compare_digest(x_csrf_token, str(session["csrf"])):
-            raise HTTPException(403, "CSRF validation failed")
+    _owner_identity(request, x_federation_admin, ghostcorp_owner_session, x_csrf_token)
     return True
+
+
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def recorded_actor(identity: dict, given_name: str, field: str) -> str:
+    """The name to record for a decision. A verified owner session records its
+    GitHub login; the machine token records ``admin-token:<given name>`` so the
+    audit shows the name was typed, not verified."""
+    if identity.get("method") == "owner_session":
+        return "github:" + identity["subject"]
+    name = (given_name or "").strip()
+    if not name:
+        raise HTTPException(422, f"{field} is required when using the admin token")
+    if _CONTROL_CHARS.search(name):
+        raise HTTPException(422, f"{field} must not contain control characters")
+    return "admin-token:" + name
 
 
 app = FastAPI(title="GhostCorp Web Agency", version=__version__)
@@ -854,8 +898,12 @@ def revenue_projection(payload: ProjectionIn):
 
 
 class QueueApproveIn(BaseModel):
-    approved_by: str = Field(min_length=1, max_length=120)
-    expected_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    # Ignored for a verified owner session (its GitHub login is recorded);
+    # required with the admin token and recorded as "admin-token:<name>".
+    approved_by: str = Field(default="", max_length=120)
+    # The content hash shown on the review page; approval is refused if the
+    # stored draft no longer matches it.
+    expected_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class QueueRejectIn(BaseModel):
@@ -931,16 +979,20 @@ def outreach_queue_list(response: Response):
     return {"pending": pending, "count": len(pending), "outbound_contact": "disabled"}
 
 
-@app.post("/api/outreach/queue/{draft_id}/approve", dependencies=[Depends(require_federation_admin)])
-def outreach_queue_approve(draft_id: int, payload: QueueApproveIn, response: Response):
-    """Record the owner's approval. Approving never sends."""
+@app.post("/api/outreach/queue/{draft_id}/approve")
+def outreach_queue_approve(draft_id: int, payload: QueueApproveIn, response: Response,
+                           identity: dict = Depends(owner_identity)):
+    """Record the owner's approval of the exact content they reviewed.
+    Approving never sends."""
     guard_mutation()
     response.headers["Cache-Control"] = "no-store"
+    who = recorded_actor(identity, payload.approved_by, "approved_by")
     try:
-        approved = approval_queue.approve(draft_id, payload.approved_by, payload.expected_hash)
+        approved = approval_queue.approve(draft_id, who, payload.expected_hash)
     except (DraftNotFound, DraftConflict, DraftInvalid) as exc:
         raise _queue_error(exc) from exc
-    store.log("federation_admin", "outreach_draft_approved", f"queue_id={draft_id}")
+    store.log("federation_admin", "outreach_draft_approved",
+              f"queue_id={draft_id}; by={who}; auth={identity['method']}")
     return {"draft": approved, "status": "approved_not_sent", "outbound_contact": "disabled"}
 
 
@@ -1059,19 +1111,19 @@ def outreach_mark_sent(touch_id: int, payload: MarkSentIn, response: Response):
 
 
 class OutreachResumeIn(BaseModel):
-    resumed_by: str = Field(min_length=1, max_length=120)
+    # Same identity rule as approvals: a verified session records its login.
+    resumed_by: str = Field(default="", max_length=120)
     note: str = Field(default="", max_length=500)
 
 
-@app.post("/api/outreach/resume", dependencies=[Depends(require_federation_admin)])
-def outreach_resume(payload: OutreachResumeIn, response: Response):
+@app.post("/api/outreach/resume")
+def outreach_resume(payload: OutreachResumeIn, response: Response,
+                    identity: dict = Depends(owner_identity)):
     """Clear a sending-health pause after reviewing the flags. Logs who resumed."""
     guard_mutation()
     response.headers["Cache-Control"] = "no-store"
     health = revenue_pipeline.pause_state(revenue_store, pipeline_state)
-    who = payload.resumed_by.strip()
-    if not who:
-        raise HTTPException(422, "resumed_by is required")
+    who = recorded_actor(identity, payload.resumed_by, "resumed_by")
     if not health["paused"]:
         return {"resumed": False, "was_paused": False, "outbound_contact": "disabled"}
     latest = revenue_store.latest_metrics_day() or {}

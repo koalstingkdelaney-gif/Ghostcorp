@@ -518,7 +518,7 @@ def test_opt_out_rollup_pauses_queue_until_owner_resumes(monkeypatch):
     assert r.status_code == 200 and r.json()["resumed"] is True
     logged = main.store.conn.execute(
         "SELECT detail FROM audit_log WHERE action='outreach_sending_resumed'").fetchall()
-    assert len(logged) == 1 and "by=Owner" in logged[0][0]
+    assert len(logged) == 1 and "by=admin-token:Owner" in logged[0][0]
 
     assert len(_queue(client)["enqueued"]) == 1
     again = client.post("/api/outreach/resume", headers=H, json={"resumed_by": "Owner"}).json()
@@ -651,7 +651,7 @@ def test_supabase_mode_queue_and_approve_write_gc_agency_touches(monkeypatch):
     assert _queue(client)["enqueued"] == []  # the stored touch blocks a second draft
 
     _approve_all(client)
-    assert touches[0]["status"] == "approved" and touches[0]["approved_by"] == "Owner"
+    assert touches[0]["status"] == "approved" and touches[0]["approved_by"] == "admin-token:Owner"
     export = client.get("/api/outreach/approved", headers=H).json()
     assert export["count"] == 1 and export["approved"][0]["sendable_now"] is True
     methods = {m for m, _, _ in fake.calls}

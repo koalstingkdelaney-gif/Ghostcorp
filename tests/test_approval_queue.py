@@ -9,6 +9,10 @@ SENDER = {"business_name": "Ghost Corp", "postal_address": "742 Evergreen Terrac
 NOW = "2026-12-28T15:00:00+00:00"  # a Monday
 
 
+def _h(q, qid):
+    return q.get(qid)["content_hash"]
+
+
 def _drafts(*emails):
     leads = [{"id": i + 1, "email": e, "name": f"Biz {i}", "prospect_key": f"osm:{i}"}
              for i, e in enumerate(emails)]
@@ -49,7 +53,7 @@ def test_enqueue_rejects_unrendered_draft_and_stores_nothing(q):
 
 def test_approve_records_approval_and_export_is_sendable(q):
     [qid] = q.enqueue_drafts(_drafts("a@one.com"))["enqueued"]
-    approved = q.approve(qid, "Owner Name", now="2026-12-28T16:00:00+00:00")
+    approved = q.approve(qid, "Owner Name", expected_hash=_h(q, qid), now="2026-12-28T16:00:00+00:00")
     assert approved["status"] == "approved" and approved["approved_by"] == "Owner Name"
     seq.assert_sendable(approved)  # passes the sequencer's own send guard
     assert q.list_pending() == []
@@ -61,24 +65,29 @@ def test_approve_records_approval_and_export_is_sendable(q):
 def test_approve_requires_name_and_pending_status(q):
     [qid] = q.enqueue_drafts(_drafts("a@one.com"))["enqueued"]
     with pytest.raises(aq.DraftInvalid):
-        q.approve(qid, "  ")
-    q.approve(qid, "Owner")
+        q.approve(qid, "  ", expected_hash=_h(q, qid))
+    with pytest.raises(aq.DraftInvalid):
+        q.approve(qid, "Owner")  # the reviewed hash is required
+    with pytest.raises(aq.DraftInvalid):
+        q.approve(qid, "Owner", expected_hash="")
+    q.approve(qid, "Owner", expected_hash=_h(q, qid))
     with pytest.raises(aq.DraftConflict):
-        q.approve(qid, "Owner")
+        q.approve(qid, "Owner", expected_hash=_h(q, qid))
     with pytest.raises(aq.DraftConflict):
         q.reject(qid, "too late")
     with pytest.raises(aq.DraftNotFound):
-        q.approve(999, "Owner")
+        q.approve(999, "Owner", expected_hash="0" * 64)
 
 
 def test_approve_refuses_tampered_content(q):
     [qid] = q.enqueue_drafts(_drafts("a@one.com"))["enqueued"]
+    reviewed = _h(q, qid)
     row = q.conn.execute("SELECT draft_json FROM outreach_approval_queue WHERE id=?", (qid,)).fetchone()
     d = json.loads(row["draft_json"])
     d["email"] = "attacker@evil.example"
     q.conn.execute("UPDATE outreach_approval_queue SET draft_json=? WHERE id=?", (json.dumps(d), qid))
     with pytest.raises(aq.DraftConflict):
-        q.approve(qid, "Owner")
+        q.approve(qid, "Owner", expected_hash=reviewed)
     assert q.get(qid)["status"] == "awaiting_approval"
 
 
@@ -104,13 +113,13 @@ def test_pending_and_approved_block_replanning(q):
     [qid] = q.enqueue_drafts(_drafts("a@one.com"))["enqueued"]
     leads = [{"id": 1, "email": "a@one.com", "name": "Biz 0", "prospect_key": "osm:0"}]
     assert seq.plan_due_touches(leads, q.touch_history(), [], {}, NOW, 25, sender=SENDER) == []
-    q.approve(qid, "Owner")
+    q.approve(qid, "Owner", expected_hash=_h(q, qid))
     assert seq.plan_due_touches(leads, q.touch_history(), [], {}, NOW, 25, sender=SENDER) == []
 
 
 def test_export_flags_suppression_added_after_approval(q):
     [qid] = q.enqueue_drafts(_drafts("a@one.com"))["enqueued"]
-    q.approve(qid, "Owner")
+    q.approve(qid, "Owner", expected_hash=_h(q, qid))
     [item] = q.approved_export({"emails": ["a@one.com"]})
     assert item["sendable_now"] is False and "suppressed" in item["problem"]
 

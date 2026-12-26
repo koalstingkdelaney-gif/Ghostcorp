@@ -1,6 +1,12 @@
 // Owner outreach approval queue. No external resources, no innerHTML:
-// every draft field is rendered with textContent. The admin token is kept
-// only in sessionStorage for this tab and sent as X-Federation-Admin.
+// every draft field is rendered with textContent.
+// Two ways in:
+// - a verified GitHub owner session (cookie + CSRF header): approvals are
+//   recorded under the GitHub login, whatever name is typed;
+// - the admin token, kept only in sessionStorage for this tab and sent as
+//   X-Federation-Admin: approvals are recorded as "admin-token:<your name>".
+// Every approval sends the content hash shown on the page, so the server
+// refuses it if the draft changed after you reviewed it.
 // Approving records a decision; it never sends anything.
 (function () {
   "use strict";
@@ -9,13 +15,20 @@
   var $ = function (id) { return document.getElementById(id); };
   var statusEl = $("status");
   var list = $("drafts");
+  var session = null; // {owner, csrf} when a verified owner session exists
 
   function say(msg) { statusEl.textContent = msg; }
   function token() { return sessionStorage.getItem(TOKEN_KEY) || ""; }
 
   function api(method, path, body) {
-    var opts = { method: method, credentials: "omit", cache: "no-store",
-                 headers: { "X-Federation-Admin": token() } };
+    var opts = { method: method, cache: "no-store", headers: {} };
+    if (session) {
+      opts.credentials = "same-origin";
+      opts.headers["X-CSRF-Token"] = session.csrf;
+    } else {
+      opts.credentials = "omit";
+      opts.headers["X-Federation-Admin"] = token();
+    }
     if (body !== undefined) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
@@ -75,11 +88,17 @@
 
     approve.addEventListener("click", function () {
       var who = ($("approver").value || "").trim();
-      if (!who) { say("Enter your name before approving."); $("approver").focus(); return; }
+      if (!session && !who) { say("Enter your name before approving."); $("approver").focus(); return; }
+      if (!/^[0-9a-f]{64}$/.test(d.content_hash || "")) { say("Draft #" + d.id + " has no content hash; reload."); return; }
       approve.disabled = reject.disabled = true;
+      // expected_hash is the hash displayed above: the server approves only that content.
       api("POST", "/api/outreach/queue/" + d.id + "/approve",
           { approved_by: who, expected_hash: d.content_hash })
-        .then(function () { say("Approved #" + d.id + ". Nothing was sent."); load(); })
+        .then(function (data) {
+          var by = (data && data.draft && data.draft.approved_by) || "";
+          say("Approved #" + d.id + (by ? " as " + by : "") + ". Nothing was sent.");
+          load();
+        })
         .catch(function (e) { say("Could not approve #" + d.id + ": " + e.message); approve.disabled = reject.disabled = false; });
     });
     reject.addEventListener("click", function () {
@@ -102,7 +121,7 @@
   }
 
   function load() {
-    if (!token()) { say("Enter the admin token to load drafts."); return; }
+    if (!session && !token()) { say("Sign in with GitHub or enter the admin token to load drafts."); return; }
     say("Loading…");
     api("GET", "/api/outreach/queue").then(function (data) {
       list.textContent = "";
@@ -130,6 +149,26 @@
     say("Token forgotten for this tab.");
   });
 
+  function showIdentity() {
+    var idEl = $("identity");
+    if (session) {
+      idEl.textContent = "Signed in as " + session.owner + " (GitHub). Approvals are recorded under this login.";
+      $("admin-token").required = false;
+      $("approver").required = false;
+    } else {
+      idEl.textContent = "Not signed in with GitHub. With the admin token, approvals are recorded as \"admin-token:\" plus the name you enter.";
+    }
+  }
+
   $("approver").value = sessionStorage.getItem(NAME_KEY) || "";
-  if (token()) { $("admin-token").required = false; load(); }
+  fetch("/auth/me", { credentials: "same-origin", cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : {}; })
+    .catch(function () { return {}; })
+    .then(function (me) {
+      if (me && me.authenticated && me.owner && me.csrf_token) {
+        session = { owner: String(me.owner), csrf: String(me.csrf_token) };
+      }
+      showIdentity();
+      if (session || token()) { $("admin-token").required = !session && !token(); load(); }
+    });
 })();

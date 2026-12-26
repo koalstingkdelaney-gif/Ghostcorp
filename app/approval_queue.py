@@ -16,9 +16,9 @@ The live API uses `revenue_pipeline.StoreApprovalQueue` (rows in
 gc_agency_touches); this SQLite queue remains for local tools and tests.
 
 Safety rules enforced here:
-- Approval is refused if the stored draft no longer matches the hash taken
-  when it was queued (tampering or an edit voids it), or if the caller passes
-  the hash they reviewed and it differs from the stored one.
+- Approval needs the content hash the approver reviewed, and is refused if
+  the stored draft no longer matches the hash taken when it was queued
+  (tampering or an edit voids it) or differs from the reviewed hash.
 - Approval goes through `outreach_sequencer.record_approval()`, so the
   compliance footer and subject checks apply, and the approved copy carries
   the sequencer's own approval hash.
@@ -188,6 +188,8 @@ class ApprovalQueue:
         who = (approved_by or "").strip()
         if not who:
             raise DraftInvalid("approved_by is required")
+        if not expected_hash:
+            raise DraftInvalid("expected_hash (the content hash you reviewed) is required")
         self.conn.execute("BEGIN IMMEDIATE")
         try:
             row = self._pending_row(draft_id)
@@ -195,7 +197,7 @@ class ApprovalQueue:
             current = content_hash(draft)
             if current != row["content_hash"]:
                 raise DraftConflict("draft content changed since it was queued; re-plan it")
-            if expected_hash is not None and expected_hash != row["content_hash"]:
+            if expected_hash != row["content_hash"]:
                 raise DraftConflict("draft differs from the version you reviewed; reload and review again")
             when = _now_iso(now)
             try:
