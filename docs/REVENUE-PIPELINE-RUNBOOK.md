@@ -231,7 +231,12 @@ live**. Steps, each needing your approval:
 3. The first request checks the tables and columns. If they are missing or
    Supabase is unreachable, pipeline routes answer **503** with the migration
    name and record nothing; there is no silent fallback to SQLite (that could
-   re-process replies or forget approvals).
+   re-process replies or forget approvals). After that check, a write the
+   database refuses (write-once trigger or CHECK rule: SQLSTATE 23514, P0001,
+   23505, ...) answers **409**; the schema disappearing later (42P01, 42703,
+   PGRST20x, 404) answers 503 and the next request checks the schema again; any
+   other HTTP or network failure answers 503. No raw HTTP error reaches a
+   route as a 500.
 
 Existing SQLite state is not copied over. Touches queued or approved before the
 switch show `integrity: unverified`; an approved touch with no pinned approval

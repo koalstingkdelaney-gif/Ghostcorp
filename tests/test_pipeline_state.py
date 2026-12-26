@@ -387,8 +387,9 @@ def test_database_write_once_trigger_surfaces_as_an_error():
     state.save_touch_meta(tid, _draft())
     touch = fake.tables["gc_agency_touches"][-1]
     touch.update({"status": "approved", "approved_at": "2026-12-28T10:00:00+00:00"})
-    # Re-saving different content after approval is refused by the database.
-    with pytest.raises(httpx.HTTPStatusError):
+    # Re-saving different content after approval is refused by the database,
+    # surfaced as a 409-mapped conflict rather than a raw HTTP error.
+    with pytest.raises(PipelineStateConflict, match="23514"):
         state.save_touch_meta(tid, _draft(subject="Changed"))
     assert touch["content_hash"] == content_hash(_draft())
 
@@ -773,3 +774,87 @@ def test_last_resume_in_both_stores():
         assert got["action"] == "resume" and got["actor"] == "Owner"
         assert str(got["metrics_day"])[:10] == "2027-01-11"
         assert state.last_control()["action"] == "pause"
+
+
+class _Scripted(FakePostgrest):
+    """Returns one scripted error response for the next matching request."""
+
+    def __init__(self):
+        super().__init__()
+        self.script = []
+
+    def request(self, method, url, params=None, headers=None, json=None, timeout=None):
+        if self.script and self.script[0][0] == method and url.endswith(self.script[0][1]):
+            _, _, status, body = self.script.pop(0)
+            self.calls.append((method, url.rsplit("/", 1)[-1], {}, json))
+            return httpx.Response(status, json=body, request=httpx.Request(method, url))
+        return super().request(method, url, params=params, headers=headers, json=json,
+                               timeout=timeout)
+
+
+@pytest.mark.parametrize("status,code,expected,match", [
+    (400, "23514", PipelineStateConflict, "23514"),
+    (400, "P0001", PipelineStateConflict, "P0001"),
+    (409, "23505", PipelineStateConflict, "23505"),
+    (400, "42703", PipelineStateUnavailable, "schema is missing"),
+    (404, "PGRST205", PipelineStateUnavailable, "schema is missing"),
+    (500, "XX000", PipelineStateUnavailable, "HTTP 500"),
+    (401, "", PipelineStateUnavailable, "HTTP 401"),
+])
+def test_http_errors_after_verification_are_translated(status, code, expected, match):
+    state, fake = _scripted_state()
+    tid = fake.add_touch(7)
+    state.save_touch_meta(tid, _draft())
+    fake.script.append(("PATCH", "/gc_agency_touches", status, {"code": code, "message": "x"}))
+    with pytest.raises(expected, match=match) as caught:
+        state.pin_approval(tid, H1)
+    assert not isinstance(caught.value, httpx.HTTPError)
+    if expected is PipelineStateConflict:
+        assert not isinstance(caught.value, PipelineStateUnavailable)
+    # A missing schema makes the next call verify again; other errors do not.
+    assert state._verified is (match != "schema is missing")
+
+
+def _scripted_state():
+    fake = _Scripted()
+    return SupabasePipelineState(URL, KEY, client=fake), fake
+
+
+def test_network_error_after_verification_is_unavailable_and_post_errors_translate():
+    state, fake = _scripted_state()
+    state.verify_schema()
+
+    class Down(_Scripted):
+        def request(self, *a, **k):
+            raise httpx.ReadTimeout("slow")
+    state._client = Down()
+    with pytest.raises(PipelineStateUnavailable, match="unreachable"):
+        state.processed_among(["m1"])
+    state._client = fake
+    fake.script.append(("POST", "/gc_agency_pipeline_events", 400, {"code": "23514"}))
+    with pytest.raises(PipelineStateConflict):
+        state.record_control("pause", "x", {"day": "2027-01-11", "updated_at": UPDATED})
+    fake.script.append(("POST", "/gc_agency_processed_messages", 503, {}))
+    with pytest.raises(PipelineStateUnavailable, match="HTTP 503"):
+        state.mark_processed("m1", None, "x", None)
+
+
+def test_route_maps_a_trigger_refusal_to_409_not_500(monkeypatch):
+    fake = _Scripted()
+    client = _wire(monkeypatch, fake)
+    _lead("owner@acmehvac.com")
+    r = client.post("/api/outreach/queue", headers=H, json={"now": NOW})
+    assert r.status_code == 200, r.text
+    draft = client.get("/api/outreach/queue", headers=H).json()["pending"][0]
+    # The approval-hash pin is refused by a database trigger (PostgREST 400, 23514).
+    fake.script.append(("PATCH", "/gc_agency_touches", 400, {"code": "23514", "message": "locked"}))
+    r = client.post(f"/api/outreach/queue/{draft['id']}/approve", headers=H,
+                    json={"approved_by": "Owner", "expected_hash": draft["content_hash"]})
+    assert r.status_code == 409, r.text
+    touch = next(t for t in fake.tables["gc_agency_touches"] if t["id"] == draft["id"])
+    assert touch["status"] == "awaiting_approval"  # pinned first, so nothing was approved
+    # The schema vanishing after verification answers 503, not 500.
+    fake.script.append(("PATCH", "/gc_agency_touches", 404, {"code": "PGRST205"}))
+    r = client.post(f"/api/outreach/queue/{draft['id']}/approve", headers=H,
+                    json={"approved_by": "Owner", "expected_hash": draft["content_hash"]})
+    assert r.status_code == 503, r.text

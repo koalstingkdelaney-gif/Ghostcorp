@@ -30,7 +30,7 @@ from .service_workflow import WebsiteServiceWorkflow, ServiceWorkflowError
 from . import outreach_sequencer, reply_triage, revenue_metrics
 from .approval_queue import DraftConflict, DraftInvalid, DraftNotFound
 from . import deal_pipeline, gmail_bridge, revenue_pipeline
-from .revenue_pipeline import PipelineStateUnavailable, StoreApprovalQueue
+from .revenue_pipeline import PipelineStateConflict, PipelineStateUnavailable, StoreApprovalQueue
 from .revenue_store import RevenueStoreError, SqliteRevenueStore, SupabaseRevenueStore
 from . import revenue_reporting
 
@@ -154,6 +154,13 @@ def recorded_actor(identity: dict, given_name: str, field: str) -> str:
 
 
 app = FastAPI(title="GhostCorp Web Agency", version=__version__)
+
+
+@app.exception_handler(PipelineStateConflict)
+async def _pipeline_state_conflict(request: Request, exc: PipelineStateConflict):
+    # The database refused a pipeline-state write (write-once trigger, CHECK).
+    return JSONResponse({"detail": str(exc)}, status_code=409,
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.exception_handler(PipelineStateUnavailable)

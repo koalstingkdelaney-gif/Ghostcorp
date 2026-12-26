@@ -61,6 +61,22 @@ _IN_CHUNK = 100  # values per in.(...) lookup, keeps URLs short
 _SEQ_EMBED = "gc_agency_sequences(lead_id)"
 
 
+# PostgREST error codes (the JSON body's "code"). Integrity / trigger refusals:
+# check_violation, unique_violation, not_null, foreign_key, exclusion,
+# raise_exception (plpgsql RAISE without errcode), restrict_violation.
+_CONFLICT_CODES = frozenset({"23514", "23505", "23502", "23503", "23P01", "P0001", "23001"})
+# Schema gone: undefined_table, undefined_column, undefined_function.
+_SCHEMA_CODES = frozenset({"42P01", "42703", "42883"})
+
+
+def _error_code(response) -> str:
+    try:
+        body = response.json()
+    except ValueError:
+        return ""
+    return str(body.get("code") or "") if isinstance(body, dict) else ""
+
+
 class PipelineStateUnavailable(RuntimeError):
     """The durable pipeline-state store cannot be used; nothing was recorded."""
 
@@ -168,12 +184,44 @@ class SupabasePipelineState(SupabaseCoreStore):
             raise RuntimeError("Supabase returned an unexpected pipeline-state response")
         return rows
 
+    def _call(self, method: str, table: str, **kwargs):
+        """``_request`` with HTTP failures translated, so routes never see a
+        raw ``httpx`` error (a 500):
+
+        - a database trigger or CHECK/unique rule refusing the write
+          (SQLSTATE 23514, 23505, P0001, ...) -> ``PipelineStateConflict`` (409);
+        - the schema gone after it was verified (42P01, 42703, PGRST20x, 404)
+          -> ``PipelineStateUnavailable`` (503) and the next call re-verifies;
+        - any other HTTP or network error -> ``PipelineStateUnavailable`` (503).
+        """
+        try:
+            return self._request(method, table, **kwargs)
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            code = _error_code(exc.response)
+            if code in _CONFLICT_CODES or (status == 409 and not code.startswith("PGRST")):
+                raise PipelineStateConflict(
+                    f"the database refused this pipeline-state change on {table} "
+                    f"(SQLSTATE {code or status}); nothing was changed") from exc
+            if code in _SCHEMA_CODES or code.startswith("PGRST20") or status == 404:
+                self._verified = False
+                raise PipelineStateUnavailable(
+                    f"Supabase pipeline-state schema is missing ({table}: HTTP {status}"
+                    f"{', ' + code if code else ''}). Apply {STATE_MIGRATION} (owner approval "
+                    "needed), or unset GHOSTCORP_PIPELINE_STATE_BACKEND.") from exc
+            raise PipelineStateUnavailable(
+                f"Supabase refused the pipeline-state request ({table}: HTTP {status}"
+                f"{', ' + code if code else ''})") from exc
+        except httpx.HTTPError as exc:
+            raise PipelineStateUnavailable(
+                f"Supabase pipeline-state store is unreachable ({type(exc).__name__})") from exc
+
     def _get(self, table: str, params: dict) -> list[dict]:
-        return self._rows(self._request("GET", table, params=params))
+        return self._rows(self._call("GET", table, params=params))
 
     def _patch(self, table: str, filters: dict, payload: dict) -> list[dict]:
-        return self._rows(self._request("PATCH", table, params={**filters, "select": "id"},
-                                        headers=dict(_REPR), json=payload))
+        return self._rows(self._call("PATCH", table, params={**filters, "select": "id"},
+                                     headers=dict(_REPR), json=payload))
 
     def _select_all(self, table: str, params: dict, key: str = "id") -> list[dict]:
         """Every matching row, read by keyset paging on ``key`` (ascending),
@@ -322,7 +370,7 @@ class SupabasePipelineState(SupabaseCoreStore):
             "reply_id": None if reply_id is None else int(reply_id),
         }, "processed_at")
         # INSERT ... ON CONFLICT DO NOTHING: the first record of a message wins.
-        self._request("POST", "gc_agency_processed_messages", params={"on_conflict": "message_id"},
+        self._call("POST", "gc_agency_processed_messages", params={"on_conflict": "message_id"},
                       headers={**_JSON, "Prefer": "resolution=ignore-duplicates,return=minimal"},
                       json=payload)
 
@@ -341,7 +389,7 @@ class SupabasePipelineState(SupabaseCoreStore):
             "metrics_updated_at": str(metrics.get("updated_at") or "") or None,
             "detail": {"note": str(detail or "")[:2000]},
         }, "at")
-        rows = self._rows(self._request("POST", "gc_agency_pipeline_events",
+        rows = self._rows(self._call("POST", "gc_agency_pipeline_events",
                                         params={"select": "id"}, headers=dict(_REPR),
                                         json=payload))
         if len(rows) != 1:
