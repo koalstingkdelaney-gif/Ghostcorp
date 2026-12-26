@@ -1,0 +1,184 @@
+{
+  "schema_version": "1.0.0",
+  "status": "curated_seed_catalogue_not_exhaustive",
+  "coverage_convention": {
+    "target": "commonly used 195-country convention",
+    "basis": "193 UN Member States plus Holy See and State of Palestine",
+    "territories_and_subnational_regions": "tracked separately"
+  },
+  "records": [
+    {
+      "id": "EE-DIGITAL-INTEROP-001",
+      "country_code": "EE",
+      "country": "Estonia",
+      "domain": "digital_public_infrastructure",
+      "practice": "Secure cross-organization data exchange and digital identity",
+      "mechanism": "Standardized authenticated exchange between independently operated services with auditable access.",
+      "ghostcorp_hypothesis": "Use narrow service contracts, authenticated service identity, provenance and audit events between GhostCorp modules.",
+      "evidence_state": "source_checked",
+      "limitations": [
+        "The national legal and identity framework is not directly transferable.",
+        "No claim that GhostCorp has an X-Road implementation."
+      ],
+      "sources": [
+        {
+          "publisher": "OECD",
+          "title": "OECD Economic Surveys: Estonia 2019, digital transformation",
+          "url": "https://www.oecd.org/en/publications/oecd-economic-surveys-estonia-2019_f221b253-en/full-report/component-4.html"
+        }
+      ]
+    },
+    {
+      "id": "IN-DPI-GIS-001",
+      "country_code": "IN",
+      "country": "India",
+      "domain": "digital_public_infrastructure",
+      "practice": "Reusable digital public infrastructure and municipal GIS-enabled service workflows",
+      "mechanism": "Shared digital rails and geospatial service records support service access, data exchange and operational accountability.",
+      "ghostcorp_hypothesis": "Explore reusable identity, consent, API and geospatial components without centralizing unnecessary personal data.",
+      "evidence_state": "source_checked",
+      "limitations": [
+        "The cited municipal example is from Andhra Pradesh, not a uniform national implementation.",
+        "Reported project outcomes need independent evaluation before impact claims."
+      ],
+      "sources": [
+        {
+          "publisher": "World Bank",
+          "title": "How digital public infrastructure supports empowerment, inclusion, and resilience",
+          "url": "https://blogs.worldbank.org/en/digital-development/how-digital-public-infrastructure-supports-empowerment-inclusion-and-resilience"
+        },
+        {
+          "publisher": "World Bank",
+          "title": "Cities in India Bet on Digitization for Better Services",
+          "url": "https://www.worldbank.org/en/results/2020/12/15/cities-in-india-bet-on-digitization-for-better-services"
+        }
+      ]
+    },
+    {
+      "id": "SG-GOVTECH-001",
+      "country_code": "SG",
+      "country": "Singapore",
+      "domain": "public_administration",
+      "practice": "Shared government technology and digital identity infrastructure",
+      "mechanism": "Common platforms and identity capabilities are reused across separate public services.",
+      "ghostcorp_hypothesis": "Create shared internal platform capabilities for identity, audit, connectors and service orchestration instead of rebuilding them per department.",
+      "evidence_state": "source_checked",
+      "limitations": [
+        "Government operating structures and statutory authority differ from a private company.",
+        "Shared platforms require strict tenant isolation and access control."
+      ],
+      "sources": [
+        {
+          "publisher": "World Bank",
+          "title": "How digital public infrastructure supports empowerment, inclusion, and resilience",
+          "url": "https://blogs.worldbank.org/en/digital-development/how-digital-public-infrastructure-supports-empowerment-inclusion-and-resilience"
+        }
+      ]
+    },
+    {
+      "id": "JP-KAIZEN-001",
+      "country_code": "JP",
+      "country": "Japan",
+      "domain": "manufacturing_and_quality",
+      "practice": "Kaizen and 5S continuous improvement",
+      "mechanism": "Team-led incremental changes, visual organization and repeatable quality routines reduce process waste and variation.",
+      "ghostcorp_hypothesis": "Introduce short improvement cycles with measurable before/after baselines across engineering and business operations.",
+      "evidence_state": "source_checked",
+      "limitations": [
+        "Reported effects depend on implementation context and workforce participation.",
+        "Do not treat a cultural label as a substitute for local testing."
+      ],
+      "sources": [
+        {
+          "publisher": "Japan International Cooperation Agency",
+          "title": "Learning about kaizen through lectures and observation",
+          "url": "https://www.jica.go.jp/english/activities/issues/private_sec/study.html"
+        }
+      ]
+    },
+    {
+      "id": "FI-EDUCATION-001",
+      "country_code": "FI",
+      "country": "Finland",
+      "domain": "education_and_training",
+      "practice": "Research-informed teacher preparation and distributed education responsibilities",
+      "mechanism": "Professional preparation, research skills and local autonomy operate within shared national curriculum requirements.",
+      "ghostcorp_hypothesis": "Develop agent and human operator training paths with common competency standards, practical exercises and room for specialist judgment.",
+      "evidence_state": "source_checked",
+      "limitations": [
+        "Education systems and teacher labor markets differ substantially.",
+        "A summary of policy structure is not a causal evaluation of learning outcomes."
+      ],
+      "sources": [
+        {
+          "publisher": "OECD",
+          "title": "Strategic Foresight in the Finnish Education System",
+          "url": "https://www.oecd.org/en/publications/pathways-to-future-fit-education-policy_f79ada81-en/full-report/component-5.html"
+        }
+      ]
+    },
+    {
+      "id": "NL-DELTA-001",
+      "country_code": "NL",
+      "country": "Netherlands",
+      "domain": "climate_and_resilience",
+      "practice": "Long-term Delta Programme and adaptive flood-risk management",
+      "mechanism": "Multi-level institutions coordinate long-horizon plans, risk standards, freshwater availability and spatial adaptation.",
+      "ghostcorp_hypothesis": "Use scenario planning, explicit service-level targets and resilience reviews for GhostCorp infrastructure and backups.",
+      "evidence_state": "source_checked",
+      "limitations": [
+        "The programme addresses national geography and public infrastructure.",
+        "Targets and governance cannot be copied without a local risk assessment."
+      ],
+      "sources": [
+        {
+          "publisher": "Dutch Delta Programme",
+          "title": "What is the National Delta Programme?",
+          "url": "https://english.deltaprogramma.nl/delta-programme/what-is-the-delta-programme"
+        }
+      ]
+    },
+    {
+      "id": "DK-DISTRICT-HEAT-001",
+      "country_code": "DK",
+      "country": "Denmark",
+      "domain": "energy_and_resource_efficiency",
+      "practice": "District heating and integrated heat networks",
+      "mechanism": "Shared thermal infrastructure can reuse heat and coordinate local energy supply.",
+      "ghostcorp_hypothesis": "Study heat reuse and workload scheduling for future server facilities; model lifecycle cost and emissions before any physical investment.",
+      "evidence_state": "source_checked",
+      "limitations": [
+        "A software-first GhostCorp cannot assume access to district heating infrastructure.",
+        "Biomass and waste heat require lifecycle and supply-chain assessment."
+      ],
+      "sources": [
+        {
+          "publisher": "International Energy Agency",
+          "title": "Denmark 2023: Executive Summary",
+          "url": "https://www.iea.org/reports/denmark-2023/executive-summary"
+        }
+      ]
+    },
+    {
+      "id": "KR-IOT-MOBILITY-001",
+      "country_code": "KR",
+      "country": "Republic of Korea",
+      "domain": "transport_and_mobility",
+      "practice": "IoT-supported urban mobility and pedestrian services",
+      "mechanism": "Connected sensors and non-traditional data inform public transport and pedestrian service improvements.",
+      "ghostcorp_hypothesis": "For future public mobility datasets, evaluate sensor-derived aggregate indicators with privacy protection and explicit safety objectives.",
+      "evidence_state": "source_checked",
+      "limitations": [
+        "The OECD example is local to a district in Seoul.",
+        "Do not collect identifiable movement histories or track individuals."
+      ],
+      "sources": [
+        {
+          "publisher": "OECD",
+          "title": "Global Trends in Government Innovation 2024: Data-powered public services",
+          "url": "https://www.oecd.org/en/publications/global-trends-in-government-innovation-2024_c1bc19c3-en/full-report/component-8.html"
+        }
+      ]
+    }
+  ]
+}
