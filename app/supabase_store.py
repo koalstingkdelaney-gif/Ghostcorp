@@ -189,6 +189,37 @@ class SupabaseAgencyStore(SupabaseCoreStore):
         ))
         return bool(rows)
 
+    _IN_CHUNK = 80  # values per in.(...) filter; keeps request URLs short
+
+    @staticmethod
+    def _in_list(values) -> str:
+        """A PostgREST ``in.(...)`` filter with every value double-quoted, so
+        commas, parentheses and dots inside a value cannot break the list."""
+        quoted = ('"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"' for v in values)
+        return "in.(" + ",".join(quoted) + ")"
+
+    def _present(self, table: str, column: str, values) -> set[str]:
+        wanted = sorted(set(values))
+        found: set[str] = set()
+        for i in range(0, len(wanted), self._IN_CHUNK):
+            chunk = wanted[i:i + self._IN_CHUNK]
+            rows = self._rows(self._request(
+                "GET", table,
+                params={"select": column, column: self._in_list(chunk), "limit": str(len(chunk))},
+            ))
+            found.update(str(r.get(column) or "") for r in rows)
+        return found & set(wanted)
+
+    def suppressed_emails(self, emails) -> set[str]:
+        """Which of these addresses are suppressed, in one request per chunk."""
+        normalized = {(e or "").strip().lower() for e in emails or ()} - {""}
+        return self._present("gc_agency_suppressions", "email", normalized)
+
+    def suppressed_prospect_keys(self, keys) -> set[str]:
+        """Which of these prospect keys are suppressed, in one request per chunk."""
+        cleaned = {(k or "").strip() for k in keys or ()} - {""}
+        return self._present("gc_agency_prospect_suppressions", "prospect_key", cleaned)
+
     def suppress_prospect(self, prospect_key: str, reason: str = "") -> None:
         key = (prospect_key or "").strip()
         if not key:
@@ -231,7 +262,6 @@ class SupabaseAgencyStore(SupabaseCoreStore):
             return "suppressed"
         if self.is_suppressed(email or "") or self.is_prospect_suppressed(prospect_key):
             return "suppressed"
-        import json
         payload = {
             "name": name[:200], "email": email, "city": city[:120],
             "vertical": (lead.get("vertical") or "")[:120],

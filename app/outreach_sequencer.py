@@ -431,9 +431,17 @@ def _normalize_suppressions(suppressions) -> dict:
 
 
 def suppressions_from_store(store, leads: Iterable[dict]) -> dict:
-    """Build a suppressions dict for these leads from app.store.Store's
-    is_suppressed / is_prospect_suppressed. Read-only. The store has no domain
-    suppression table yet, so domain suppressions must be passed separately."""
+    """Build a suppressions dict for these leads (or drafts) from the store.
+    Read-only. Uses the store's bulk ``suppressed_emails`` /
+    ``suppressed_prospect_keys`` when it has them (one query per chunk, not
+    two per lead), else ``is_suppressed`` / ``is_prospect_suppressed``. The
+    store has no domain suppression table yet, so domain suppressions must be
+    passed separately."""
+    leads = list(leads or ())
+    if hasattr(store, "suppressed_emails") and hasattr(store, "suppressed_prospect_keys"):
+        emails = store.suppressed_emails((ld.get("email") or "").strip().lower() for ld in leads)
+        keys = store.suppressed_prospect_keys((ld.get("prospect_key") or "").strip() for ld in leads)
+        return {"emails": set(emails), "prospect_keys": set(keys), "domains": set()}
     emails, keys = set(), set()
     for lead in leads:
         email = (lead.get("email") or "").strip().lower()

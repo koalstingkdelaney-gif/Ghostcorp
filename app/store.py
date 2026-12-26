@@ -224,6 +224,27 @@ class Store:
             "SELECT 1 FROM prospect_suppressions WHERE prospect_key=?", (key,)
         ).fetchone() is not None
 
+    def _present(self, table: str, column: str, values) -> set[str]:
+        wanted = sorted(set(values))
+        found: set[str] = set()
+        for i in range(0, len(wanted), 500):
+            chunk = wanted[i:i + 500]
+            marks = ",".join("?" * len(chunk))
+            rows = self.conn.execute(
+                f"SELECT {column} FROM {table} WHERE {column} IN ({marks})", chunk).fetchall()
+            found.update(r[0] for r in rows)
+        return found
+
+    @_locked
+    def suppressed_emails(self, emails) -> set[str]:
+        normalized = {(e or "").strip().lower() for e in emails or ()} - {""}
+        return self._present("suppressions", "email", normalized)
+
+    @_locked
+    def suppressed_prospect_keys(self, keys) -> set[str]:
+        cleaned = {(k or "").strip() for k in keys or ()} - {""}
+        return self._present("prospect_suppressions", "prospect_key", cleaned)
+
     @_locked
     def add_lead(self, lead: dict) -> str:
         """Returns added, duplicate, suppressed, or rejected."""

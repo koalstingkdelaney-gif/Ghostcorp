@@ -122,3 +122,18 @@ def test_lead_by_email_is_case_insensitive_and_exact():
     assert s.lead_by_email(" owner@ACME.com ")["name"] == "Acme"
     assert s.lead_by_email("other@acme.com") is None
     assert s.lead_by_email("") is None
+
+
+def test_store_bulk_suppression_lookups_match_single_lookups():
+    from app import outreach_sequencer
+    from app.store import Store
+    s = Store(":memory:")
+    s.suppress("A@One.com", "opt_out")
+    s.suppress_prospect("osm:2", "owner")
+    assert s.suppressed_emails([" a@one.com ", "b@two.com", "", None]) == {"a@one.com"}
+    assert s.suppressed_prospect_keys(["osm:1", "osm:2"]) == {"osm:2"}
+    many = [f"x{i}@d.com" for i in range(1200)] + ["a@one.com"]
+    assert s.suppressed_emails(many) == {"a@one.com"}
+    sup = outreach_sequencer.suppressions_from_store(
+        s, [{"email": "a@one.com", "prospect_key": "osm:1"}, {"email": "c@d.com", "prospect_key": "osm:2"}])
+    assert sup["emails"] == {"a@one.com"} and sup["prospect_keys"] == {"osm:2"}

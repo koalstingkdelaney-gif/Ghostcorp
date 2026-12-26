@@ -204,3 +204,61 @@ def test_agency_lead_by_email_filters_on_normalized_email():
     assert method == "GET" and url.endswith("/rest/v1/gc_agency_leads")
     assert kwargs["params"]["email"] == "eq.owner@acme.com"
     assert store.lead_by_email("") is None and len(client.calls) == 1
+
+
+class _EchoSuppressions:
+    """Fake PostgREST: answers in.(...) lookups from a fixed suppressed set."""
+    def __init__(self, column, suppressed):
+        self.column, self.suppressed, self.calls = column, set(suppressed), []
+
+    def request(self, method, url, **kwargs):
+        self.calls.append((method, url, kwargs))
+        flt = kwargs["params"][self.column]
+        assert flt.startswith('in.("') and flt.endswith('")')
+        values = [v.replace('\\"', '"') for v in flt[len('in.("'):-2].split('","')]
+        return Response([{self.column: v} for v in values if v in self.suppressed])
+
+
+def test_agency_bulk_email_suppression_lookup_is_chunked():
+    from app.supabase_store import SupabaseAgencyStore
+    emails = [f"owner{i}@biz{i}.com" for i in range(170)]
+    client = _EchoSuppressions("email", {"owner3@biz3.com", "owner150@biz150.com"})
+    store = SupabaseAgencyStore("https://example.supabase.co", "secret", client=client)
+    found = store.suppressed_emails([e.upper() for e in emails] + ["", None])
+    assert found == {"owner3@biz3.com", "owner150@biz150.com"}
+    assert len(client.calls) == 3  # 80 + 80 + 10, not 170
+    assert all(url.endswith("/rest/v1/gc_agency_suppressions") for _, url, _ in client.calls)
+    assert store.suppressed_emails([]) == set() and len(client.calls) == 3
+
+
+def test_agency_bulk_prospect_lookup_quotes_values():
+    from app.supabase_store import SupabaseAgencyStore
+    client = _EchoSuppressions("prospect_key", {'osm:node/1,2', 'x"y'})
+    store = SupabaseAgencyStore("https://example.supabase.co", "secret", client=client)
+    assert store.suppressed_prospect_keys(["osm:node/1,2", 'x"y', "osm:3"]) == {"osm:node/1,2", 'x"y'}
+    flt = client.calls[0][2]["params"]["prospect_key"]
+    assert flt == 'in.("osm:3","osm:node/1,2","x\\"y")'
+
+
+def test_suppressions_from_store_uses_bulk_lookups_when_available():
+    from app import outreach_sequencer
+    from app.supabase_store import SupabaseAgencyStore
+
+    class Both:
+        def __init__(self):
+            self.calls = []
+
+        def request(self, method, url, **kwargs):
+            self.calls.append(url)
+            params = kwargs["params"]
+            if "email" in params:
+                return Response([{"email": "a@one.com"}])
+            return Response([{"prospect_key": "osm:2"}])
+
+    client = Both()
+    store = SupabaseAgencyStore("https://example.supabase.co", "secret", client=client)
+    leads = [{"email": f"x{i}@d{i}.com", "prospect_key": f"osm:{i}"} for i in range(50)]
+    leads.append({"email": "a@one.com", "prospect_key": ""})
+    sup = outreach_sequencer.suppressions_from_store(store, leads)
+    assert sup == {"emails": {"a@one.com"}, "prospect_keys": {"osm:2"}, "domains": set()}
+    assert len(client.calls) == 2  # not 2 per lead
