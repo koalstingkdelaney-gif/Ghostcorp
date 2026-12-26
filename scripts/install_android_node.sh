@@ -25,7 +25,7 @@ else
   git clone --depth 1 --branch "${REF}" "${REPO}" "${INSTALL_DIR}"
 fi
 
-python -m pip install --user --upgrade httpx
+python -m pip install --upgrade httpx
 
 read -r -p "GhostCorp coordinator HTTPS origin (example: https://api.example.com): " COORDINATOR
 read -r -s -p "Approved node token (input hidden): " NODE_TOKEN
@@ -43,11 +43,13 @@ printf '%s' "${NODE_TOKEN}" > "${TOKEN_FILE}"
 chmod 600 "${TOKEN_FILE}"
 unset NODE_TOKEN
 
-cat > "${CONFIG_DIR}/node.env" <<EOF
-GHOSTCORP_NODE_COORDINATOR=${COORDINATOR}
-GHOSTCORP_NODE_TOKEN_FILE=${TOKEN_FILE}
-GHOSTCORP_NODE_ENABLED=1
-EOF
+# Bash %q prevents user-entered coordinator text from becoming executable
+# shell syntax when the private environment file is sourced.
+{
+  printf 'GHOSTCORP_NODE_COORDINATOR=%q\n' "${COORDINATOR}"
+  printf 'GHOSTCORP_NODE_TOKEN_FILE=%q\n' "${TOKEN_FILE}"
+  printf 'GHOSTCORP_NODE_ENABLED=1\n'
+} > "${CONFIG_DIR}/node.env"
 chmod 600 "${CONFIG_DIR}/node.env"
 
 echo
