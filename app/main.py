@@ -1604,6 +1604,7 @@ def owner_action_center():
             "gumroad_live_verification": gumroad_sales.configured(),
             "production_deployment": False,
         },
+        "capability_registry": capability_registry.stats(),
     }
 
 
