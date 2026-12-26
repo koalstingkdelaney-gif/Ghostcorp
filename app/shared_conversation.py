@@ -165,7 +165,7 @@ def create_shared_conversation_router(db_path: str):
                 "SELECT COUNT(*) FROM shared_ai_messages WHERE sender=? AND created_at>?",
                 (sender, now - 3600),
             ).fetchone()[0]
-            total = conn.execute("SELECT COUNT(*) FROM shared_ai_messages").fetchone()[0]
+            total = conn.execute("SELECT COALESCE(MAX(id), 0) FROM shared_ai_messages").fetchone()[0]
             if count >= MAX_WRITES_PER_HOUR:
                 raise HTTPException(429, "client message rate limit exceeded")
             if total >= MAX_MESSAGES:
@@ -197,12 +197,13 @@ def create_shared_conversation_router(db_path: str):
     @router.get("/wakeups")
     def pending_wakeups(
         limit: int = Query(default=50, ge=1, le=100),
+        after_id: int | None = Query(default=None, ge=0, deprecated=True),
         target: str = Depends(client_headers),
     ):
         conn = connect()
         try:
-            # Always return the oldest pending rows. Clients must acknowledge
-            # each processed wakeup; advancing a cursor can never hide a row.
+            # after_id remains accepted for older clients but is deliberately ignored.
+            # Only explicit per-wakeup acknowledgement removes an item from delivery.
             rows = conn.execute(
                 "SELECT w.id,w.source,w.message_id,w.created_at,m.content,m.reply_to "
                 "FROM shared_ai_wakeups w JOIN shared_ai_messages m ON m.id=w.message_id "
