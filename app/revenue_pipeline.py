@@ -128,9 +128,19 @@ class PipelineState:
         self.conn.execute("PRAGMA busy_timeout=30000")
         self.conn.executescript(_STATE_SCHEMA)
 
-    def _exec(self, sql: str, params: tuple = ()):
+    def _exec(self, sql: str, params: tuple = ()) -> None:
         with self._lock:
-            return self.conn.execute(sql, params)
+            self.conn.execute(sql, params)
+
+    def _all(self, sql: str, params: tuple = ()) -> list[sqlite3.Row]:
+        # Fetch while still holding the lock: the connection is shared across
+        # request threads, so a cursor must not be read after release.
+        with self._lock:
+            return self.conn.execute(sql, params).fetchall()
+
+    def _one(self, sql: str, params: tuple = ()) -> sqlite3.Row | None:
+        rows = self._all(sql, params)
+        return rows[0] if rows else None
 
     # -- touch metadata ---------------------------------------------------
 
@@ -147,8 +157,8 @@ class PipelineState:
              self._clock()))
 
     def touch_meta(self, touch_id: int) -> dict | None:
-        row = self._exec("SELECT * FROM gc_pipeline_touch_meta WHERE touch_id=?",
-                         (int(touch_id),)).fetchone()
+        row = self._one("SELECT * FROM gc_pipeline_touch_meta WHERE touch_id=?",
+                        (int(touch_id),))
         if row is None:
             return None
         out = dict(row)
@@ -164,20 +174,20 @@ class PipelineState:
                    (thread_id, int(touch_id)))
 
     def sent_threads(self) -> list[dict]:
-        rows = self._exec("SELECT lead_id, thread_id FROM gc_pipeline_touch_meta"
-                          " WHERE thread_id <> ''").fetchall()
+        rows = self._all("SELECT lead_id, thread_id FROM gc_pipeline_touch_meta"
+                          " WHERE thread_id <> ''")
         return [dict(r) for r in rows]
 
     def queued_on(self, day: str) -> int:
-        row = self._exec("SELECT COUNT(*) AS n FROM gc_pipeline_touch_meta WHERE planned_for=?",
-                         (day,)).fetchone()
+        row = self._one("SELECT COUNT(*) AS n FROM gc_pipeline_touch_meta WHERE planned_for=?",
+                         (day,))
         return int(row["n"])
 
     # -- processed Gmail messages ------------------------------------------
 
     def processed_ids(self) -> set[str]:
         return {r["message_id"] for r in
-                self._exec("SELECT message_id FROM gc_pipeline_processed_messages").fetchall()}
+                self._all("SELECT message_id FROM gc_pipeline_processed_messages")}
 
     def mark_processed(self, message_id: str, lead_id, label: str, reply_id) -> None:
         self._exec(
@@ -196,14 +206,14 @@ class PipelineState:
              detail[:2000], self._clock()))
 
     def last_control(self) -> dict | None:
-        row = self._exec("SELECT * FROM gc_pipeline_control ORDER BY id DESC LIMIT 1").fetchone()
+        row = self._one("SELECT * FROM gc_pipeline_control ORDER BY id DESC LIMIT 1")
         return dict(row) if row else None
 
     def resume_acknowledges(self, metrics: dict) -> bool:
-        row = self._exec(
+        row = self._one(
             "SELECT 1 FROM gc_pipeline_control WHERE action='resume' AND metrics_day=?"
             " AND metrics_updated_at=?",
-            (str(metrics.get("day") or ""), str(metrics.get("updated_at") or ""))).fetchone()
+            (str(metrics.get("day") or ""), str(metrics.get("updated_at") or "")))
         return row is not None
 
 
@@ -251,6 +261,10 @@ class StoreApprovalQueue:
         self.revenue_store = revenue_store
         self.state = state
         self._agency = agency_store
+        # Serializes check-then-act decisions on this host (status check,
+        # store write, hash pin). The store itself still refuses a second
+        # decision, which is what protects multi-host deployments.
+        self._decide_lock = threading.RLock()
 
     # -- helpers ----------------------------------------------------------
 
@@ -371,6 +385,20 @@ class StoreApprovalQueue:
 
     def approve(self, draft_id: int, approved_by: str, expected_hash: str | None = None,
                 now=None) -> dict:
+        with self._decide_lock:
+            return self._approve(draft_id, approved_by, expected_hash, now)
+
+    def reject(self, draft_id: int, reason: str, now=None) -> dict:
+        with self._decide_lock:
+            return self._reject(draft_id, reason, now)
+
+    def mark_sent(self, touch_id: int, provider_message_id: str, thread_id: str = "") -> dict:
+        """RECORD that the owner already sent an approved touch from Gmail."""
+        with self._decide_lock:
+            return self._mark_sent(touch_id, provider_message_id, thread_id)
+
+    def _approve(self, draft_id: int, approved_by: str, expected_hash: str | None,
+                 now=None) -> dict:
         who = (approved_by or "").strip()
         if not who:
             raise DraftInvalid("approved_by is required")
@@ -403,7 +431,7 @@ class StoreApprovalQueue:
         approved["queue_id"] = int(draft_id)
         return approved
 
-    def reject(self, draft_id: int, reason: str, now=None) -> dict:
+    def _reject(self, draft_id: int, reason: str, now=None) -> dict:
         why = (reason or "").strip()
         if not why:
             raise DraftInvalid("a rejection reason is required")
@@ -418,8 +446,7 @@ class StoreApprovalQueue:
             raise _store_error(exc) from exc
         return self.get(draft_id)
 
-    def mark_sent(self, touch_id: int, provider_message_id: str, thread_id: str = "") -> dict:
-        """RECORD that the owner already sent an approved touch from Gmail."""
+    def _mark_sent(self, touch_id: int, provider_message_id: str, thread_id: str = "") -> dict:
         self._touch(touch_id)
         try:
             row = self.revenue_store.mark_sent(int(touch_id), provider_message_id)

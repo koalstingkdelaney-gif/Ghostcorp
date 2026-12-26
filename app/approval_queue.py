@@ -22,10 +22,12 @@ Safety rules enforced here:
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
 import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
@@ -74,8 +76,22 @@ def _now_iso(now=None) -> str:
     return now if isinstance(now, str) else now.isoformat()
 
 
+def _locked(method):
+    """Hold the queue's lock for the whole call. The connection is shared
+    across FastAPI worker threads (check_same_thread=False); without this, a
+    BEGIN IMMEDIATE on one thread swallows another thread's statements and
+    decisions land on the wrong row or fail with "transaction within a
+    transaction"."""
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapper
+
+
 class ApprovalQueue:
     def __init__(self, db_path: str | None = None):
+        self._lock = threading.RLock()
         db_path = db_path or default_db_path()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
@@ -110,6 +126,7 @@ class ApprovalQueue:
     # Writes
     # ------------------------------------------------------------------
 
+    @_locked
     def enqueue_drafts(self, drafts: Iterable[dict], now=None) -> dict:
         """Store planned drafts awaiting approval. Returns
         {"enqueued": [ids], "skipped": [{"email", "touch_number", "reason"}]}.
@@ -153,6 +170,7 @@ class ApprovalQueue:
             raise
         return {"enqueued": enqueued, "skipped": skipped}
 
+    @_locked
     def approve(self, draft_id: int, approved_by: str, expected_hash: str | None = None,
                 now=None) -> dict:
         """Approve one pending draft by a named person. Never sends."""
@@ -185,6 +203,7 @@ class ApprovalQueue:
             raise
         return approved
 
+    @_locked
     def reject(self, draft_id: int, reason: str, now=None) -> dict:
         why = (reason or "").strip()
         if not why:
@@ -207,6 +226,7 @@ class ApprovalQueue:
     # Reads
     # ------------------------------------------------------------------
 
+    @_locked
     def get(self, draft_id: int) -> dict:
         row = self.conn.execute("SELECT * FROM outreach_approval_queue WHERE id=?",
                                 (int(draft_id),)).fetchone()
@@ -214,12 +234,14 @@ class ApprovalQueue:
             raise DraftNotFound(f"draft #{draft_id} not found")
         return self._public(row)
 
+    @_locked
     def list_pending(self, limit: int = 500) -> list[dict]:
         rows = self.conn.execute(
             "SELECT * FROM outreach_approval_queue WHERE status=? ORDER BY id LIMIT ?",
             (STATUS_PENDING, int(limit))).fetchall()
         return [self._public(r) for r in rows]
 
+    @_locked
     def approved_export(self, suppressions=None, known_bounces: Iterable[str] = ()) -> list[dict]:
         """Approved drafts for a separate, owner-run sending step. Each item
         reports whether it passes `assert_sendable` right now (suppressions
@@ -240,6 +262,7 @@ class ApprovalQueue:
                         "sendable_now": not problem, "problem": problem})
         return out
 
+    @_locked
     def touch_history(self) -> list[dict]:
         """Queue rows as sequencer touch history, so planning skips leads that
         already have a pending or approved draft and stops on rejections."""

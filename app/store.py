@@ -6,7 +6,9 @@ public business listings across repeated provider imports.
 """
 import hashlib
 import json
+import functools
 import sqlite3
+import threading
 import time
 from pathlib import Path
 
@@ -98,12 +100,24 @@ CREATE TABLE IF NOT EXISTS audit_log (
 """
 
 
+def _locked(method):
+    """Serialize every use of the shared connection. FastAPI runs sync routes
+    in a thread pool and the connection is shared (check_same_thread=False),
+    so without this two requests interleave statements and commits."""
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapper
+
+
 def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
 class Store:
     def __init__(self, path: str):
+        self._lock = threading.RLock()
         if path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(path, check_same_thread=False, timeout=30)
@@ -161,6 +175,7 @@ class Store:
                 self.conn.execute(f"ALTER TABLE leads ADD COLUMN {name} {declaration}")
         self.conn.commit()
 
+    @_locked
     def log(self, actor: str, action: str, detail: str = "") -> None:
         self.conn.execute(
             "INSERT INTO audit_log (at, actor, action, detail) VALUES (?,?,?,?)",
@@ -168,6 +183,7 @@ class Store:
         )
         self.conn.commit()
 
+    @_locked
     def suppress(self, email: str, reason: str = "") -> None:
         normalized = (email or "").strip().lower()
         if not normalized:
@@ -178,6 +194,7 @@ class Store:
         )
         self.conn.commit()
 
+    @_locked
     def is_suppressed(self, email: str) -> bool:
         normalized = (email or "").strip().lower()
         if not normalized:
@@ -187,6 +204,7 @@ class Store:
         ).fetchone()
         return row is not None
 
+    @_locked
     def suppress_prospect(self, prospect_key: str, reason: str = "") -> None:
         key = (prospect_key or "").strip()
         if not key:
@@ -197,6 +215,7 @@ class Store:
         )
         self.conn.commit()
 
+    @_locked
     def is_prospect_suppressed(self, prospect_key: str) -> bool:
         key = (prospect_key or "").strip()
         if not key:
@@ -205,6 +224,7 @@ class Store:
             "SELECT 1 FROM prospect_suppressions WHERE prospect_key=?", (key,)
         ).fetchone() is not None
 
+    @_locked
     def add_lead(self, lead: dict) -> str:
         """Returns added, duplicate, suppressed, or rejected."""
         email = (lead.get("email") or "").strip().lower() or None
@@ -254,22 +274,26 @@ class Store:
         except sqlite3.IntegrityError:
             return "duplicate"
 
+    @_locked
     def leads(self, limit: int = 5000):
         rows = self.conn.execute(
             "SELECT * FROM leads ORDER BY score DESC, id ASC LIMIT ?", (limit,)
         ).fetchall()
         return [dict(r) for r in rows]
 
+    @_locked
     def lead(self, lead_id: int):
         row = self.conn.execute("SELECT * FROM leads WHERE id=?", (lead_id,)).fetchone()
         return dict(row) if row else None
 
+    @_locked
     def set_audit(self, lead_id: int, audit: dict) -> None:
         self.conn.execute(
             "UPDATE leads SET audit=? WHERE id=?", (json.dumps(audit), lead_id)
         )
         self.conn.commit()
 
+    @_locked
     def qualify_lead(self, lead_id: int, service: str, score: int, reasons: list[str]) -> bool:
         cur = self.conn.execute(
             "UPDATE leads SET service=?, score=?, score_reasons=?, status='qualified' WHERE id=?",
@@ -278,6 +302,7 @@ class Store:
         self.conn.commit()
         return cur.rowcount == 1
 
+    @_locked
     def update_lead_score(self, lead_id: int, score: int, reasons: list[str]) -> bool:
         cur = self.conn.execute(
             "UPDATE leads SET score=?, score_reasons=? WHERE id=?",
@@ -286,6 +311,7 @@ class Store:
         self.conn.commit()
         return cur.rowcount == 1
 
+    @_locked
     def add_proposal(self, lead_id: int, package: str, upfront: int, monthly: int, body: str) -> int:
         cur = self.conn.execute(
             """INSERT INTO proposals (lead_id, package, total_upfront_usd, monthly_usd, body, created_at)
@@ -295,10 +321,12 @@ class Store:
         self.conn.commit()
         return cur.lastrowid
 
+    @_locked
     def proposals(self):
         rows = self.conn.execute("SELECT * FROM proposals ORDER BY id DESC").fetchall()
         return [dict(r) for r in rows]
 
+    @_locked
     def enqueue(self, kind: str, key: str, payload: dict) -> str:
         try:
             self.conn.execute(
@@ -310,12 +338,14 @@ class Store:
         except sqlite3.IntegrityError:
             return "duplicate"
 
+    @_locked
     def pending_jobs(self, limit: int = 50):
         rows = self.conn.execute(
             "SELECT * FROM jobs WHERE status='pending' ORDER BY id ASC LIMIT ?", (limit,)
         ).fetchall()
         return [dict(r) for r in rows]
 
+    @_locked
     def finish_job(self, job_id: int, status: str, result: str = "") -> None:
         self.conn.execute(
             "UPDATE jobs SET status=?, result=?, updated_at=? WHERE id=?",
@@ -323,6 +353,7 @@ class Store:
         )
         self.conn.commit()
 
+    @_locked
     def summary(self) -> dict:
         def count(sql, args=()):
             return self.conn.execute(sql, args).fetchone()[0]
