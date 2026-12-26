@@ -2,6 +2,8 @@
 
 **Status: IMPLEMENTED IN CODE · TESTED LOCALLY (47 unit tests) · NOT WIRED INTO THE API · NOT DEPLOYED**
 
+Owner review of planned drafts: see [OUTREACH-APPROVALS.md](OUTREACH-APPROVALS.md).
+
 **Not done: no sending, no email provider, not deployed.** This module plans and
 renders drafts only. Nothing in it sends email, opens a network connection, or
 marks a message "sent".

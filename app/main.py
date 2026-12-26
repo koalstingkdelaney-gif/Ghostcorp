@@ -27,6 +27,7 @@ from .product_pipeline import ProductPipeline, ProductPipelineError
 from .gumroad import GumroadSales, GumroadError
 from .service_workflow import WebsiteServiceWorkflow, ServiceWorkflowError
 from . import outreach_sequencer, reply_triage, revenue_metrics
+from .approval_queue import ApprovalQueue, DraftConflict, DraftInvalid, DraftNotFound
 
 settings = load_settings()
 if settings.agency_store_backend.strip().lower() == "supabase":
@@ -42,6 +43,7 @@ customer_feedback = CustomerFeedback(settings.db_path)
 product_pipeline = ProductPipeline(settings.db_path)
 gumroad_sales = GumroadSales(settings.db_path)
 service_workflow = WebsiteServiceWorkflow(settings.db_path)
+approval_queue = ApprovalQueue(settings.db_path)
 governor = SpendGovernor(settings.spend_cap_usd)
 comms = DisabledCommsProvider(settings.calling_enabled, settings.sms_enabled)
 
@@ -807,6 +809,130 @@ def revenue_projection(payload: ProjectionIn):
         return revenue_metrics.projection(**payload.model_dump())
     except revenue_metrics.MetricsError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+class QueueApproveIn(BaseModel):
+    approved_by: str = Field(min_length=1, max_length=120)
+    expected_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+class QueueRejectIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
+def _queue_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, DraftNotFound):
+        return HTTPException(404, str(exc))
+    if isinstance(exc, DraftConflict):
+        return HTTPException(409, str(exc))
+    return HTTPException(422, str(exc))
+
+
+@app.post("/api/outreach/queue", dependencies=[Depends(require_federation_admin)])
+def outreach_queue_plan(payload: OutreachPlanIn, response: Response):
+    """Plan today's touches and put them in the owner approval queue.
+
+    Pending, approved and rejected queue rows are fed back to the planner as
+    touch history, so a lead is never queued twice and a rejection stops its
+    sequence. Nothing is sent.
+    """
+    guard_mutation()
+    from datetime import datetime, timezone
+    response.headers["Cache-Control"] = "no-store"
+    leads = store.leads(5000)
+    suppressions = outreach_sequencer.suppressions_from_store(store, leads)
+    suppressions["domains"] = {d.strip().lower() for d in payload.domain_suppressions if d.strip()}
+    try:
+        drafts = outreach_sequencer.plan_due_touches(
+            leads, list(payload.touches) + approval_queue.touch_history(), payload.replies,
+            suppressions, payload.now or datetime.now(timezone.utc),
+            payload.daily_cap, sender=payload.sender.model_dump(),
+            known_bounces=payload.known_bounces)
+        result = approval_queue.enqueue_drafts(drafts)
+    except (outreach_sequencer.ComplianceError, DraftInvalid) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    store.log("federation_admin", "outreach_queued",
+              f"enqueued={len(result['enqueued'])} skipped={len(result['skipped'])}")
+    return {**result, "status": "awaiting_owner_approval", "outbound_contact": "disabled"}
+
+
+@app.get("/api/outreach/queue", dependencies=[Depends(require_federation_admin)])
+def outreach_queue_list(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    pending = approval_queue.list_pending()
+    return {"pending": pending, "count": len(pending), "outbound_contact": "disabled"}
+
+
+@app.post("/api/outreach/queue/{draft_id}/approve", dependencies=[Depends(require_federation_admin)])
+def outreach_queue_approve(draft_id: int, payload: QueueApproveIn, response: Response):
+    """Record the owner's approval. Approving never sends."""
+    guard_mutation()
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        approved = approval_queue.approve(draft_id, payload.approved_by, payload.expected_hash)
+    except (DraftNotFound, DraftConflict, DraftInvalid) as exc:
+        raise _queue_error(exc) from exc
+    store.log("federation_admin", "outreach_draft_approved", f"queue_id={draft_id}")
+    return {"draft": approved, "status": "approved_not_sent", "outbound_contact": "disabled"}
+
+
+@app.post("/api/outreach/queue/{draft_id}/reject", dependencies=[Depends(require_federation_admin)])
+def outreach_queue_reject(draft_id: int, payload: QueueRejectIn, response: Response):
+    guard_mutation()
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        rejected = approval_queue.reject(draft_id, payload.reason)
+    except (DraftNotFound, DraftConflict, DraftInvalid) as exc:
+        raise _queue_error(exc) from exc
+    store.log("federation_admin", "outreach_draft_rejected", f"queue_id={draft_id}")
+    return {"draft": rejected, "status": "rejected", "outbound_contact": "disabled"}
+
+
+@app.get("/api/outreach/approved", dependencies=[Depends(require_federation_admin)])
+def outreach_approved_export(response: Response):
+    """Approved drafts for a separate, owner-run sending step. Nothing is sent here."""
+    response.headers["Cache-Control"] = "no-store"
+    leads = store.leads(5000)
+    items = approval_queue.approved_export(
+        outreach_sequencer.suppressions_from_store(store, leads))
+    return {"approved": items, "count": len(items), "outbound_contact": "disabled",
+            "note": "Approving does not send. Sending is a separate step you run."}
+
+
+_OWNER_STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
+_OWNER_STATIC_FILES = {
+    "outreach-approvals.js": "application/javascript; charset=utf-8",
+    "outreach-approvals.css": "text/css; charset=utf-8",
+}
+_OWNER_PAGE_CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
+                   "connect-src 'self'; object-src 'none'; base-uri 'none'; "
+                   "form-action 'none'; frame-ancestors 'none'")
+
+
+def _owner_static(name: str, media_type: str) -> Response:
+    with open(os.path.join(_OWNER_STATIC_DIR, name), "rb") as fh:
+        body = fh.read()
+    return Response(body, media_type=media_type, headers={
+        "Content-Security-Policy": _OWNER_PAGE_CSP,
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "X-Frame-Options": "DENY",
+        "Cache-Control": "no-store",
+    })
+
+
+@app.get("/owner/outreach")
+def owner_outreach_page():
+    """Static shell only; every draft it shows needs the owner admin token."""
+    return _owner_static("outreach-approvals.html", "text/html; charset=utf-8")
+
+
+@app.get("/owner/static/{name}")
+def owner_static_asset(name: str):
+    media_type = _OWNER_STATIC_FILES.get(name)
+    if not media_type:
+        raise HTTPException(404, "not found")
+    return _owner_static(name, media_type)
 
 
 @app.post("/api/jobs/run", dependencies=[Depends(require_federation_admin)])
