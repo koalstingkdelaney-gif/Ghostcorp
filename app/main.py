@@ -26,6 +26,7 @@ from .customer_feedback import CustomerFeedback, FeedbackError
 from .product_pipeline import ProductPipeline, ProductPipelineError
 from .gumroad import GumroadSales, GumroadError
 from .service_workflow import WebsiteServiceWorkflow, ServiceWorkflowError
+from . import outreach_sequencer, reply_triage, revenue_metrics
 
 settings = load_settings()
 if settings.agency_store_backend.strip().lower() == "supabase":
@@ -724,6 +725,88 @@ def draft_proposal(lead_id: int):
     pid = store.add_proposal(lead_id, prop["package"], prop["total_upfront_usd"],
                              prop["monthly_usd"], prop["body"])
     return {"proposal_id": pid, **prop}
+
+
+class OutreachSenderIn(BaseModel):
+    business_name: str = Field(min_length=1, max_length=120)
+    postal_address: str = Field(min_length=1, max_length=300)
+    from_name: str = Field(default="", max_length=120)
+    website: str = Field(default="", max_length=300)
+
+
+class OutreachPlanIn(BaseModel):
+    sender: OutreachSenderIn
+    touches: list[dict] = Field(default_factory=list, max_length=20000)
+    replies: list[dict] = Field(default_factory=list, max_length=20000)
+    domain_suppressions: list[str] = Field(default_factory=list, max_length=5000)
+    known_bounces: list[str] = Field(default_factory=list, max_length=20000)
+    daily_cap: int = Field(default=25, ge=1, le=200)
+    now: str | None = None
+
+
+class ReplyTriageIn(BaseModel):
+    lead_email: str = Field(default="", max_length=320)
+    subject: str = Field(default="", max_length=1000)
+    body: str = Field(default="", max_length=50000)
+    from_addr: str = Field(default="", max_length=320)
+    headers: dict[str, str] = Field(default_factory=dict)
+    apply: bool = False
+
+
+class ProjectionIn(BaseModel):
+    sends_per_week: int = Field(ge=0, le=100000)
+    reply_rate: float = Field(ge=0, le=1)
+    reply_to_demo: float = Field(ge=0, le=1)
+    demo_to_win: float = Field(ge=0, le=1)
+    upfront: int = Field(default=PACKAGES["AI Front Desk"]["upfront_usd"], ge=0)
+    monthly: int = Field(default=PACKAGES["AI Front Desk"]["monthly_usd"], ge=0)
+
+
+@app.post("/api/outreach/plan", dependencies=[Depends(require_federation_admin)])
+def outreach_plan(payload: OutreachPlanIn):
+    """Plan today's outreach touches as drafts awaiting owner approval.
+
+    Nothing is sent and nothing is stored: there is no email provider in this
+    service. The caller keeps the touch/reply history until the revenue
+    workflow tables are approved and applied.
+    """
+    from datetime import datetime, timezone
+    leads = store.leads(5000)
+    suppressions = outreach_sequencer.suppressions_from_store(store, leads)
+    suppressions["domains"] = {d.strip().lower() for d in payload.domain_suppressions if d.strip()}
+    try:
+        drafts = outreach_sequencer.plan_due_touches(
+            leads, payload.touches, payload.replies, suppressions,
+            payload.now or datetime.now(timezone.utc),
+            payload.daily_cap, sender=payload.sender.model_dump(),
+            known_bounces=payload.known_bounces)
+    except outreach_sequencer.ComplianceError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    store.log("federation_admin", "outreach_planned", f"drafts={len(drafts)}")
+    return {"drafts": drafts, "count": len(drafts),
+            "status": "awaiting_owner_approval", "outbound_contact": "disabled"}
+
+
+@app.post("/api/replies/triage", dependencies=[Depends(require_federation_admin)])
+def triage_reply(payload: ReplyTriageIn):
+    """Classify one inbound reply; with apply=true, record opt-outs and bounces."""
+    result = reply_triage.classify_reply(payload.subject, payload.body,
+                                         payload.from_addr, payload.headers or None)
+    applied = None
+    if payload.apply:
+        guard_mutation()
+        if not payload.lead_email:
+            raise HTTPException(422, "lead_email is required when apply is true")
+        applied = reply_triage.apply_triage(store, payload.lead_email, result)
+    return {"triage": result, "applied": applied, "outbound_contact": "disabled"}
+
+
+@app.post("/api/revenue/projection", dependencies=[Depends(require_federation_admin)])
+def revenue_projection(payload: ProjectionIn):
+    try:
+        return revenue_metrics.projection(**payload.model_dump())
+    except revenue_metrics.MetricsError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.post("/api/jobs/run", dependencies=[Depends(require_federation_admin)])
