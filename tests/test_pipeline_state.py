@@ -105,11 +105,13 @@ class FakePostgrest:
             ok = str(value).lower() == arg.lower() if isinstance(value, bool) else str(value) == arg
         elif op == "in":
             ok = str(value) in _in_values(arg)
-        elif op == "gt":
+        elif op in ("gt", "gte", "lte"):
+            cmp = {"gt": lambda a, b: a > b, "gte": lambda a, b: a >= b,
+                   "lte": lambda a, b: a <= b}[op]
             if isinstance(value, int):
-                ok = value > int(arg)
+                ok = cmp(value, int(arg))
             else:
-                ok = value is not None and str(value) > arg
+                ok = value is not None and cmp(str(value), arg)
         elif op == "is":
             ok = {"true": value is True, "false": value is False, "null": value is None}[arg]
         else:
@@ -758,3 +760,16 @@ def test_sqlite_state_batch_lookups():
     state.record_thread(6, "t6")
     assert state.sent_threads(thread_ids=["t6", "nope"]) == [{"lead_id": 7, "thread_id": "t6"}]
     assert len(state.sent_threads()) == 2
+
+
+def test_last_resume_in_both_stores():
+    sup, _ = supa()
+    for state in (PipelineState(":memory:"), sup):
+        assert state.last_resume() is None
+        state.record_control("pause", "rollup", {"day": "2027-01-11", "updated_at": UPDATED}, "x")
+        state.record_control("resume", "Owner", {"day": "2027-01-11", "updated_at": UPDATED}, "ok")
+        state.record_control("pause", "rollup", {"day": "2027-01-12", "updated_at": UPDATED}, "y")
+        got = state.last_resume()
+        assert got["action"] == "resume" and got["actor"] == "Owner"
+        assert str(got["metrics_day"])[:10] == "2027-01-11"
+        assert state.last_control()["action"] == "pause"

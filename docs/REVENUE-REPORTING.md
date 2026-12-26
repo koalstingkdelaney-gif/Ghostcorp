@@ -110,10 +110,13 @@ return 403 (503 when no owner access is configured at all). Both answer
 - `POST /api/revenue/rollup/auto` body `{"day": "YYYY-MM-DD"}` (optional;
   default yesterday in Indiana). Honors the `AGENCY_PAUSED` kill switch (503).
   422 for a malformed or future day; today is allowed and returned with
-  `partial_day: true`. Re-running a day replaces its row. When the flags say
-  pause (opt-outs above 1%), queueing is paused exactly as
-  `POST /api/revenue/rollup` does, until the owner resumes it with
-  `POST /api/outreach/resume`.
+  `partial_day: true`. Re-running a day replaces its row. The pause decision
+  uses the trailing 7-day window (see the runbook, section 9), not only the
+  day's own row: when the day's flags or the window say pause (opt-outs above
+  1%), queueing is paused exactly as `POST /api/revenue/rollup` does, until the
+  owner resumes it with `POST /api/outreach/resume`. The response keeps the
+  day's own `health_flags` and `day_should_pause_sending`, and adds `window`
+  and the combined `should_pause_sending`.
 - `GET /api/revenue/digest?week_ending=YYYY-MM-DD` (optional; default
   yesterday). Read-only; works while the kill switch is on. 422 for a
   malformed date.

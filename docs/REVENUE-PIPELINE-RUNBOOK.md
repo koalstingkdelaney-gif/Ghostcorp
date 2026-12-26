@@ -176,7 +176,19 @@ Event kinds: `lead_found`, `email_sent`, `reply` (with `label`), `bounce`,
 `opt_out`, `demo_booked`, `proposal_sent`, `deal_won` (with `amount`). The row
 is saved to `gc_agency_metrics_daily`. If opt-outs exceed 1% of sends, the
 response says `should_pause_sending: true` and **queueing and Gmail payloads
-return 423** with the flags until you resume:
+return 423** with the flags until you resume.
+
+The pause decision looks at the **trailing 7 local days**, not just one day:
+sends and replies are summed over the window, and opt-outs and bounces count
+for the days you have not yet acknowledged with a resume. Opt-outs that arrive
+on a weekend with no sends therefore still pause on Monday's check, while a
+spike you already reviewed and resumed does not re-pause every day for a week
+(a day rolled up again after your resume counts again). `health_flags` stays the
+latest day's own flags, for display; `window` / `window_flags` (also on
+`GET /api/outreach/pause-state`, the 423 body and the console's Today tab) show
+the 7-day numbers behind the decision.
+
+To resume:
 
 ```sh
 curl -sX POST "$API/api/outreach/resume" -H "X-Federation-Admin: $TOKEN" \

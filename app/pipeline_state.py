@@ -349,8 +349,15 @@ class SupabasePipelineState(SupabaseCoreStore):
 
     def last_control(self) -> dict | None:
         self._ready()
+        return self._last_event("in.(pause,resume)")
+
+    def last_resume(self) -> dict | None:
+        self._ready()
+        return self._last_event("eq.resume")
+
+    def _last_event(self, kind_filter: str) -> dict | None:
         rows = self._get("gc_agency_pipeline_events", {
-            "select": "*", "kind": "in.(pause,resume)", "order": "id.desc", "limit": "1"})
+            "select": "*", "kind": kind_filter, "order": "id.desc", "limit": "1"})
         if not rows:
             return None
         row = rows[0]

@@ -48,7 +48,7 @@ from .approval_queue import (DraftConflict, DraftInvalid, DraftNotFound, STATUS_
 from .revenue_store import OWNER_REJECTED_PREFIX, RevenueStoreError
 from .pipeline_state import PipelineStateConflict, PipelineStateUnavailable, SupabasePipelineState
 
-__all__ = ["PipelineState", "StoreApprovalQueue", "SendingPaused", "pause_state",
+__all__ = ["PipelineState", "StoreApprovalQueue", "SendingPaused", "pause_state", "health_window",
            "build_pipeline_state", "PipelineStateConflict", "PipelineStateUnavailable",
            "ingest_replies", "footer_from_body", "configured_sender", "SNIPPET_CHARS"]
 
@@ -260,6 +260,11 @@ class PipelineState:
         row = self._one("SELECT * FROM gc_pipeline_control ORDER BY id DESC LIMIT 1")
         return dict(row) if row else None
 
+    def last_resume(self) -> dict | None:
+        row = self._one("SELECT * FROM gc_pipeline_control WHERE action='resume'"
+                        " ORDER BY id DESC LIMIT 1")
+        return dict(row) if row else None
+
     def resume_acknowledges(self, metrics: dict) -> bool:
         row = self._one(
             "SELECT 1 FROM gc_pipeline_control WHERE action='resume' AND metrics_day=?"
@@ -294,21 +299,112 @@ def build_pipeline_state(cfg, revenue_store, revenue_backend: str):
                                  service_role_key=revenue_store.key), "supabase"
 
 
-def pause_state(revenue_store, state: PipelineState) -> dict:
+HEALTH_WINDOW_DAYS = 7
+_WINDOW_COUNTERS = ("emails_sent", "replies", "positive_replies", "bounces", "opt_outs")
+
+
+def _as_date(value) -> date | None:
+    text = "" if value is None else str(value).strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text[:10])
+    except ValueError:
+        return None
+
+
+def _same_instant(a, b) -> bool:
+    """True when two stored timestamps name the same instant (formats differ
+    between SQLite text and PostgREST timestamptz)."""
+    if str(a or "") == str(b or ""):
+        return True
+    try:
+        da = datetime.fromisoformat(str(a).replace("Z", "+00:00"))
+        db = datetime.fromisoformat(str(b).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if da.tzinfo is None:
+        da = da.replace(tzinfo=timezone.utc)
+    if db.tzinfo is None:
+        db = db.replace(tzinfo=timezone.utc)
+    return da == db
+
+
+def _last_resume(state) -> dict | None:
+    getter = getattr(state, "last_resume", None)
+    if getter is not None:
+        return getter()
+    last = state.last_control()
+    return last if last and last.get("action") == "resume" else None
+
+
+def health_window(revenue_store, state, end_day=None, *, latest: dict | None = None) -> dict:
+    """Sending health over the trailing ``HEALTH_WINDOW_DAYS`` local days.
+
+    Per-day flags miss opt-outs and bounces that arrive on days with no sends
+    (a weekend): a day with 0 sends never flags. Here sends and replies are
+    summed over the whole window, while opt-outs and bounces count only the
+    days a resume has not acknowledged yet: days after the day the latest
+    resume acknowledged, plus that day itself when its row was rolled up again
+    after the resume. So a reviewed-and-resumed spike does not pause again
+    every day for a week, but new opt-outs on a zero-send day still pause."""
+    if end_day is None:
+        end_day = seq.local_today()
+    end = _as_date(end_day) or seq.local_today()
+    latest_day = _as_date((latest or {}).get("day"))
+    if latest_day and latest_day > end:
+        end = latest_day
+    first = end.fromordinal(end.toordinal() - (HEALTH_WINDOW_DAYS - 1))
+    reader = getattr(revenue_store, "metrics_days_between", None)
+    if reader is not None:
+        rows = reader(first.isoformat(), end.isoformat())
+    else:  # a store without ranged reads: the latest row, if inside the window
+        rows = [latest] if latest and latest_day and first <= latest_day <= end else []
+    resume = _last_resume(state)
+    ack_day = _as_date((resume or {}).get("metrics_day"))
+    ack_updated = (resume or {}).get("metrics_updated_at") or ""
+    totals = {key: 0 for key in _WINDOW_COUNTERS}
+    for row in rows:
+        day = _as_date(row.get("day"))
+        for key in ("emails_sent", "replies", "positive_replies"):
+            totals[key] += int(row.get(key) or 0)
+        acknowledged = ack_day is not None and day is not None and (
+            day < ack_day or (day == ack_day and _same_instant(row.get("updated_at"), ack_updated)))
+        if not acknowledged:
+            totals["bounces"] += int(row.get("bounces") or 0)
+            totals["opt_outs"] += int(row.get("opt_outs") or 0)
+    flags = revenue_metrics.health_flags(totals)
+    return {
+        "first_day": first.isoformat(),
+        "last_day": end.isoformat(),
+        "days": HEALTH_WINDOW_DAYS,
+        "totals": totals,
+        "flags": flags,
+        "should_pause": revenue_metrics.should_pause_sending(flags),
+        "acknowledged_through": ack_day.isoformat() if ack_day else None,
+    }
+
+
+def pause_state(revenue_store, state: PipelineState, today=None) -> dict:
     """Whether queueing is paused by sending health.
 
-    Paused when the last pause/resume event is a pause, or when the latest
-    metrics row's health flags ask to pause and no resume acknowledged that
-    exact row (so losing local state never silently clears a pause)."""
+    Paused when the last pause/resume event is a pause, or when the trailing
+    7-day window (``health_window``) or the latest metrics row's own flags ask
+    to pause and no resume acknowledged that exact latest row (so losing local
+    state never silently clears a pause). ``health_flags`` stays the latest
+    row's per-day flags, for display; ``window`` holds the 7-day decision."""
     latest = revenue_store.latest_metrics_day()
     flags = revenue_metrics.health_flags(latest) if latest else []
-    derived = bool(latest) and revenue_metrics.should_pause_sending(flags) \
-        and not state.resume_acknowledges(latest)
+    window = health_window(revenue_store, state, today, latest=latest)
+    wants_pause = revenue_metrics.should_pause_sending(flags) or window["should_pause"]
+    derived = bool(latest) and wants_pause and not state.resume_acknowledges(latest)
     last = state.last_control()
     recorded = bool(last) and last["action"] == "pause"
     return {
         "paused": derived or recorded,
         "health_flags": flags,
+        "window": window,
+        "window_flags": window["flags"],
         "latest_metrics_day": (latest or {}).get("day"),
         "last_event": last,
     }

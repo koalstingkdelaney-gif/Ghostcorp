@@ -997,3 +997,111 @@ def test_one_open_deal_migration_is_additive_and_rollback_drops_only_its_index()
     assert down_code == ["drop index if exists public.gc_agency_deals_one_open_per_lead;"]
     from app.revenue_store import SQLITE_ONE_OPEN_DEAL_INDEX
     assert "WHERE stage NOT IN ('won','lost')" in SQLITE_ONE_OPEN_DEAL_INDEX
+
+
+# --------------------------------------------------------------------------
+# Sending health over a trailing 7-day window
+# --------------------------------------------------------------------------
+
+def _day_row(day, sent=0, opt_outs=0, bounces=0):
+    return {"day": day, "emails_sent": sent, "opt_outs": opt_outs, "bounces": bounces}
+
+
+def test_weekend_opt_outs_pause_on_mondays_check():
+    from datetime import date
+    from app.revenue_pipeline import pause_state
+    revenue = SqliteRevenueStore(":memory:")
+    state = PipelineState(":memory:")
+    revenue.upsert_metrics_day(_day_row("2027-01-08", sent=100))        # Friday
+    revenue.upsert_metrics_day(_day_row("2027-01-09", opt_outs=1))      # Saturday, 0 sends
+    revenue.upsert_metrics_day(_day_row("2027-01-10", opt_outs=1))      # Sunday, 0 sends
+    monday = revenue.upsert_metrics_day(_day_row("2027-01-11"))         # Monday, early check
+    out = pause_state(revenue, state, today=date(2027, 1, 11))
+    assert out["health_flags"] == []                     # per-day flags: nothing on Monday
+    assert out["window"]["totals"]["emails_sent"] == 100 and out["window"]["totals"]["opt_outs"] == 2
+    assert "opt_out_rate_high" in [f["code"] for f in out["window_flags"]]
+    assert out["paused"] is True
+    # Each weekend day alone never flags (0 sends), which is what the window fixes.
+    from app import revenue_metrics
+    assert revenue_metrics.health_flags(_day_row("2027-01-09", opt_outs=1)) == []
+
+    # The owner reviews and resumes (acknowledging Monday's row).
+    state.record_control("resume", "Owner", monday, "reviewed")
+    assert pause_state(revenue, state, today=date(2027, 1, 11))["paused"] is False
+    # Tuesday: healthy sends; the reviewed weekend does not pause again.
+    revenue.upsert_metrics_day(_day_row("2027-01-12", sent=50))
+    tue = pause_state(revenue, state, today=date(2027, 1, 12))
+    assert tue["paused"] is False and tue["window"]["acknowledged_through"] == "2027-01-11"
+    assert tue["window"]["totals"]["opt_outs"] == 0
+    # Wednesday: new opt-outs on a zero-send day pause again (2 of 150 sends).
+    revenue.upsert_metrics_day(_day_row("2027-01-13", opt_outs=2))
+    wed = pause_state(revenue, state, today=date(2027, 1, 13))
+    assert wed["paused"] is True and wed["health_flags"] == []
+    # Days older than the window no longer count.
+    later = pause_state(revenue, state, today=date(2027, 1, 22))
+    assert later["window"]["first_day"] == "2027-01-16" and later["window"]["totals"]["emails_sent"] == 0
+
+
+def test_window_counts_a_resumed_day_again_only_if_it_was_rolled_up_after_the_resume():
+    from datetime import date
+    from app.revenue_pipeline import health_window
+    now = {"t": "2027-01-11T10:00:00+00:00"}
+    revenue = SqliteRevenueStore(":memory:", clock=lambda: datetime.fromisoformat(now["t"]))
+    state = PipelineState(":memory:")
+    revenue.upsert_metrics_day(_day_row("2027-01-08", sent=100))
+    first = revenue.upsert_metrics_day(_day_row("2027-01-11", opt_outs=2))
+    state.record_control("resume", "Owner", first, "reviewed")
+    assert health_window(revenue, state, date(2027, 1, 11))["should_pause"] is False
+    now["t"] = "2027-01-11T22:00:00+00:00"
+    revenue.upsert_metrics_day(_day_row("2027-01-11", opt_outs=4))  # re-rolled later that day
+    assert health_window(revenue, state, date(2027, 1, 11))["should_pause"] is True
+
+
+def _last_monday():
+    from datetime import timedelta
+    from app import outreach_sequencer
+    today = outreach_sequencer.local_today()
+    return today - timedelta(days=today.weekday())
+
+
+def _pin_today(monkeypatch, day):
+    from app import revenue_pipeline
+    real = revenue_pipeline.seq.local_today
+
+    def fixed(now=None, *args, **kwargs):
+        return day if now is None else real(now, *args, **kwargs)
+    monkeypatch.setattr(revenue_pipeline.seq, "local_today", fixed)
+
+
+def test_rollup_routes_pause_on_weekend_opt_outs(monkeypatch):
+    from datetime import timedelta
+    client = _wire(monkeypatch)
+    monday = _last_monday()
+    _pin_today(monkeypatch, monday)
+    fri, sat, sun = (monday - timedelta(days=n) for n in (3, 2, 1))
+    for day, sent, opt in ((fri, 100, 0), (sat, 0, 1), (sun, 0, 1)):
+        main.revenue_store.upsert_metrics_day(_day_row(day.isoformat(), sent=sent, opt_outs=opt))
+    # Manual rollup for Monday with no events yet.
+    r = client.post("/api/revenue/rollup", headers=H, json={"events": [], "day": monday.isoformat()})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["health_flags"] == [] and body["should_pause_sending"] is True
+    assert body["window"]["totals"] == {"emails_sent": 100, "replies": 0, "positive_replies": 0,
+                                        "bounces": 0, "opt_outs": 2}
+    assert body["sending_paused"] is True
+    assert "window:opt_out_rate_high" in main.pipeline_state.last_control()["detail"]
+    assert client.post("/api/outreach/queue", headers=H, json={"now": NOW}).status_code == 423
+    state = client.get("/api/outreach/pause-state", headers=H).json()
+    assert state["paused"] is True and state["health_flags"] == []
+    assert "opt_out_rate_high" in [f["code"] for f in state["window_flags"]]
+    r = client.post("/api/outreach/resume", headers=H, json={"resumed_by": "Owner", "note": "ok"})
+    assert "opt_out_rate_high" in [f["code"] for f in r.json()["acknowledged_window_flags"]]
+
+    # The derived rollup (/api/revenue/rollup/auto) decides the same way.
+    main.pipeline_state.conn.execute("DELETE FROM gc_pipeline_control")
+    r = client.post("/api/revenue/rollup/auto", headers=H, json={"day": monday.isoformat()})
+    assert r.status_code == 200, r.text
+    auto = r.json()
+    assert auto["day_should_pause_sending"] is False and auto["should_pause_sending"] is True
+    assert auto["sending_paused"] is True
+    assert main.pipeline_state.last_control()["actor"] == "revenue_rollup_auto"

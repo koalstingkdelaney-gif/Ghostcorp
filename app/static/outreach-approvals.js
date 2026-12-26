@@ -208,6 +208,15 @@
       summary.className = "pause-summary " + (p.paused ? "paused" : "running");
       renderFlags($("health-flags"), p.health_flags,
                   "No sending-health flags" + (p.latest_metrics_day ? " for " + p.latest_metrics_day : "") + ".");
+      var w = p.window || {};
+      var t = w.totals || {};
+      $("window-summary").textContent = w.first_day
+        ? "Last " + w.days + " days (" + w.first_day + " to " + w.last_day + "): " + show(t.emails_sent) +
+          " sent, " + show(t.opt_outs) + " opt-outs and " + show(t.bounces) + " bounces not yet reviewed" +
+          (w.acknowledged_through ? " (reviewed through " + w.acknowledged_through + ")" : "") +
+          ". This 7-day check decides the pause."
+        : "";
+      renderFlags($("window-flags"), p.window_flags, "");
       var last = p.last_event;
       $("pause-last").textContent = last
         ? "Last event: " + last.action + " by " + show(last.actor) + " at " + show(last.created_at) +

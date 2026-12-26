@@ -165,8 +165,11 @@ def test_pause_state_shape_through_pause_and_resume(monkeypatch):
     client = _wire(monkeypatch)
     r = client.get("/api/outreach/pause-state", headers=H)
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
-    assert r.json() == {"paused": False, "health_flags": [], "latest_metrics_day": None,
-                        "last_event": None, "outbound_contact": "disabled"}
+    body = r.json()
+    window = body.pop("window")
+    assert body == {"paused": False, "health_flags": [], "window_flags": [],
+                    "latest_metrics_day": None, "last_event": None, "outbound_contact": "disabled"}
+    assert window["days"] == 7 and window["should_pause"] is False and window["flags"] == []
 
     client.post("/api/revenue/rollup", headers=H,
                 json={"events": _events("2026-12-27", 100, 2), "day": "2026-12-27"})

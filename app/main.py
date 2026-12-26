@@ -972,6 +972,7 @@ def _paused_error(state: dict) -> HTTPException:
         "message": "Outreach is paused by sending-health flags. Review them, then "
                    "POST /api/outreach/resume to continue.",
         "health_flags": state["health_flags"],
+        "window_flags": state.get("window_flags", []),
         "latest_metrics_day": state["latest_metrics_day"],
         "outbound_contact": "disabled",
     })
@@ -1181,7 +1182,8 @@ def outreach_resume(payload: OutreachResumeIn, response: Response,
     store.log("federation_admin", "outreach_sending_resumed",
               f"by={who}; metrics_day={latest.get('day', '')}")
     return {"resumed": True, "was_paused": True, "resumed_by": who,
-            "acknowledged_flags": health["health_flags"], "outbound_contact": "disabled"}
+            "acknowledged_flags": health["health_flags"],
+            "acknowledged_window_flags": health["window_flags"], "outbound_contact": "disabled"}
 
 
 # ---------------------------------------------------------------------------
@@ -1335,14 +1337,23 @@ def revenue_rollup(payload: RollupIn, response: Response):
         saved = revenue_store.upsert_metrics_day(row)
     except (revenue_metrics.MetricsError, RevenueStoreError) as exc:
         raise HTTPException(422, str(exc)) from exc
-    pause = revenue_metrics.should_pause_sending(flags)
-    if pause:
-        pipeline_state.record_control("pause", "revenue_rollup", saved,
-                                      ",".join(f["code"] for f in flags))
-        store.log("federation_admin", "outreach_sending_paused", f"metrics_day={saved['day']}")
+    pause, window = _pause_if_unhealthy(saved, flags, "revenue_rollup")
     return {"metrics": saved, "health_flags": flags, "should_pause_sending": pause,
+            "window": window,
             "sending_paused": revenue_pipeline.pause_state(revenue_store, pipeline_state)["paused"],
             "outbound_contact": "disabled"}
+
+
+def _pause_if_unhealthy(saved: dict, flags: list[dict], actor: str) -> tuple[bool, dict]:
+    """Record a pause when the day's own flags OR the trailing 7-day window
+    (opt-outs/bounces on zero-send days included) ask to pause."""
+    window = revenue_pipeline.health_window(revenue_store, pipeline_state, latest=saved)
+    pause = revenue_metrics.should_pause_sending(flags) or window["should_pause"]
+    if pause:
+        codes = sorted({f["code"] for f in flags} | {"window:" + f["code"] for f in window["flags"]})
+        pipeline_state.record_control("pause", actor, saved, ",".join(codes))
+        store.log("federation_admin", "outreach_sending_paused", f"metrics_day={saved['day']}")
+    return pause, window
 
 
 # Reporting from stored rows (owner-only; nothing is sent). See
@@ -1365,13 +1376,11 @@ def revenue_rollup_auto(payload: RollupAutoIn, response: Response):
             RevenueStoreError) as exc:
         raise HTTPException(422, str(exc)) from exc
     saved, flags = result["metrics"], result["health_flags"]
-    if result["should_pause_sending"]:
-        pipeline_state.record_control("pause", "revenue_rollup_auto", saved,
-                                      ",".join(f["code"] for f in flags))
-        store.log("federation_admin", "outreach_sending_paused", f"metrics_day={saved['day']}")
+    pause, window = _pause_if_unhealthy(saved, flags, "revenue_rollup_auto")
     store.log("federation_admin", "revenue_rollup_auto",
               f"day={saved['day']}; events={result['events_counted']}")
-    return {**result,
+    return {**result, "should_pause_sending": pause,
+            "day_should_pause_sending": result["should_pause_sending"], "window": window,
             "sending_paused": revenue_pipeline.pause_state(revenue_store, pipeline_state)["paused"],
             "outbound_contact": "disabled"}
 
@@ -1406,6 +1415,7 @@ def outreach_pause_state(response: Response):
     if last:
         last = {k: last.get(k) for k in _CONTROL_EVENT_FIELDS}
     return {"paused": health["paused"], "health_flags": health["health_flags"],
+            "window": health["window"], "window_flags": health["window_flags"],
             "latest_metrics_day": health["latest_metrics_day"], "last_event": last,
             "outbound_contact": "disabled"}
 
