@@ -205,3 +205,19 @@ def test_brief_sample_address_is_refused_by_sequencer_guard():
     with pytest.raises(seq.ComplianceError):
         seq.validate_sender({**dryrun.SAMPLE_SENDER, "postal_address": dryrun.BRIEF_SAMPLE_ADDRESS})
     assert seq.validate_sender(dryrun.SAMPLE_SENDER)["postal_address"].endswith("DRY RUN ONLY)")
+
+
+def test_no_sends_on_federal_holidays_and_queue_records_sends(tmp_path):
+    from datetime import date
+    report, conn = _run(tmp_path, days=3, start=date(2027, 1, 15))  # Fri; Mon 18th is MLK Day
+    days = [d["day"] for d in report["metrics"]["daily"]]
+    assert days == ["2027-01-15", "2027-01-19", "2027-01-20"]
+    sent_days = {r[0][:10] for r in conn.execute(
+        "SELECT sent_at FROM gc_agency_touches WHERE status='sent'")}
+    assert "2027-01-18" not in sent_days
+    # The approval queue mirrors the recorded sends, so its touch history
+    # never leaves a sent touch "in flight".
+    unsent = conn.execute(
+        "SELECT COUNT(*) FROM outreach_approval_queue WHERE status='approved' AND sent_at=''").fetchone()[0]
+    assert unsent == 0
+    conn.close()

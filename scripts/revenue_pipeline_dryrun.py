@@ -297,11 +297,14 @@ class SimClock:
 
 
 def business_days(start: date, count: int) -> list[date]:
+    """Weekdays from ``start`` that are not US federal holidays (as observed),
+    the same calendar the live planning routes use."""
+    hol = seq.planning_holidays(start) | seq.planning_holidays(start + timedelta(days=366))
     days, current = [], start
-    while not seq.is_business_day(current):
+    while not seq.is_business_day(current, hol):
         current += timedelta(days=1)
     while len(days) < count:
-        if seq.is_business_day(current):
+        if seq.is_business_day(current, hol):
             days.append(current)
         current += timedelta(days=1)
     return days
@@ -360,7 +363,8 @@ def _simulate(config: DryRunConfig, db: str) -> dict:  # noqa: C901 - one linear
 
     store = Store(db)
     revenue = SqliteRevenueStore(db, clock=clock)
-    queue = ApprovalQueue(db)
+    queue = ApprovalQueue(db, postal_address=SAMPLE_POSTAL_ADDRESS)
+    holidays = seq.planning_holidays(days[0]) | seq.planning_holidays(days[-1])
 
     clock.set(days[0], 8)
     for lead in sample_leads(config.leads, rng):
@@ -507,7 +511,8 @@ def _simulate(config: DryRunConfig, db: str) -> dict:  # noqa: C901 - one linear
             suppressions = seq.suppressions_from_store(store, leads)
             drafts = seq.plan_due_touches(
                 leads, revenue.touch_history_for_planner(), revenue.replies_for_planner(),
-                suppressions, today, config.daily_cap, sender=SAMPLE_SENDER)
+                suppressions, today, config.daily_cap, sender=SAMPLE_SENDER,
+                holidays=holidays)
         counters["drafts_planned"] += len(drafts)
         blocked = revenue.blocked_lead_ids()
         for minute, draft in enumerate(drafts):
@@ -527,14 +532,16 @@ def _simulate(config: DryRunConfig, db: str) -> dict:  # noqa: C901 - one linear
             approved = queue.approve(queue_id, DRYRUN_APPROVER,
                                      expected_hash=reviewed["content_hash"], now=clock.now)
             counters["drafts_approved_dryrun"] += 1
-            seq.assert_sendable(approved, suppressions)
+            seq.assert_sendable(approved, suppressions, postal_address=SAMPLE_POSTAL_ADDRESS)
             counters["assert_sendable_passed"] += 1
             gmail_bridge.draft_payload_for_touch(approved, SAMPLE_FROM_ADDR,
-                                                 suppressions=suppressions)
+                                                 suppressions=suppressions,
+                                                 postal_address=SAMPLE_POSTAL_ADDRESS)
             counters["gmail_draft_payloads_built_not_submitted"] += 1
-            revenue.approve_touch(touch_id, DRYRUN_APPROVER)
+            revenue.approve_touch(touch_id, DRYRUN_APPROVER, postal_address=SAMPLE_POSTAL_ADDRESS)
             message_id = next_id("sent")
             revenue.mark_sent(touch_id, message_id)  # records a SIMULATED send only
+            queue.mark_sent(queue_id, message_id, now=clock.now)
             counters["touches_recorded_sent"] += 1
             counters["sent_by_touch"][str(draft["touch_number"])] += 1
             events.append({"kind": "email_sent", "at": day_iso})
