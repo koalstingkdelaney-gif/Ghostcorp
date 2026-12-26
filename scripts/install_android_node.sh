@@ -42,15 +42,18 @@ from urllib.parse import urlsplit
 value = sys.argv[1]
 try:
     parsed = urlsplit(value)
+    # Accessing .port validates numeric syntax and the 1..65535 range.
+    port = parsed.port
     valid = (
-        parsed.scheme == "https"
+        value == value.strip()
+        and parsed.scheme == "https"
         and bool(parsed.hostname)
         and parsed.username is None
         and parsed.password is None
         and parsed.path in ("", "/")
         and not parsed.query
         and not parsed.fragment
-        and parsed.port is None or parsed.port is not None
+        and (port is None or 1 <= port <= 65535)
     )
 except ValueError:
     valid = False
