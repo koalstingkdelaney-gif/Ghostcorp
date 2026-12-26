@@ -861,3 +861,46 @@ def test_approved_touch_without_a_pinned_hash_can_be_repinned_once(monkeypatch):
     again = client.post(f"/api/outreach/queue/{draft['id']}/approve", headers=H,
                         json={"approved_by": "Owner", "expected_hash": draft["content_hash"]})
     assert again.status_code == 409  # already approved AND pinned
+
+
+class _NoFullScans(PipelineState):
+    def processed_ids(self):
+        raise AssertionError("ingestion must not scan every processed id")
+
+    def sent_threads(self, thread_ids=None):
+        if thread_ids is None:
+            raise AssertionError("ingestion must not scan every sent thread")
+        self.thread_lookups = getattr(self, "thread_lookups", []) + [sorted(thread_ids)]
+        return super().sent_threads(thread_ids=thread_ids)
+
+
+def test_reply_ingest_looks_up_only_the_batch_ids_and_threads(monkeypatch):
+    client = _wire(monkeypatch)
+    state = _NoFullScans(":memory:")
+    monkeypatch.setattr(main, "pipeline_state", state)
+    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(
+        main.revenue_store, state, lambda: main.store,
+        postal_address=lambda: main.settings.sender_postal_address))
+    lead_id, _ = _sent_lead(client)
+    msgs = [_reply("in-1", "thread1", "Owner <owner@acmehvac.com>", "Yes, interested!"),
+            _reply("in-2", "thread-other", "someone@else.example", "hello")]
+    first = _ingest(client, msgs)
+    assert [p["message_id"] for p in first["processed"]] == ["in-1"]
+    assert first["processed"][0]["match_method"] == "thread"
+    assert state.thread_lookups[-1] == ["thread-other", "thread1"]
+    again = _ingest(client, msgs)
+    assert again["processed"] == [] and again["skipped_processed"] >= 1
+
+
+def test_supabase_revenue_store_full_scans_raise_past_the_cap(monkeypatch):
+    from app import revenue_store as rs
+    monkeypatch.setattr(rs, "_PAGE", 5)
+    monkeypatch.setattr(rs, "_MAX_ROWS", 10)
+    fake = FakePostgrest()
+    revenue = SupabaseRevenueStore("https://project.supabase.co", "service-role-test-key", client=fake)
+    fake.tables["gc_agency_replies"] = [{"id": i, "lead_id": i, "from_addr": "", "label": "x"}
+                                        for i in range(1, 11)]
+    assert len(revenue.replies_for_planner()) == 10  # exactly at the cap is fine
+    fake.tables["gc_agency_replies"].append({"id": 11, "lead_id": 11, "from_addr": "", "label": "x"})
+    with pytest.raises(RuntimeError, match="more than 10 rows"):
+        revenue.replies_for_planner()

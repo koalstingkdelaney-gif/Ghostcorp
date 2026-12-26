@@ -1007,15 +1007,22 @@ class SupabaseRevenueStore(SupabaseCoreStore):
                                         headers=dict(_REPR), json=payload))
 
     def _select_all(self, table: str, params: dict) -> list[dict]:
+        """Every matching row, 1,000 a page. Raises instead of silently
+        returning a list truncated at ``_MAX_ROWS``."""
         out: list[dict] = []
         offset = 0
-        while offset < _MAX_ROWS:
+        while True:
             page = self._get(table, {**params, "limit": str(_PAGE), "offset": str(offset)})
             out.extend(page)
             if len(page) < _PAGE:
-                break
+                return out
             offset += _PAGE
-        return out
+            if offset >= _MAX_ROWS:
+                probe = self._get(table, {**params, "limit": "1", "offset": str(offset)})
+                if probe:
+                    raise RuntimeError(f"{table}: more than {_MAX_ROWS} rows match; refusing "
+                                       "to work from a truncated list")
+                return out
 
     def health(self) -> dict:
         self._request("GET", "gc_agency_sequences?select=id&limit=1")

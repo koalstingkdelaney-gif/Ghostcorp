@@ -104,8 +104,9 @@ integrity error.
 - State-changing PATCHes carry guard filters (for example
   `status=eq.awaiting_approval&footer_present=is.true`), so a concurrent change
   makes the call fail instead of overwriting.
-- List reads page with `limit`/`offset` (1,000 rows a page, 50,000 max), since
-  Supabase caps rows per response.
+- List reads page with `limit`/`offset` (1,000 rows a page), since Supabase caps
+  rows per response. A full read that would exceed 50,000 rows raises instead
+  of returning a silently truncated list.
 - Multi-step operations (for example reject = cancel touch, then stop sequence)
   are separate HTTP calls, not one database transaction. A failure between the
   calls leaves the first change in place; each step is safe to retry.

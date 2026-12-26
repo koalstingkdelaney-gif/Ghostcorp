@@ -47,8 +47,32 @@ def no_network(monkeypatch):
 # A small in-memory PostgREST with the migration's semantics
 # --------------------------------------------------------------------------
 
+def _in_values(arg):
+    """Parse a PostgREST in.(...) list: bare values, or double-quoted values
+    with backslash escapes."""
+    inner = arg[1:-1] if arg.startswith("(") and arg.endswith(")") else arg
+    out, i = [], 0
+    while i < len(inner):
+        if inner[i] == '"':
+            i += 1
+            buf = []
+            while inner[i] != '"':
+                if inner[i] == "\\":
+                    i += 1
+                buf.append(inner[i])
+                i += 1
+            out.append("".join(buf))
+            i += 2  # closing quote and comma
+        else:
+            j = inner.find(",", i)
+            j = len(inner) if j < 0 else j
+            out.append(inner[i:j])
+            i = j + 1
+    return out
+
+
 class FakePostgrest:
-    """eq./in./is./not. filters, order, limit/offset, column embedding of
+    """eq./in./gt./is./not. filters, order, limit/offset, column embedding of
     gc_agency_sequences(lead_id), on_conflict upserts (ignore/merge), unique
     checks (409), the write-once trigger (400) and missing tables (404) or
     columns (400)."""
@@ -80,7 +104,12 @@ class FakePostgrest:
         if op == "eq":
             ok = str(value).lower() == arg.lower() if isinstance(value, bool) else str(value) == arg
         elif op == "in":
-            ok = str(value) in arg.strip("()").split(",")
+            ok = str(value) in _in_values(arg)
+        elif op == "gt":
+            if isinstance(value, int):
+                ok = value > int(arg)
+            else:
+                ok = value is not None and str(value) > arg
         elif op == "is":
             ok = {"true": value is True, "false": value is False, "null": value is None}[arg]
         else:
@@ -657,3 +686,75 @@ def test_rollback_removes_only_what_the_migration_added():
     assert all("cascade" not in s for s in lowered)
     assert all("gc_agency_touches_lock_content" not in s for s in lowered)
     assert jsonlib.dumps(lowered)  # parsable list of statements
+
+
+# --------------------------------------------------------------------------
+# Batch lookups instead of capped full scans
+# --------------------------------------------------------------------------
+
+def test_in_filter_quotes_values_so_odd_ids_round_trip():
+    from app.pipeline_state import in_filter
+    ids = ["plain", "with,comma", "par(en)s", 'q"uote', "back\\slash"]
+    flt = in_filter(ids)
+    assert flt.startswith("in.(") and _in_values(flt[3:]) == ids
+
+
+def test_processed_among_looks_up_only_the_given_ids_in_chunks():
+    state, fake = supa()
+    for i in range(250):
+        state.mark_processed(f"m{i}", None, "interested", None)
+    state.mark_processed("odd,(id)", None, "interested", None)
+    fake.calls.clear()
+    wanted = [f"m{i}" for i in range(0, 250, 2)] + ["odd,(id)", "never-seen"]
+    found = state.processed_among(wanted)
+    assert found == set(wanted) - {"never-seen"}
+    gets = [c for c in fake.calls if c[1] == "gc_agency_processed_messages"]
+    assert len(gets) == 2  # 127 distinct ids in chunks of 100
+    assert all(c[2]["message_id"].startswith("in.(") for c in gets)
+    assert state.processed_among([]) == set()
+
+
+def test_capped_full_scans_raise_instead_of_truncating(monkeypatch):
+    from app import pipeline_state as ps
+    monkeypatch.setattr(ps, "_PAGE", 10)
+    monkeypatch.setattr(ps, "_MAX_ROWS", 25)
+    state, fake = supa()
+    for i in range(25):
+        state.mark_processed(f"m{i:03d}", None, "x", None)
+    assert len(state.processed_ids()) == 25  # exactly at the cap is fine
+    pages = [c for c in fake.calls if c[0] == "GET" and c[1] == "gc_agency_processed_messages"
+             and c[2].get("limit") == "10"]
+    assert "offset" not in pages[-1][2] and pages[-1][2]["message_id"] == "gt.m019"
+    state.mark_processed("m999", None, "x", None)
+    with pytest.raises(ps.PipelineStateScanCapped):
+        state.processed_ids()
+    assert issubclass(ps.PipelineStateScanCapped, PipelineStateUnavailable)
+    # The batch lookup used by ingestion is not capped.
+    assert state.processed_among(["m999", "m000"]) == {"m999", "m000"}
+
+
+def test_keyset_paging_returns_every_row_with_gaps_in_ids(monkeypatch):
+    from app import pipeline_state as ps
+    monkeypatch.setattr(ps, "_PAGE", 3)
+    state, fake = supa()
+    touches = [fake.add_touch(7) for _ in range(8)]
+    for tid in touches[::2]:  # leave gaps in the matching ids
+        fake.tables["gc_agency_touches"][[t["id"] for t in fake.tables["gc_agency_touches"]]
+                                         .index(tid)]["gmail_thread_id"] = f"thread-{tid}"
+    rows = state.sent_threads()
+    assert sorted(r["thread_id"] for r in rows) == sorted(f"thread-{t}" for t in touches[::2])
+    some = state.sent_threads(thread_ids=[f"thread-{touches[0]}", "thread-unknown"])
+    assert some == [{"lead_id": 7, "thread_id": f"thread-{touches[0]}"}]
+
+
+def test_sqlite_state_batch_lookups():
+    state = PipelineState(":memory:")
+    state.mark_processed("a,1", 1, "x", None)
+    state.mark_processed("b", 1, "x", None)
+    assert state.processed_among(["a,1", "c", ""]) == {"a,1"}
+    state.save_touch_meta(5, _draft())
+    state.save_touch_meta(6, _draft())
+    state.record_thread(5, "t5")
+    state.record_thread(6, "t6")
+    assert state.sent_threads(thread_ids=["t6", "nope"]) == [{"lead_id": 7, "thread_id": "t6"}]
+    assert len(state.sent_threads()) == 2

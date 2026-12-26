@@ -235,6 +235,13 @@ content hash shown on the review page: the hash is pinned, the original approver
 and time are kept, and the response says `repinned: true`. A touch that is
 already approved *and* pinned answers 409.
 
+Reply ingest looks up only the batch's own message ids (`processed_among`) and
+Gmail threads (`sent_threads(thread_ids=...)`), in chunks of `message_id=in.(...)`
+/ `gmail_thread_id=in.(...)` with quoted values, so it never depends on a
+full-table scan. The remaining full scans (`processed_ids()`, `sent_threads()`
+without ids, `queued_on`) page by key rather than offset and raise
+`PipelineStateScanCapped` (503) past 50,000 rows instead of truncating.
+
 Write-once rules (both stores): an approval hash and a Gmail thread id are set
 once; repeating the same value is a no-op, a different value is refused (409).
 In Postgres the trigger also refuses changing or clearing any of the seven

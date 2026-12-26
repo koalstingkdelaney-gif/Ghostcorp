@@ -42,7 +42,7 @@ from .revenue_store import _refuse_browser_key
 from .supabase_store import SupabaseCoreStore, SupabaseNotConfigured
 
 __all__ = ["SupabasePipelineState", "PipelineStateUnavailable", "PipelineStateConflict",
-           "STATE_MIGRATION", "TOUCH_STATE_COLUMNS"]
+           "PipelineStateScanCapped", "STATE_MIGRATION", "TOUCH_STATE_COLUMNS", "in_filter"]
 
 STATE_MIGRATION = "supabase/migrations/20261226200000_revenue_pipeline_state.sql"
 TOUCH_STATE_COLUMNS = ("queued_email", "queued_prospect_key", "planned_for", "quality_flags",
@@ -57,11 +57,34 @@ _JSON = {"Content-Type": "application/json"}
 _REPR = {"Content-Type": "application/json", "Prefer": "return=representation"}
 _PAGE = 1000
 _MAX_ROWS = 50000
+_IN_CHUNK = 100  # values per in.(...) lookup, keeps URLs short
 _SEQ_EMBED = "gc_agency_sequences(lead_id)"
 
 
 class PipelineStateUnavailable(RuntimeError):
     """The durable pipeline-state store cannot be used; nothing was recorded."""
+
+
+class PipelineStateScanCapped(PipelineStateUnavailable):
+    """A full-table scan reached its row cap. Raised instead of returning a
+    silently truncated result (which could re-process replies or miss sent
+    threads)."""
+
+
+def in_filter(values) -> str:
+    """A PostgREST ``in.(...)`` filter with every value double-quoted, so ids
+    containing commas, parentheses or quotes cannot break the list."""
+    quoted = []
+    for value in values:
+        text = str(value).replace("\\", "\\\\").replace('"', '\\"')
+        quoted.append('"' + text + '"')
+    return "in.(" + ",".join(quoted) + ")"
+
+
+def _chunks(values, size: int = _IN_CHUNK):
+    unique = sorted({str(v) for v in values if str(v or "").strip()})
+    for i in range(0, len(unique), size):
+        yield unique[i:i + size]
 
 
 class PipelineStateConflict(DraftConflict):
@@ -152,16 +175,26 @@ class SupabasePipelineState(SupabaseCoreStore):
         return self._rows(self._request("PATCH", table, params={**filters, "select": "id"},
                                         headers=dict(_REPR), json=payload))
 
-    def _select_all(self, table: str, params: dict) -> list[dict]:
+    def _select_all(self, table: str, params: dict, key: str = "id") -> list[dict]:
+        """Every matching row, read by keyset paging on ``key`` (ascending),
+        so rows inserted or removed meanwhile cannot shift a page and skip
+        rows. Raises ``PipelineStateScanCapped`` past ``_MAX_ROWS`` instead of
+        returning a truncated list. ``key`` must be in ``params['select']``."""
         out: list[dict] = []
-        offset = 0
-        while offset < _MAX_ROWS:
-            page = self._get(table, {**params, "limit": str(_PAGE), "offset": str(offset)})
+        last = None
+        while True:
+            query = {**params, "order": f"{key}.asc", "limit": str(_PAGE)}
+            if last is not None:
+                query[key] = "gt." + str(last)
+            page = self._get(table, query)
             out.extend(page)
+            if len(out) > _MAX_ROWS:
+                raise PipelineStateScanCapped(
+                    f"{table}: more than {_MAX_ROWS} rows match a full scan; refusing to "
+                    "work from a truncated list")
             if len(page) < _PAGE:
-                break
-            offset += _PAGE
-        return out
+                return out
+            last = page[-1][key]
 
     def _stamp(self, payload: dict, column: str) -> dict:
         if self._clock is not None:
@@ -230,11 +263,20 @@ class SupabasePipelineState(SupabaseCoreStore):
         self._ready()
         self._write_once(touch_id, "gmail_thread_id", thread_id, "Gmail thread id")
 
-    def sent_threads(self) -> list[dict]:
+    def sent_threads(self, thread_ids=None) -> list[dict]:
+        """Threads recorded on touches marked sent. With ``thread_ids`` only
+        those threads are looked up (in chunks); without, a capped full scan."""
         self._ready()
-        rows = self._select_all("gc_agency_touches", {
-            "select": "id,gmail_thread_id," + _SEQ_EMBED,
-            "gmail_thread_id": "not.is.null", "order": "id.asc"})
+        select = "id,gmail_thread_id," + _SEQ_EMBED
+        if thread_ids is None:
+            rows = self._select_all("gc_agency_touches", {
+                "select": select, "gmail_thread_id": "not.is.null"})
+        else:
+            rows = []
+            for chunk in _chunks(thread_ids):
+                rows.extend(self._get("gc_agency_touches", {
+                    "select": select, "gmail_thread_id": in_filter(chunk),
+                    "order": "id.asc", "limit": str(_MAX_ROWS)}))
         return [{"lead_id": _lead_of(r), "thread_id": r["gmail_thread_id"]}
                 for r in rows if r.get("gmail_thread_id")]
 
@@ -244,15 +286,29 @@ class SupabasePipelineState(SupabaseCoreStore):
         if planned is None:
             return 0
         return len(self._select_all("gc_agency_touches", {
-            "select": "id", "planned_for": "eq." + planned, "order": "id.asc"}))
+            "select": "id", "planned_for": "eq." + planned}))
 
     # -- processed Gmail messages ------------------------------------------
 
     def processed_ids(self) -> set[str]:
+        """Every processed message id (capped full scan; raises past the cap).
+        Ingestion uses ``processed_among`` instead."""
         self._ready()
-        rows = self._select_all("gc_agency_processed_messages",
-                                {"select": "message_id", "order": "message_id.asc"})
+        rows = self._select_all("gc_agency_processed_messages", {"select": "message_id"},
+                                key="message_id")
         return {r["message_id"] for r in rows}
+
+    def processed_among(self, message_ids) -> set[str]:
+        """Which of these message ids were already processed (chunked lookups,
+        no full scan, no cap)."""
+        self._ready()
+        found: set[str] = set()
+        for chunk in _chunks(message_ids):
+            rows = self._get("gc_agency_processed_messages", {
+                "select": "message_id", "message_id": in_filter(chunk),
+                "limit": str(len(chunk))})
+            found |= {r["message_id"] for r in rows}
+        return found
 
     def mark_processed(self, message_id: str, lead_id, label: str, reply_id) -> None:
         self._ready()

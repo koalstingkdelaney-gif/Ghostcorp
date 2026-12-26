@@ -125,6 +125,12 @@ CREATE TABLE IF NOT EXISTS gc_pipeline_control (
 """
 
 
+def _id_chunks(values, size: int = 500):
+    unique = sorted({str(v) for v in (values or ()) if str(v or "").strip()})
+    for i in range(0, len(unique), size):
+        yield unique[i:i + size]
+
+
 class PipelineState:
     """Small local SQLite side-store; see the module docstring for why."""
 
@@ -199,10 +205,19 @@ class PipelineState:
     def record_thread(self, touch_id: int, thread_id: str) -> None:
         self._write_once(touch_id, "thread_id", thread_id, "Gmail thread id")
 
-    def sent_threads(self) -> list[dict]:
-        rows = self._all("SELECT lead_id, thread_id FROM gc_pipeline_touch_meta"
-                          " WHERE thread_id <> ''")
-        return [dict(r) for r in rows]
+    def sent_threads(self, thread_ids=None) -> list[dict]:
+        """Recorded Gmail threads; with ``thread_ids`` only those threads."""
+        if thread_ids is None:
+            rows = self._all("SELECT lead_id, thread_id FROM gc_pipeline_touch_meta"
+                             " WHERE thread_id <> ''")
+            return [dict(r) for r in rows]
+        out: list[dict] = []
+        for chunk in _id_chunks(thread_ids):
+            marks = ",".join("?" * len(chunk))
+            out.extend(dict(r) for r in self._all(
+                "SELECT lead_id, thread_id FROM gc_pipeline_touch_meta"
+                f" WHERE thread_id <> '' AND thread_id IN ({marks})", tuple(chunk)))
+        return out
 
     def queued_on(self, day: str) -> int:
         row = self._one("SELECT COUNT(*) AS n FROM gc_pipeline_touch_meta WHERE planned_for=?",
@@ -214,6 +229,16 @@ class PipelineState:
     def processed_ids(self) -> set[str]:
         return {r["message_id"] for r in
                 self._all("SELECT message_id FROM gc_pipeline_processed_messages")}
+
+    def processed_among(self, message_ids) -> set[str]:
+        """Which of these message ids were already processed."""
+        found: set[str] = set()
+        for chunk in _id_chunks(message_ids):
+            marks = ",".join("?" * len(chunk))
+            found |= {r["message_id"] for r in self._all(
+                "SELECT message_id FROM gc_pipeline_processed_messages"
+                f" WHERE message_id IN ({marks})", tuple(chunk))}
+        return found
 
     def mark_processed(self, message_id: str, lead_id, label: str, reply_id) -> None:
         self._exec(
@@ -630,12 +655,16 @@ class StoreApprovalQueue:
             blocked |= set(open_deals())
         return blocked
 
-    def sent_index(self, leads: Iterable[dict]) -> dict:
+    def sent_index(self, leads: Iterable[dict], thread_ids: Iterable[str] | None = None) -> dict:
         """Sent index for gmail_bridge: only touches recorded as SENT, plus the
-        Gmail thread ids the owner recorded with them."""
+        Gmail thread ids the owner recorded with them. With ``thread_ids``
+        (the threads of the batch being triaged) only those threads are read
+        from pipeline state, so no full scan is needed."""
         sent = [t for t in self.touch_history() if t.get("status") == seq.STATUS_SENT]
+        recorded = (self.state.sent_threads() if thread_ids is None
+                    else self.state.sent_threads(thread_ids=list(thread_ids)))
         threads = [{"status": seq.STATUS_SENT, "lead_id": r["lead_id"], "thread_id": r["thread_id"]}
-                   for r in self.state.sent_threads()]
+                   for r in recorded]
         sent_leads = {int(t["lead_id"]) for t in sent}
         threads = [t for t in threads if int(t["lead_id"]) in sent_leads]
         return gmail_bridge.build_sent_index(sent + threads, leads)
@@ -702,13 +731,17 @@ def ingest_replies(messages: list[dict], *, owner_address: str, queue: StoreAppr
     """
     leads = agency_store.leads(5000)
     state = queue.state
-    batch = gmail_bridge.triage_inbox_batch(
-        messages, leads, queue.sent_index(leads), state.processed_ids(),
-        owner_address=owner_address or None)
     normalized = {}
     for raw in messages or ():
         msg = gmail_bridge.normalize_gmail_message(raw)
         normalized.setdefault(msg["message_id"], msg)
+    # Look up only this batch's message ids and threads: no full-table scan,
+    # so nothing is silently capped.
+    already = state.processed_among([m for m in normalized if m])
+    batch_threads = {m.get("thread_id") for m in normalized.values() if m.get("thread_id")}
+    batch = gmail_bridge.triage_inbox_batch(
+        messages, leads, queue.sent_index(leads, thread_ids=batch_threads), already,
+        owner_address=owner_address or None)
 
     processed, drafts = [], []
     for item in batch["items"]:
