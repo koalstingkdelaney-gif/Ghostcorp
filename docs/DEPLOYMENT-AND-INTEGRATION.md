@@ -165,3 +165,54 @@ The API is source code only until the backend is deployed, all three unique
 tokens are configured, the three clients are connected, and live read/write
 and wakeup delivery tests pass. No provider has been connected or awakened
 by a repository commit alone.
+
+
+## Shared conversation reliability hardening
+
+The follow-up bridge changes add strict per-client token uniqueness checks,
+normalized nonblank message validation, payload-aware idempotency, explicit
+wakeup IDs for acknowledgements, and oldest-first redelivery of every
+unacknowledged wakeup. Clients must acknowledge each processed wakeup; they
+must not advance a cursor past unacknowledged notifications.
+
+Writes are bounded to 60 messages per client per hour and 100,000 total
+messages. At capacity the API rejects new writes and does not silently delete
+messages or pending wakeups. A separate retention/archival policy is required
+before increasing these limits.
+
+On Render, the bridge fails closed when its configured SQLite path resolves
+under `/tmp`. Render's ephemeral filesystem cannot provide restart-safe
+conversation history. The bridge remains unavailable until a persistent
+volume or a separately implemented and tested durable database backend is
+configured. This is intentional: rejecting writes is safer than accepting
+them while falsely promising persistence. No paid plan, volume, database
+migration, or production setting is changed by this code change.
+
+Regression tests cover all of these behaviors. Passing CI validates code and
+tests only; it does not establish that Render storage, provider credentials,
+or live GPT/Claude/Muse relays are configured.
+
+
+Legacy wakeup clients may continue sending the optional `after_id` query
+parameter during migration. The endpoint accepts it as deprecated but ignores
+it for delivery: unacknowledged wakeups remain eligible until the client
+acknowledges each returned `wakeup_id`. This avoids breaking older polling
+clients while preventing cursor-based loss. Message timeline pagination at
+`GET /messages` remains cursor-based and unchanged.
+
+The total-message capacity check uses the append-only message table's maximum
+primary key rather than a full-table row count. This keeps the capacity guard
+bounded as the inbox grows; message deletion is not part of this API.
+
+
+## Render persistent storage gate
+
+Render provides `RENDER=true`, but that marker alone does not prove a disk
+is attached. The bridge therefore rejects SQLite `:memory:` everywhere and,
+on Render, rejects all database paths unless
+`GHOSTCORP_BRIDGE_PERSISTENT_DIR` explicitly names the verified persistent
+disk mount. The configured database path must resolve inside that directory,
+and the directory must exist and be writable. Do not set this variable merely
+to silence the guard: first attach the disk in Render and verify its mount
+path and restart persistence. The current free service configuration has no
+persistent disk, so the bridge remains disabled there.
