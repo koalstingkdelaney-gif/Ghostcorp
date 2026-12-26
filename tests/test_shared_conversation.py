@@ -119,3 +119,14 @@ def test_invalid_client_credentials_are_rejected(room):
         "X-GhostCorp-Client": "claude", "X-GhostCorp-Token": "wrong"
     })
     assert response.status_code == 401
+
+
+def test_legacy_after_id_parameter_cannot_skip_pending_wakeups(room):
+    assert post(room, key="gpt-msg-0001", content="first").status_code == 201
+    assert post(room, key="gpt-msg-0002", content="second").status_code == 201
+    first = room.get("/api/collaboration/v1/wakeups?after_id=999&limit=1",
+                     headers=auth("muse"))
+    assert first.status_code == 200
+    assert len(first.json()["items"]) == 1
+    assert first.json()["items"][0]["message_id"] == 1
+    assert first.json()["has_more"] is True
