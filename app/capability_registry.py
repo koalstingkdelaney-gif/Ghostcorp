@@ -208,7 +208,7 @@ class CapabilityRegistry:
                 where += " AND " + field + "=?"
                 params.append(normalize_term(value) if field != "status" else value.upper())
         with self.registry.connection() as conn:
-            rows = conn.execute("SELECT * FROM gc_capabilities WHERE " + where, params).fetchall()
+            rows = conn.execute("SELECT * FROM gc_capabilities WHERE " + where + " LIMIT 1000", params).fetchall()
         ranked = []
         for row in rows:
             item = self._record(row)
