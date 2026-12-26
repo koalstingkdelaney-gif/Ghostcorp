@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Outreach approvals — GhostCorp owner</title>
+  <link rel="stylesheet" href="/owner/static/outreach-approvals.css">
+</head>
+<body>
+  <a class="skip" href="#queue">Skip to the queue</a>
+  <header>
+    <h1>Outreach approvals</h1>
+    <p class="banner" role="note"><strong>Approving does not send. Sending is a separate step you run.</strong></p>
+  </header>
+
+  <main>
+    <section aria-labelledby="access-heading" class="panel">
+      <h2 id="access-heading">Owner access</h2>
+      <form id="access-form" autocomplete="off">
+        <label for="admin-token">Admin token</label>
+        <input id="admin-token" name="admin-token" type="password" autocomplete="off" spellcheck="false" required>
+        <label for="approver">Your name (recorded on approvals)</label>
+        <input id="approver" name="approver" type="text" maxlength="120" autocomplete="name" required>
+        <div class="row">
+          <button type="submit">Load pending drafts</button>
+          <button type="button" id="forget-token" class="secondary">Forget token</button>
+        </div>
+        <p class="hint">The token stays in this browser tab only (session storage) and is cleared when the tab closes.</p>
+      </form>
+    </section>
+
+    <p id="status" role="status" aria-live="polite"></p>
+
+    <section aria-labelledby="queue-heading" id="queue">
+      <h2 id="queue-heading">Pending drafts <span id="pending-count"></span></h2>
+      <ol id="drafts" class="drafts"></ol>
+    </section>
+  </main>
+  <script src="/owner/static/outreach-approvals.js"></script>
+</body>
+</html>
