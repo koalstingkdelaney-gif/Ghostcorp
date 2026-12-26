@@ -70,9 +70,7 @@ comms = DisabledCommsProvider(settings.calling_enabled, settings.sms_enabled)
 
 # One owner-admin gate protects private business records and mutations.
 # The secret is supplied only by the deployment environment, never Git.
-import os
 import secrets as _secrets
-import os
 
 FEDERATION_ADMIN_TOKEN = os.environ.get("FEDERATION_ADMIN_TOKEN", "")
 
@@ -958,19 +956,48 @@ def outreach_queue_reject(draft_id: int, payload: QueueRejectIn, response: Respo
     return {"draft": rejected, "status": "rejected", "outbound_contact": "disabled"}
 
 
+def _clean_list(values, limit: int = 5000) -> list[str]:
+    return [v.strip().lower().lstrip("@") for v in list(values or ())[:limit] if v and v.strip()]
+
+
+def _send_time_checks(drafts: list[dict], domains=(), known_bounces=()) -> tuple[dict, list[str]]:
+    """Suppressions and known bounces for exactly these drafts' recipients.
+
+    Each draft's email and prospect key is looked up in the suppression
+    tables directly (not via a capped lead listing); domain suppressions and
+    known bounces come from the caller, and any lead with a recorded bounce
+    reply counts as a known bounce for its draft's address."""
+    suppressions = outreach_sequencer.suppressions_from_store(store, drafts)
+    suppressions["domains"] = set(_clean_list(domains))
+    bounces = set(_clean_list(known_bounces, 20000))
+    bounced_leads = {str(r.get("lead_id")) for r in approval_queue.replies_for_planner()
+                     if r.get("kind") == "bounce"}
+    for d in drafts:
+        if str(d.get("lead_id")) in bounced_leads and d.get("email"):
+            bounces.add(str(d["email"]).strip().lower())
+    return suppressions, sorted(bounces)
+
+
 @app.get("/api/outreach/approved", dependencies=[Depends(require_federation_admin)])
-def outreach_approved_export(response: Response):
-    """Approved drafts for a separate, owner-run sending step. Nothing is sent here."""
+def outreach_approved_export(response: Response,
+                             domain: list[str] = Query(default=[], max_length=5000),
+                             known_bounce: list[str] = Query(default=[], max_length=20000)):
+    """Approved drafts for a separate, owner-run sending step. Nothing is sent here.
+
+    Every exported draft is re-checked against the suppression tables, the
+    optional ``domain`` and ``known_bounce`` query values, and recorded
+    bounce replies; a failing draft is listed with ``sendable_now: false``."""
     response.headers["Cache-Control"] = "no-store"
-    leads = store.leads(5000)
     items = approval_queue.approved_export(
-        outreach_sequencer.suppressions_from_store(store, leads))
+        checks_for=lambda drafts: _send_time_checks(drafts, domain, known_bounce))
     return {"approved": items, "count": len(items), "outbound_contact": "disabled",
             "note": "Approving does not send. Sending is a separate step you run."}
 
 
 class GmailDraftPayloadIn(BaseModel):
     from_addr: str = Field(min_length=3, max_length=320)
+    domain_suppressions: list[str] = Field(default_factory=list, max_length=5000)
+    known_bounces: list[str] = Field(default_factory=list, max_length=20000)
 
 
 @app.post("/api/outreach/approved/{touch_id}/gmail-draft-payload",
@@ -992,11 +1019,11 @@ def outreach_gmail_draft_payload(touch_id: int, payload: GmailDraftPayloadIn, re
         raise _queue_error(exc) from exc
     if not draft.get("approval_hash"):
         raise HTTPException(409, "approval hash is not recorded on this host; reject and re-plan")
-    leads = store.leads(5000)
+    suppressions, bounces = _send_time_checks([draft], payload.domain_suppressions,
+                                              payload.known_bounces)
     try:
         built = gmail_bridge.draft_payload_for_touch(
-            draft, payload.from_addr,
-            suppressions=outreach_sequencer.suppressions_from_store(store, leads))
+            draft, payload.from_addr, suppressions=suppressions, known_bounces=bounces)
     except outreach_sequencer.NotSendable as exc:
         raise HTTPException(409, f"not sendable: {exc}") from exc
     except ValueError as exc:

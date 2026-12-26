@@ -268,24 +268,25 @@ class StoreApprovalQueue:
 
     # -- helpers ----------------------------------------------------------
 
-    def _lead_email(self, lead_id: int, meta: dict | None) -> str:
+    def _lead(self, lead_id: int) -> dict:
         try:
-            lead = self._agency().lead(int(lead_id))
-        except Exception:  # noqa: BLE001 - a lead lookup failure falls back to the queued address
-            lead = None
-        email = ((lead or {}).get("email") or "").strip().lower()
-        return email or ((meta or {}).get("email") or "")
+            return self._agency().lead(int(lead_id)) or {}
+        except Exception:  # noqa: BLE001 - a lead lookup failure falls back to the queued values
+            return {}
 
     def _reconstruct(self, touch: dict) -> tuple[dict, dict, dict | None]:
         """Return (draft, sequence, meta) for a stored touch."""
         sequence = self.revenue_store.sequence(int(touch["sequence_id"])) or {}
         meta = self.state.touch_meta(int(touch["id"]))
         lead_id = int(sequence.get("lead_id") or (meta or {}).get("lead_id") or 0)
+        lead = self._lead(lead_id) if lead_id else {}
         body = touch.get("body") or ""
         draft = {
             "lead_id": lead_id,
-            "email": self._lead_email(lead_id, meta),
-            "prospect_key": (meta or {}).get("prospect_key", ""),
+            "email": ((lead.get("email") or "").strip().lower()
+                      or (meta or {}).get("email") or ""),
+            "prospect_key": ((meta or {}).get("prospect_key")
+                             or (lead.get("prospect_key") or "").strip()),
             "touch_number": int(touch["touch_number"]),
             "planned_for": (meta or {}).get("planned_for", ""),
             "status": STATUS_PENDING,
@@ -484,11 +485,21 @@ class StoreApprovalQueue:
         })
         return draft
 
-    def approved_export(self, suppressions=None, known_bounces: Iterable[str] = ()) -> list[dict]:
+    def approved_export(self, suppressions=None, known_bounces: Iterable[str] = (),
+                        checks_for: Callable[[list[dict]], tuple[Any, Iterable[str]]] | None = None
+                        ) -> list[dict]:
+        """Approved drafts with a send-time verdict for each.
+
+        ``checks_for``, when given, receives the approved drafts and returns
+        ``(suppressions, known_bounces)`` built for exactly those recipients;
+        it replaces the two plain arguments."""
+        drafts = [self.approved_draft(int(t["id"]))
+                  for t in self.revenue_store.list_touches(STATUS_APPROVED, limit=1000)]
+        if checks_for is not None:
+            suppressions, known_bounces = checks_for(drafts)
         bounces = list(known_bounces)
         out = []
-        for touch in self.revenue_store.list_touches(STATUS_APPROVED, limit=1000):
-            draft = self.approved_draft(int(touch["id"]))
+        for draft in drafts:
             try:
                 if not draft["approval_hash"]:
                     raise seq.NotSendable("approval hash is not recorded on this host; "
@@ -497,7 +508,7 @@ class StoreApprovalQueue:
                 problem = ""
             except seq.NotSendable as exc:
                 problem = str(exc)
-            out.append({"queue_id": int(touch["id"]), "draft": draft,
+            out.append({"queue_id": draft["queue_id"], "draft": draft,
                         "sendable_now": not problem, "problem": problem})
         return out
 

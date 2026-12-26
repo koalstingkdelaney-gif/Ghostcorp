@@ -247,6 +247,60 @@ def test_payload_refused_for_suppressed_recipient_and_bad_from(monkeypatch):
     assert r.status_code == 409 and "suppressed" in r.json()["detail"]
 
 
+def _export(client, **params):
+    r = client.get("/api/outreach/approved", headers=H, params=params)
+    assert r.status_code == 200, r.text
+    return {e["draft"]["email"]: e for e in r.json()["approved"]}
+
+
+def test_export_checks_each_draft_directly_not_a_capped_lead_listing(monkeypatch):
+    client = _wire(monkeypatch)
+    _lead("owner@acmehvac.com")
+    _lead("info@bobsplumbing.com", name="Bob's Plumbing", key="osm:2")
+    _lead("hi@carlselectric.com", name="Carl's Electric", key="osm:3")
+    _queue(client)
+    _approve_all(client)
+    assert all(e["sendable_now"] for e in _export(client).values())
+    main.store.suppress("owner@acmehvac.com", "opt_out")
+    main.store.suppress_prospect("osm:2", "owner request")
+    # The lead listing no longer contains these leads (as if past a cap):
+    # the export must still find their suppressions.
+    real_leads = main.store.leads
+    monkeypatch.setattr(main.store, "leads", lambda limit=5000: [])
+    try:
+        export = _export(client)
+    finally:
+        monkeypatch.setattr(main.store, "leads", real_leads)
+    assert export["owner@acmehvac.com"]["sendable_now"] is False
+    assert "suppressed" in export["owner@acmehvac.com"]["problem"]
+    assert export["info@bobsplumbing.com"]["sendable_now"] is False
+    assert export["hi@carlselectric.com"]["sendable_now"] is True
+    # Domain suppressions and known bounces passed by the owner apply too.
+    export = _export(client, domain=["carlselectric.com"])
+    assert export["hi@carlselectric.com"]["sendable_now"] is False
+    export = _export(client, known_bounce=["hi@carlselectric.com"])
+    assert "known_bounce" in export["hi@carlselectric.com"]["problem"]
+    carl = export["hi@carlselectric.com"]["queue_id"]
+    r = client.post(f"/api/outreach/approved/{carl}/gmail-draft-payload", headers=H,
+                    json={"from_addr": OWNER_GMAIL, "domain_suppressions": ["@carlselectric.com"]})
+    assert r.status_code == 409 and "suppressed" in r.json()["detail"]
+
+
+def test_export_treats_a_recorded_bounce_reply_as_known_bounce(monkeypatch):
+    client = _wire(monkeypatch)
+    lead_id = _lead("owner@acmehvac.com")
+    _queue(client)
+    _approve_all(client)
+    main.revenue_store.record_reply(lead_id, "mailer-daemon@googlemail.com", "Undeliverable",
+                                    "Delivery failed", "bounce", 0.99)
+    # The reply also stopped the sequence, which cancels the approved touch;
+    # the bounce check itself is exercised through the helper.
+    suppressions, bounces = main._send_time_checks(
+        [{"lead_id": lead_id, "email": "owner@acmehvac.com", "prospect_key": "osm:1"}])
+    assert bounces == ["owner@acmehvac.com"]
+    assert suppressions["emails"] == set() and suppressions["domains"] == set()
+
+
 def test_approval_without_local_queue_record_needs_reviewed_hash(monkeypatch):
     client = _wire(monkeypatch)
     _lead("owner@acmehvac.com")
