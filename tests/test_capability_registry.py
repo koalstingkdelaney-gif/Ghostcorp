@@ -1,5 +1,5 @@
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
 
 from app.ai_intelligence import AIRegistry
@@ -10,8 +10,7 @@ def setup(tmp_path):
     registry = AIRegistry(str(tmp_path / "ghostcorp.sqlite"))
     service = CapabilityRegistry(registry)
     api = FastAPI()
-    def owner_gate(x_federation_admin: str = ""):
-        from fastapi import Header, HTTPException
+    def owner_gate(x_federation_admin: str = Header(default="")):
         token = x_federation_admin
         if token != "owner-test":
             raise HTTPException(403, "owner only")
