@@ -51,6 +51,7 @@ from app import deal_pipeline, gmail_bridge, outreach_sequencer as seq, revenue_
 from app.approval_queue import ApprovalQueue  # noqa: E402
 from app.proposals import PACKAGES  # noqa: E402
 from app.reply_triage import apply_triage, strip_quoted  # noqa: E402
+from app.revenue_pipeline import HEALTH_WINDOW_DAYS  # noqa: E402
 from app.revenue_store import SqliteRevenueStore  # noqa: E402
 from app.store import Store  # noqa: E402
 
@@ -579,12 +580,19 @@ def _simulate(config: DryRunConfig, db: str) -> dict:  # noqa: C901 - one linear
         flags = revenue_metrics.health_flags(row)
         cumulative_row = _sum_rollups(daily + [row])
         cumulative_flags = revenue_metrics.health_flags(cumulative_row)
+        # Mirror the app's pause decision (revenue_pipeline.pause_state): the
+        # day's own flags OR the trailing 7-day window (no resumes here).
+        window_start = (today - timedelta(days=HEALTH_WINDOW_DAYS - 1)).isoformat()
+        window_row = _sum_rollups([r for r in daily + [row] if str(r["day"]) >= window_start])
+        window_flags = revenue_metrics.health_flags(window_row)
         for flag in flags:
             daily_flag_counts[flag["code"]] = daily_flag_counts.get(flag["code"], 0) + 1
-        pause_next_day = revenue_metrics.should_pause_sending(cumulative_flags)
+        pause_next_day = (revenue_metrics.should_pause_sending(flags)
+                          or revenue_metrics.should_pause_sending(window_flags))
         if pause_next_day:
             days_would_pause.append(day_iso)
         daily.append({**row, "flags": [f["code"] for f in flags],
+                      "window_flags": [f["code"] for f in window_flags],
                       "cumulative_flags": [f["code"] for f in cumulative_flags]})
 
     # ---------------------------------------------------------------- report

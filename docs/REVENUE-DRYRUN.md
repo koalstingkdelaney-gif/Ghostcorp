@@ -105,7 +105,7 @@ python scripts/revenue_pipeline_dryrun.py --days 30 --leads 300 --reply-rate-sca
 | `--reply-rate-scale` | 1.0 | multiplies every reply rate |
 | `--daily-cap` | 25 | sends per day; values above 25 are refused |
 | `--start` | 2027-01-04 | first simulated day |
-| `--honor-pause` | off | skip the next day's sends after a `pause_sending` flag |
+| `--honor-pause` | off | skip the next day's sends after a `pause_sending` flag (the day's own flags or the trailing 7-day window, as in the app; the simulation has no resume step) |
 | `--json` | off | print the full JSON report |
 
 From Python: `run_simulation(DryRunConfig(...), db_dir=path, environ={})`
@@ -115,7 +115,7 @@ returns the report and keeps the database at `path/dryrun.db` for inspection.
 
 ```
 === Revenue pipeline DRY RUN (DRY RUN - simulated, nothing was sent) ===
-Period: 2027-01-04 .. 2027-01-22 (15 business days), seed 7, 200 fictional leads, reply-rate scale 1.0
+Period: 2027-01-04 .. 2027-01-25 (15 business days), seed 7, 200 fictional leads, reply-rate scale 1.0
 
 Sends (simulated): 375  by touch {'1': 180, '2': 124, '3': 71}  max/day 25 (cap 25)
 Drafts planned 375, approved by dryrun-owner 375, passed assert_sendable 375
@@ -128,15 +128,17 @@ Demos 0, proposals 0, wins 0, invoice drafts 0 ($0)
 MRR: $0/month {}; weighted open pipeline $44.8
 Health flags fired (days): {'bounce_rate_high': 1, 'opt_out_rate_high': 1, 'reply_rate_sample_too_small': 15}
 Final flags: reply_rate_at_or_above_benchmark (info)
-Days where sending would pause: 0
+Days where sending would pause: 1
 
 SAFETY: real emails sent = 0; Gmail API calls = 0; network connections attempted = 0 (network used: False); Gmail draft payloads built but never submitted = 375; database = temporary SQLite file.
 ```
 
 What this shows: at 25 sends a day and a 1% interested rate, three weeks
 produce about one interested reply, and it arrives too late for a demo inside
-the window. One opt-out or bounce on a 25-send day trips that day's rate flag;
-the running total stays under the thresholds. A longer, hotter run
+the window. One opt-out on a 25-send day trips that day's opt-out flag, and so
+counts as a day where sending would pause, exactly as the app's pause check
+would (the day's own flags OR the trailing 7-day window; the 7-day totals stay
+under the thresholds here). A longer, hotter run
 (`--days 30 --leads 300 --reply-rate-scale 3`) carries deals through to won
 deals and invoice drafts, and also trips the cumulative opt-out and bounce
 flags, which would pause sending.
