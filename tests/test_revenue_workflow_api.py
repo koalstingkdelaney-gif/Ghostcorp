@@ -85,10 +85,45 @@ def test_triage_stop_with_apply_suppresses(monkeypatch):
     assert plan.json()["count"] == 0
 
 
+def test_triage_apply_records_a_non_stop_reply_so_the_planner_stops(monkeypatch):
+    client = _client(monkeypatch)
+    _add("owner@acmehvac.com")
+    lead_id = main.store.lead_by_email("Owner@AcmeHVAC.com")["id"]
+    # An in-flight touch exists for the lead.
+    q = client.post("/api/outreach/queue", headers=H,
+                    json={"sender": SENDER, "now": "2026-12-28T15:00:00+00:00"})
+    assert len(q.json()["enqueued"]) == 1
+    r = client.post("/api/replies/triage", headers=H, json={
+        "lead_email": "owner@acmehvac.com", "subject": "Re: scan",
+        "body": "Sounds interesting, what does it cost?", "from_addr": "owner@acmehvac.com",
+        "apply": True})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["triage"]["label"] != "stop"
+    assert not main.store.is_suppressed("owner@acmehvac.com")
+    assert body["recorded_reply"]["lead_id"] == lead_id and body["recorded_reply"]["reply_id"]
+    # The reply stopped the sequence: the pending touch is cancelled and the
+    # planner sees the reply, so nothing is planned on a later day.
+    assert main.revenue_store.list_touches("awaiting_approval") == []
+    assert any(r["lead_id"] == lead_id for r in main.revenue_store.replies_for_planner())
+    plan = client.post("/api/outreach/plan", headers=H,
+                       json={"sender": SENDER, "now": "2027-01-11T15:00:00+00:00"})
+    assert plan.json()["count"] == 0
+
+
+def test_triage_apply_for_unknown_lead_records_no_reply(monkeypatch):
+    client = _client(monkeypatch)
+    r = client.post("/api/replies/triage", headers=H, json={
+        "lead_email": "nobody@nowhere.example", "body": "Interested!", "apply": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["recorded_reply"]["reply_id"] is None
+    assert main.revenue_store.replies_for_planner() == []
+
+
 def test_triage_without_apply_changes_nothing(monkeypatch):
     client = _client(monkeypatch)
     r = client.post("/api/replies/triage", headers=H, json={"body": "STOP"})
-    assert r.json()["applied"] is None
+    assert r.json()["applied"] is None and r.json()["recorded_reply"] is None
 
 
 def test_projection(monkeypatch):

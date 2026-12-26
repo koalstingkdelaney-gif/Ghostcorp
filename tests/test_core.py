@@ -112,3 +112,13 @@ def test_artifact_quarantine_api_is_disabled_and_owner_gated():
         json={"workspace_id": "ws_" + "a" * 32, "artifact_name": "result.txt"},
     ).status_code == 503
     assert client.get("/api/artifacts/quarantine").status_code == 503
+
+
+def test_lead_by_email_is_case_insensitive_and_exact():
+    from app.store import Store
+    s = Store(":memory:")
+    s.add_lead({"name": "Acme", "email": "Owner@Acme.com", "source_url": "https://example.org",
+                "prospect_key": "osm:1"})
+    assert s.lead_by_email(" owner@ACME.com ")["name"] == "Acme"
+    assert s.lead_by_email("other@acme.com") is None
+    assert s.lead_by_email("") is None

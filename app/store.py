@@ -282,6 +282,14 @@ class Store:
         return [dict(r) for r in rows]
 
     @_locked
+    def lead_by_email(self, email: str):
+        normalized = (email or "").strip().lower()
+        if not normalized:
+            return None
+        row = self.conn.execute("SELECT * FROM leads WHERE email=? LIMIT 1", (normalized,)).fetchone()
+        return dict(row) if row else None
+
+    @_locked
     def lead(self, lead_id: int):
         row = self.conn.execute("SELECT * FROM leads WHERE id=?", (lead_id,)).fetchone()
         return dict(row) if row else None

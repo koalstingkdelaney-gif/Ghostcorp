@@ -882,12 +882,30 @@ def triage_reply(payload: ReplyTriageIn):
     result = reply_triage.classify_reply(payload.subject, payload.body,
                                          payload.from_addr, payload.headers or None)
     applied = None
+    recorded = None
     if payload.apply:
         guard_mutation()
         if not payload.lead_email:
             raise HTTPException(422, "lead_email is required when apply is true")
         applied = reply_triage.apply_triage(store, payload.lead_email, result)
-    return {"triage": result, "applied": applied, "outbound_contact": "disabled"}
+        # Also record the reply in the revenue store when the lead is known:
+        # that stops the lead's active sequence, so the planner stops too.
+        lead = store.lead_by_email(payload.lead_email)
+        if lead:
+            snippet = reply_triage.strip_quoted(payload.body or "").strip()[:revenue_pipeline.SNIPPET_CHARS]
+            try:
+                reply_id = revenue_store.record_reply(
+                    int(lead["id"]), payload.from_addr or payload.lead_email,
+                    payload.subject, snippet, result["label"], result.get("confidence"))
+            except RevenueStoreError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            recorded = {"lead_id": int(lead["id"]), "reply_id": reply_id,
+                        "planner_stops": True}
+        else:
+            recorded = {"lead_id": None, "reply_id": None,
+                        "note": "no lead has this email; the reply was not recorded"}
+    return {"triage": result, "applied": applied, "recorded_reply": recorded,
+            "outbound_contact": "disabled"}
 
 
 @app.post("/api/revenue/projection", dependencies=[Depends(require_federation_admin)])

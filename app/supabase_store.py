@@ -279,6 +279,16 @@ class SupabaseAgencyStore(SupabaseCoreStore):
         ))
         return self._lead(rows[0]) if rows else None
 
+    def lead_by_email(self, email: str):
+        normalized = (email or "").strip().lower()
+        if not normalized:
+            return None
+        rows = self._rows(self._request(
+            "GET", "gc_agency_leads",
+            params={"select": "*", "email": "eq." + normalized, "limit": "1"},
+        ))
+        return self._lead(rows[0]) if rows else None
+
     def set_audit(self, lead_id: int, audit: dict) -> None:
         self._request(
             "PATCH", "gc_agency_leads",

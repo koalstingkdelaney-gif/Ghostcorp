@@ -193,3 +193,14 @@ def test_agency_store_uses_idempotency_for_jobs():
     assert store.enqueue("audit_lead", "same-key", {"lead_id": 5}) == "queued"
     assert store.enqueue("audit_lead", "same-key", {"lead_id": 5}) == "duplicate"
     assert client.calls[0][2]["params"]["on_conflict"] == "idempotency_key"
+
+
+def test_agency_lead_by_email_filters_on_normalized_email():
+    from app.supabase_store import SupabaseAgencyStore
+    client = FakeClient(Response([{"id": 4, "name": "Acme", "email": "owner@acme.com"}]))
+    store = SupabaseAgencyStore("https://example.supabase.co", "secret", client=client)
+    assert store.lead_by_email(" Owner@Acme.com ")["id"] == 4
+    method, url, kwargs = client.calls[0]
+    assert method == "GET" and url.endswith("/rest/v1/gc_agency_leads")
+    assert kwargs["params"]["email"] == "eq.owner@acme.com"
+    assert store.lead_by_email("") is None and len(client.calls) == 1
