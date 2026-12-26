@@ -203,3 +203,16 @@ clients while preventing cursor-based loss. Message timeline pagination at
 The total-message capacity check uses the append-only message table's maximum
 primary key rather than a full-table row count. This keeps the capacity guard
 bounded as the inbox grows; message deletion is not part of this API.
+
+
+## Render persistent storage gate
+
+Render provides `RENDER=true`, but that marker alone does not prove a disk
+is attached. The bridge therefore rejects SQLite `:memory:` everywhere and,
+on Render, rejects all database paths unless
+`GHOSTCORP_BRIDGE_PERSISTENT_DIR` explicitly names the verified persistent
+disk mount. The configured database path must resolve inside that directory,
+and the directory must exist and be writable. Do not set this variable merely
+to silence the guard: first attach the disk in Render and verify its mount
+path and restart persistence. The current free service configuration has no
+persistent disk, so the bridge remains disabled there.
