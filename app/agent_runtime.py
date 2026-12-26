@@ -171,6 +171,18 @@ class AgentRuntime:
         return cur.rowcount == 1
 
     @_synchronized
+    def get_task(self, task_key):
+        row = self.conn.execute(
+            "SELECT task_key,status,result,updated_at FROM agent_tasks WHERE task_key=?",
+            (task_key,),
+        ).fetchone()
+        if not row:
+            return None
+        item = dict(row)
+        item["result"] = json.loads(item["result"]) if item["result"] else {}
+        return item
+
+    @_synchronized
     def tasks(self, limit=100):
         limit = max(1, min(int(limit), 300))
         rows = self.conn.execute(

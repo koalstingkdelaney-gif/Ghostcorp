@@ -74,3 +74,18 @@ def test_registered_agent_must_explicitly_enter_working_before_claim(tmp_path):
     assert runtime.claim(agent) is None
     lifecycle.transition(agent["machine_id"], "WORKING", goal="Startup complete")
     assert runtime.claim(agent)["task_key"] == "task-lifecycle-gate"
+
+def test_get_task_returns_status_and_parsed_result(tmp_path):
+    runtime, token = setup(tmp_path)
+    agent = runtime.authenticate(token)
+    runtime.enqueue("task-lookup", "research-lab", "researcher", "research", {})
+    queued = runtime.get_task("task-lookup")
+    assert queued["status"] == "queued"
+    assert queued["result"] == {}
+    assert runtime.get_task("missing-task") is None
+    task = runtime.claim(agent)
+    assert runtime.complete(agent, task["task_id"], task["lease_token"],
+                            {"summary": "complete"}) is True
+    completed = runtime.get_task("task-lookup")
+    assert completed["status"] == "completed"
+    assert completed["result"] == {"summary": "complete"}

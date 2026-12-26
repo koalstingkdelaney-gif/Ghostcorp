@@ -26,6 +26,7 @@ from .customer_feedback import CustomerFeedback, FeedbackError
 from .product_pipeline import ProductPipeline, ProductPipelineError
 from .gumroad import GumroadSales, GumroadError
 from .service_workflow import WebsiteServiceWorkflow, ServiceWorkflowError
+from .ghostmind import GhostMindStore, build_ghostmind_router
 
 settings = load_settings()
 if settings.agency_store_backend.strip().lower() == "supabase":
@@ -106,6 +107,10 @@ async def prevent_world_response_storage(request: Request, call_next):
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
         response.headers["Vary"] = "Cookie"
+    elif request.url.path == "/api/skiv" or request.url.path.startswith("/api/skiv/"):
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Vary"] = "Cookie, X-Federation-Admin"
     return response
 
 
@@ -835,11 +840,22 @@ from fastapi import Request
 
 agent_runtime = AgentRuntime(settings.db_path)
 
+# Private idea capture and governed dispatch into the existing durable agent queue.
+ghostmind_store = GhostMindStore(settings.db_path)
+app.include_router(build_ghostmind_router(
+    ghostmind_store, agent_runtime, federation, store,
+    require_federation_admin, guard_mutation, lambda: settings.paused,
+))
+
 # Private, least-privilege Muse custom connector. Writes are opt-in and bounded.
 from .muse_connector import create_muse_connector_router
 app.include_router(create_muse_connector_router(
     agent_runtime, federation, guard_mutation, store, lambda: settings.paused
 ))
+
+# Owner-only, read-only access to the Skiv (formerly Muse.ai) media library.
+from .skiv_connector import build_skiv_router
+app.include_router(build_skiv_router(require_federation_admin))
 
 
 def require_agent(authorization: str = Header(default="")):

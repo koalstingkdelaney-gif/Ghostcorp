@@ -101,6 +101,10 @@ execute inference; see its [status](docs/ai-intelligence/STATUS.md).
 - `docs/` — architecture, threat model, product requirements, provider setup,
   operations runbook, status
 
+## GHOSTMIND
+
+- [`docs/GHOSTMIND.md`](docs/GHOSTMIND.md): private idea capture, voice-transcript and future neural-event input, intent labeling, and governed dispatch into the existing sandbox task queue. Initial API implementation is on the `feature/ghostmind-thought-engine` branch; it is not deployed and does not decode arbitrary thoughts.
+
 ## Jarvis
 
 - [`docs/JARVIS-MASTER-SPEC.md`](docs/JARVIS-MASTER-SPEC.md): canonical master specification for Jarvis as GhostCorp's model-independent AI operating system, governed agent workforce, memory, tools, security, VR integration, business operations and phased delivery.

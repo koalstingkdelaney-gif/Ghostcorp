@@ -1,3 +1,37 @@
+# Status — 2026-12-21 (GHOSTMIND worker integration refinement)
+
+## GHOSTMIND worker compatibility and lifecycle visibility
+
+- Corrected dispatch to use the existing worker-approved `research_summary` task type and `researcher` role rather than an unsupported custom task type.
+- Added the required `internal` privacy label, bounded output-token setting and constrained planning prompt expected by the existing worker/local-model gateway.
+- Existing worker policy still prohibits tool execution and code execution; the local gateway is loopback-only, has no cloud fallback, and remains disabled by default.
+- Restricted capture classification to `internal`, and added whitespace-only capture rejection.
+- Private idea listing now reports the underlying queue status and completed worker result where available, using a synchronized task lookup.
+- GHOSTMIND's shared SQLite connection now serializes concurrent capture, read, status and dispatch-state operations.
+- Added tests for worker-compatible payload shape, privacy restrictions, blank input rejection and queue-state visibility.
+- **Verification passed on the current backend PR revision:** GitHub Actions run 749 completed successfully, including the test job (Ruff undefined-name checks, pytest, backend container build and persistent-data smoke test), dependency audit and Meshtastic contract checks. Repository integrity run 82 also completed successfully. The exact pytest pass/skip count was not extracted from run 749 logs, so no count is claimed here. An earlier run found a test assertion using a non-exposed queue payload field; the test was corrected to inspect the persisted queue row, and later runs passed.
+- No production deployment or live worker execution is claimed.
+- Neural decoding, always-on microphone capture, BCI drivers, mobile/Quest UI and code-executing sandbox agents remain unimplemented.
+
+---
+
+# Status — 2026-12-21 (GHOSTMIND initial slice)
+
+## GHOSTMIND thought capture and sandbox dispatch
+
+- Added `app/ghostmind.py` with owner-authenticated endpoints under `/api/ghostmind`.
+- Added explicit-consent capture for text, voice transcripts and already-decoded neural-event metadata.
+- Persisted ideas in the existing GhostCorp SQLite database; no separate replacement service or database was introduced.
+- Added lightweight intent classification and dispatch into the existing division-scoped `AgentRuntime` queue.
+- Dispatch payloads carry sandbox-only intent and approval requirements. This flag is not a host/container isolation boundary.
+- Added `tests/test_ghostmind.py` and `docs/GHOSTMIND.md`.
+- Work is isolated in draft PR #92: https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/92
+- **Tests and CI have not yet been verified.** No deployment, model execution, live worker, mobile capture UI, microphone listener, EEG integration, or Quest integration is claimed.
+- Arbitrary thought decoding is not available. Neural events are metadata supplied by a future separately tested BCI adapter; raw EEG is not stored by this API.
+- Next gates: verify CI, add owner-facing web/mobile capture, enforce the existing sandbox in the worker, connect the local-only model gateway with explicit approval, and evaluate EEG hardware/SDKs.
+
+---
+
 # Status — 2026-12-21 (Muse connector update)
 
 ## Muse custom connector bridge
@@ -603,3 +637,17 @@ freshly rerun or independently reverified in this update.
 - Integration status: the new provider contract, order state machine, webhook inbox, and double-entry ledger are not yet wired into the existing Gumroad Ping handler or a live checkout provider. Gumroad remains the existing read-only sale verifier; its raw amount unit is intentionally not converted or summed.
 - Runtime status: no production deployment, live provider credentials, real checkout, automatic fulfillment, refund execution, payout, Cash App transfer, or always-on worker has been verified. CI passing proves the tested code path, not production operation.
 - Next engineering gate: define an explicit product-permalink-to-internal-product mapping and a verified amount/currency contract, then build a reconciliation service with atomic failure handling before connecting the existing Gumroad sale verifier to the new order and ledger records.
+
+
+# Status — 2026-12-22 (Skiv media vault adapter)
+
+## Skiv (formerly Muse.ai) owner-library integration
+
+- Added a separate read-only adapter under `/api/skiv`; the existing `/api/muse` custom-connector bridge is unchanged.
+- Owner-authenticated endpoints expose video metadata, collection summaries, and owned-library search results with timestamps.
+- Skiv credentials are read only from the backend environment variable `SKIV_API_KEY`; no key is accepted from or returned to browser code.
+- No upload, edit, delete, share, visibility change, publishing, or automatic GHOSTMIND ingestion is enabled.
+- Added unit tests for unconfigured state, invalid credentials, metadata minimization, collection summaries, search timestamp parsing, and query validation.
+- **Verification passed:** backend PR workflow run 844 completed with 487 tests passed, 2 skipped, and 1 warning; Ruff checks passed; backend container build and persistent-data smoke test passed; dependency audit and Meshtastic contract passed. Repository integrity run 124 also passed. The verified revision includes read-only video/collection/search access, on-demand transcript viewing, safe video-page links, and no-store headers on private Skiv responses. These checks validate the code revision, not a production deployment or live Skiv account connection.
+- **Not deployed or connected:** `SKIV_API_KEY` has not been configured in a deployment secret manager. The website panel cannot display the user's actual library until the backend is deployed and the key is configured.
+- Next gate: verify CI, configure the key privately, then test read-only access against the owner's own library. A later phase may add owner-selected transcript ingestion with provenance and retention controls.
