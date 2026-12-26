@@ -1,6 +1,6 @@
 # GhostCorp capability expansion catalogue
 
-**Catalogue size: 1,200 planned capabilities (30 departments × 40 capability operations).**
+**Catalogue size: 1,230 planned capabilities (30 departments × 41 capability operations).**
 **Status: PLANNED catalogue only.** A catalogue entry is not an implemented feature. Each item needs code, permissions, tests, audit events, documentation and a verified deployment before its status can change.
 
 ## Capability lifecycle
