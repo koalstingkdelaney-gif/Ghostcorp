@@ -122,8 +122,6 @@ class CapabilityRegistry:
             CREATE INDEX IF NOT EXISTS gc_capabilities_taxonomy_idx
               ON gc_capabilities(department, domain, status);
             CREATE INDEX IF NOT EXISTS gc_capabilities_status_idx ON gc_capabilities(status);
-            CREATE UNIQUE INDEX IF NOT EXISTS gc_capabilities_external_id_idx
-              ON gc_capabilities(external_id) WHERE external_id IS NOT NULL;
             CREATE TABLE IF NOT EXISTS gc_capability_history (
               id TEXT PRIMARY KEY,
               capability_id TEXT NOT NULL REFERENCES gc_capabilities(id),
@@ -138,7 +136,7 @@ class CapabilityRegistry:
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(gc_capabilities)")}
             if "external_id" not in columns:
                 conn.execute("ALTER TABLE gc_capabilities ADD COLUMN external_id TEXT")
-                conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS gc_capabilities_external_id_idx ON gc_capabilities(external_id) WHERE external_id IS NOT NULL")
+            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS gc_capabilities_external_id_idx ON gc_capabilities(external_id) WHERE external_id IS NOT NULL")
 
     @staticmethod
     def _record(row):
