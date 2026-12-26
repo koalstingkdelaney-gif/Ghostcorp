@@ -15,6 +15,8 @@ provider, autonomous operations or revenue. The website and VR application live
 in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site).
 
 - [What is implemented and what is not](docs/ai-intelligence/STATUS.md)
+- [200K capability registry](docs/CAPABILITY-REGISTRY-200K.md)
+- [Capability keywording and retrieval standard](docs/CAPABILITY-KEYWORDING-AND-RETRIEVAL.md)
 - [Contributing and local development](CONTRIBUTING.md)
 - [Security and responsible disclosure](SECURITY.md)
 - [Open-source tools and a realistic revenue path](docs/OPEN-SOURCE-AND-REVENUE.md)
@@ -89,8 +91,7 @@ python3 -m venv .venv
 In another terminal, `curl http://127.0.0.1:8791/health` checks the local
 process; API documentation is at `http://127.0.0.1:8791/docs`. Private owner
 operations remain locked unless configured. See the [owner security guide](docs/OWNER-API-SECURITY.md)
-before enabling them. The AI catalog is manual and does not connect models or
-execute inference; see its [status](docs/ai-intelligence/STATUS.md).
+before enabling them. The model catalog does not connect models or execute inference. The capability registry is a separate owner-only metadata catalogue with keyword search; see its [implementation status](docs/ai-intelligence/STATUS.md).
 
 ## Layout
 
