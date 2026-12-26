@@ -658,8 +658,11 @@ def test_supabase_mode_queue_and_approve_write_gc_agency_touches(monkeypatch):
     assert export["count"] == 1 and export["approved"][0]["sendable_now"] is True
     methods = {m for m, _, _ in fake.calls}
     assert methods <= {"GET", "POST", "PATCH"}
+    # gc_agency_deals is read (GET only) so leads with an open deal are never cold-planned.
     assert {t for _, t, _ in fake.calls} <= {"gc_agency_sequences", "gc_agency_touches",
-                                             "gc_agency_replies", "gc_agency_metrics_daily"}
+                                             "gc_agency_replies", "gc_agency_metrics_daily",
+                                             "gc_agency_deals"}
+    assert {m for m, t, _ in fake.calls if t == "gc_agency_deals"} <= {"GET"}
 
 
 def test_approval_requires_the_configured_postal_address_in_the_footer(monkeypatch):
