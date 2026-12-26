@@ -1383,6 +1383,62 @@ def revenue_digest(response: Response,
     return {**digest, "outbound_contact": "disabled"}
 
 
+# Read-only routes for the owner console (/owner/outreach). Owner-only; they
+# change nothing and send nothing.
+_CONTROL_EVENT_FIELDS = ("action", "actor", "metrics_day", "detail", "created_at")
+
+
+@app.get("/api/outreach/pause-state", dependencies=[Depends(require_federation_admin)])
+def outreach_pause_state(response: Response):
+    """Whether queueing and Gmail payloads are paused by sending health, the
+    flags behind it and the last pause/resume event. Read-only."""
+    response.headers["Cache-Control"] = "no-store"
+    health = revenue_pipeline.pause_state(revenue_store, pipeline_state)
+    last = health.get("last_event") or None
+    if last:
+        last = {k: last.get(k) for k in _CONTROL_EVENT_FIELDS}
+    return {"paused": health["paused"], "health_flags": health["health_flags"],
+            "latest_metrics_day": health["latest_metrics_day"], "last_event": last,
+            "outbound_contact": "disabled"}
+
+
+@app.get("/api/deals", dependencies=[Depends(require_federation_admin)])
+def owner_list_deals(response: Response, limit: int = Query(default=200, ge=1, le=500),
+               include_closed: bool = True):
+    """Deals newest first, each with the stages it may move to next under the
+    stage machine and the lead's name. Read-only."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        rows = revenue_store.list_deals()
+    except RevenueStoreError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if not include_closed:
+        rows = [d for d in rows if d.get("stage") not in deal_pipeline.TERMINAL_STAGES]
+    rows = sorted(rows, key=lambda d: int(d.get("id") or 0), reverse=True)[:limit]
+    names = {int(ld["id"]): ld.get("name") or "" for ld in store.leads(5000) if ld.get("id")}
+    deals = []
+    for d in rows:
+        stage = d.get("stage") or "new"
+        try:
+            allowed = list(deal_pipeline.allowed_transitions(stage))
+        except deal_pipeline.DealError:
+            allowed = []
+        deals.append({
+            "id": int(d["id"]), "lead_id": int(d["lead_id"]),
+            "lead_name": names.get(int(d["lead_id"]), ""),
+            "stage": stage, "package": d.get("package") or "",
+            "upfront_usd": int(d.get("upfront_usd") or 0),
+            "monthly_usd": int(d.get("monthly_usd") or 0),
+            "booked_at": d.get("booked_at"), "won_at": d.get("won_at"),
+            "lost_reason": d.get("lost_reason") or "",
+            "created_at": d.get("created_at"), "updated_at": d.get("updated_at"),
+            "allowed_next": allowed,
+            "invoice_draft_allowed": stage == "won",
+        })
+    return {"deals": deals, "count": len(deals), "stages": list(deal_pipeline.STAGES),
+            "outbound_contact": "disabled"}
+
+
 _OWNER_STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 _OWNER_STATIC_FILES = {
     "outreach-approvals.js": "application/javascript; charset=utf-8",

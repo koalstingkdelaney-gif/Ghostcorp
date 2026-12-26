@@ -16,6 +16,8 @@ draft → daily health check.
 | Env config (`REVENUE_STORE_BACKEND`, sender, booking URL, daily cap) | IMPLEMENTED · TESTED · NOT DEPLOYED |
 | Drafts stored as `gc_agency_touches` rows via `revenue_store` (SQLite or Supabase) | IMPLEMENTED · TESTED (SQLite; Supabase via an in-memory fake PostgREST) · NOT DEPLOYED |
 | Owner review page `/owner/outreach` (approve / reject) | IMPLEMENTED · TESTED · NOT DEPLOYED |
+| Owner console at `/owner/outreach`: Today, Approvals, Approved (Gmail payload + record sent), Inbound, Deals, Replies tabs (steps 2–9 below without curl, except the rollup with events you supply) | IMPLEMENTED · TESTED via TestClient (`tests/test_owner_console.py`, 10 tests) · JS syntax-checked with `node --check` · NOT browser-tested · NOT DEPLOYED |
+| Read routes for the console: `GET /api/outreach/pause-state`, `GET /api/deals` | IMPLEMENTED · TESTED via TestClient · NOT DEPLOYED |
 | Gmail draft payload (`users.drafts.create` body; route creates nothing) | IMPLEMENTED · TESTED · NOT DEPLOYED |
 | Record a touch as sent (`mark-sent`) | IMPLEMENTED · TESTED · NOT DEPLOYED |
 | Reply ingest (triage, record reply, stop sequence, suppress stop/bounce, booking reply drafts, idempotent) | IMPLEMENTED · TESTED · NOT DEPLOYED |
@@ -33,6 +35,19 @@ Tests: `tests/test_revenue_pipeline_api.py` (20 end-to-end route tests),
 fail-closed checks, fresh-host end-to-end routes, migration text),
 plus the existing `tests/test_approval_api.py` and `tests/test_revenue_workflow_api.py`,
 now wired to the store-backed queue.
+
+## 0. Or use the owner console
+
+Steps 2 to 9 (all but the rollup with events you supply) can be done at `$API/owner/outreach` instead of
+curl: sign in with GitHub (owner session) or paste the admin token, then use the
+tabs. **Today**: pause state, flags, Resume (needs a typed reason), weekly
+digest, daily rollup. **Approvals**: steps 2–3 ("Plan today's drafts" queues with the configured sender and cap). **Approved**: steps 4–5 (enter your
+Gmail address once; "Build Gmail draft payload" creates nothing in Gmail; "Record
+as sent" needs the Gmail message id and thread id). **Inbound**: reply drafts and
+promotion for site requests. **Deals**: steps 7–8 (only the allowed next stages
+are offered). **Replies**: step 6 (paste the JSON array). The console is
+TESTED via TestClient only, not in a real browser, and NOT DEPLOYED; the curl
+steps remain the reference. See `docs/OUTREACH-APPROVALS.md`.
 
 ## 1. Set environment variables (deployment only, never Git)
 
@@ -221,9 +236,11 @@ for that state; unset the flag first; run before rolling back `20261226000000`).
 
 ## Known gaps
 
-- Rollup events are supplied by you; they are not yet derived from the stored
-  touches, replies and deals.
-- The review page covers approve/reject only; the other steps are API calls.
+- `POST /api/revenue/rollup` takes events you supply; `POST /api/revenue/rollup/auto`
+  (and the console's "Run rollup") derives them from stored rows.
+- The owner console is not browser-tested; the manual `POST /api/revenue/rollup`
+  with your own events, and queueing with a per-request `sender`, cap or
+  suppression list, are still API calls.
 - No Gmail reader or draft creator is included or connected.
 - Supabase pipeline state needs migration `20261226200000` applied live
   (written and tested locally, NOT applied); until then the default SQLite

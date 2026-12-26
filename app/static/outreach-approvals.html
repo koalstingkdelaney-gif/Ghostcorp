@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Outreach approvals — GhostCorp owner</title>
+  <title>Owner console — GhostCorp revenue pipeline</title>
   <link rel="stylesheet" href="/owner/static/outreach-approvals.css">
 </head>
 <body>
-  <a class="skip" href="#queue">Skip to the queue</a>
+  <a class="skip" href="#console">Skip to the console</a>
   <header>
-    <h1>Outreach approvals</h1>
-    <p class="banner" role="note"><strong>Approving does not send. Sending is a separate step you run.</strong></p>
+    <h1>Owner console</h1>
+    <p class="banner" role="note"><strong>Approving does not send. Sending is a separate step you run.</strong>
+      Nothing on this page sends email, creates Gmail drafts, charges money or contacts anyone.</p>
   </header>
 
   <main>
@@ -24,19 +25,111 @@
         <label for="approver">Your name (recorded as admin-token:&lt;name&gt; when you use the token)</label>
         <input id="approver" name="approver" type="text" maxlength="120" autocomplete="name" required>
         <div class="row">
-          <button type="submit">Load pending drafts</button>
+          <button type="submit">Load the console</button>
           <button type="button" id="forget-token" class="secondary">Forget token</button>
         </div>
         <p class="hint">The token stays in this browser tab only (session storage) and is cleared when the tab closes.</p>
       </form>
     </section>
 
-    <p id="status" role="status" aria-live="polite"></p>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
 
-    <section aria-labelledby="queue-heading" id="queue">
-      <h2 id="queue-heading">Pending drafts <span id="pending-count"></span></h2>
-      <ol id="drafts" class="drafts"></ol>
-    </section>
+    <div id="console">
+      <div class="tabs" role="tablist" aria-label="Console sections">
+        <button type="button" role="tab" id="tab-today" aria-controls="panel-today" aria-selected="true">Today</button>
+        <button type="button" role="tab" id="tab-approvals" aria-controls="panel-approvals" aria-selected="false" tabindex="-1">Approvals</button>
+        <button type="button" role="tab" id="tab-approved" aria-controls="panel-approved" aria-selected="false" tabindex="-1">Approved</button>
+        <button type="button" role="tab" id="tab-inbound" aria-controls="panel-inbound" aria-selected="false" tabindex="-1">Inbound</button>
+        <button type="button" role="tab" id="tab-deals" aria-controls="panel-deals" aria-selected="false" tabindex="-1">Deals</button>
+        <button type="button" role="tab" id="tab-replies" aria-controls="panel-replies" aria-selected="false" tabindex="-1">Replies</button>
+      </div>
+
+      <section role="tabpanel" id="panel-today" aria-labelledby="tab-today" tabindex="0">
+        <h2>Today</h2>
+        <div class="row"><button type="button" id="today-refresh" class="secondary">Refresh</button></div>
+        <h3>Sending health</h3>
+        <p id="pause-summary" class="pause-summary"></p>
+        <ul id="health-flags" class="flag-list"></ul>
+        <p id="pause-last" class="hint"></p>
+        <form id="resume-form" class="panel" autocomplete="off" hidden>
+          <h3>Resume queueing</h3>
+          <p class="hint">Resuming clears the sending-health pause. Review the flags above first. It sends nothing.</p>
+          <label for="resume-reason">Reason for resuming (required)</label>
+          <input id="resume-reason" type="text" maxlength="500" required>
+          <div class="row"><button type="submit">Resume</button></div>
+        </form>
+        <h3>Weekly digest</h3>
+        <dl id="digest-numbers" class="numbers"></dl>
+        <p id="digest-action" class="hint"></p>
+        <details>
+          <summary>Digest text</summary>
+          <pre id="digest-text"></pre>
+        </details>
+        <form id="rollup-form" class="panel" autocomplete="off">
+          <h3>Daily rollup from stored rows</h3>
+          <p class="hint">Counts one local day's touches, replies and deals into the daily metrics row and checks sending health. A bad day pauses queueing. Sends nothing.</p>
+          <label for="rollup-day">Day (YYYY-MM-DD, empty for yesterday)</label>
+          <input id="rollup-day" type="text" inputmode="numeric" maxlength="10" pattern="\d{4}-\d{2}-\d{2}">
+          <div class="row"><button type="submit" class="secondary">Run rollup</button></div>
+          <p id="rollup-result" class="hint" role="status"></p>
+        </form>
+        <h3>Funnel</h3>
+        <ul id="funnel" class="funnel"></ul>
+      </section>
+
+      <section role="tabpanel" id="panel-approvals" aria-labelledby="tab-approvals" tabindex="0" hidden>
+        <h2 id="queue-heading">Pending drafts <span id="pending-count"></span></h2>
+        <div class="row">
+          <button type="button" id="queue-refresh" class="secondary">Refresh</button>
+          <button type="button" id="queue-plan" class="secondary">Plan today's drafts (sends nothing)</button>
+        </div>
+        <p class="hint">Planning stores today's due touches as drafts for your review, up to the daily cap. It is refused while sending health is paused.</p>
+        <ol id="drafts" class="drafts" aria-labelledby="queue-heading"></ol>
+      </section>
+
+      <section role="tabpanel" id="panel-approved" aria-labelledby="tab-approved" tabindex="0" hidden>
+        <h2 id="approved-heading">Approved, not yet recorded as sent <span id="approved-count"></span></h2>
+        <p class="hint">"Build Gmail draft payload" only builds JSON for Gmail's drafts.create. It does not create anything in Gmail and sends nothing. After you send the mail from Gmail yourself, record it here with its Gmail message id and thread id.</p>
+        <label for="from-addr">Your Gmail address (the From line of the payload)</label>
+        <input id="from-addr" type="email" maxlength="320" autocomplete="email" spellcheck="false">
+        <div class="row"><button type="button" id="approved-refresh" class="secondary">Refresh</button></div>
+        <ol id="approved" class="drafts" aria-labelledby="approved-heading"></ol>
+      </section>
+
+      <section role="tabpanel" id="panel-inbound" aria-labelledby="tab-inbound" tabindex="0" hidden>
+        <h2 id="inbound-heading">Inbound audit requests <span id="inbound-count"></span></h2>
+        <p class="hint">Requests people sent through the site. "Draft reply" builds a reply draft for you to review and send yourself; "Promote" opens a deal. Neither sends anything.</p>
+        <div class="row"><button type="button" id="inbound-refresh" class="secondary">Refresh</button></div>
+        <ol id="inbound" class="drafts" aria-labelledby="inbound-heading"></ol>
+      </section>
+
+      <section role="tabpanel" id="panel-deals" aria-labelledby="tab-deals" tabindex="0" hidden>
+        <h2 id="deals-heading">Deals <span id="deals-count"></span></h2>
+        <p class="hint">Stages move one step at a time, or to Lost with a reason. Invoice drafts are for won deals, from the rate card; no checkout is created and nothing is charged.</p>
+        <div class="row">
+          <button type="button" id="deals-refresh" class="secondary">Refresh</button>
+          <label class="inline" for="deals-open-only"><input id="deals-open-only" type="checkbox"> Open deals only</label>
+        </div>
+        <ul id="deal-funnel" class="funnel"></ul>
+        <ol id="deals" class="drafts" aria-labelledby="deals-heading"></ol>
+      </section>
+
+      <section role="tabpanel" id="panel-replies" aria-labelledby="tab-replies" tabindex="0" hidden>
+        <h2>Ingest replies</h2>
+        <p class="hint">Paste a JSON array of Gmail messages you fetched read-only (messages.get "full" shape, or {id, threadId, sender, subject, plaintextBody, date, labelIds}). Each matched reply is recorded, stop and bounce addresses are suppressed, and interested or question replies come back as booking reply drafts for you to edit and send yourself. Re-posting the same messages changes nothing.</p>
+        <form id="replies-form" autocomplete="off">
+          <label for="owner-address">Your Gmail address (your own mail is skipped)</label>
+          <input id="owner-address" type="email" maxlength="320" autocomplete="email" spellcheck="false">
+          <label for="replies-json">Gmail messages (JSON array, up to 500)</label>
+          <textarea id="replies-json" rows="10" spellcheck="false" required></textarea>
+          <div class="row"><button type="submit">Ingest replies</button></div>
+        </form>
+        <dl id="replies-counts" class="numbers"></dl>
+        <ul id="replies-warnings" class="flag-list"></ul>
+        <h3 id="booking-heading">Booking reply drafts</h3>
+        <ol id="booking-drafts" class="drafts" aria-labelledby="booking-heading"></ol>
+      </section>
+    </div>
   </main>
   <script src="/owner/static/outreach-approvals.js"></script>
 </body>
