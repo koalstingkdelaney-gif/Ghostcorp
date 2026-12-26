@@ -135,6 +135,10 @@ class CapabilityRegistry:
               created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
             );
             """)
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(gc_capabilities)")}
+            if "external_id" not in columns:
+                conn.execute("ALTER TABLE gc_capabilities ADD COLUMN external_id TEXT")
+                conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS gc_capabilities_external_id_idx ON gc_capabilities(external_id) WHERE external_id IS NOT NULL")
 
     @staticmethod
     def _record(row):
