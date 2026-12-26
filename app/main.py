@@ -551,6 +551,15 @@ def create_website_audit_request(payload: WebsiteServiceRequestIn, request: Requ
 from .sales_assistant import build_sales_assistant_router
 app.include_router(build_sales_assistant_router(lambda: service_workflow, require_federation_admin))
 
+# Inbound (opted-in) audit requests: speed-to-lead drafts and deals; sends nothing.
+from .inbound_pipeline import InboundLedger, build_inbound_router
+inbound_ledger = InboundLedger(settings.db_path)
+app.include_router(build_inbound_router(
+    get_workflow=lambda: service_workflow, get_agency_store=lambda: store,
+    get_revenue_store=lambda: revenue_store, get_ledger=lambda: inbound_ledger,
+    get_settings=lambda: settings, owner_gate=require_federation_admin,
+    guard_mutation=lambda: guard_mutation()))
+
 
 @app.get("/api/service/requests",
          dependencies=[Depends(require_federation_admin)])

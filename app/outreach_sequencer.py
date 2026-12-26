@@ -67,6 +67,10 @@ _SUPPRESS_KINDS = {"bounce", "opt_out"}
 
 OPT_OUT_LINE = "Reply \"stop\" and we won't email you again."
 
+# Leads that came to us (e.g. the public website-audit form) are handled by
+# app.inbound_pipeline and are never planned for a cold sequence.
+INBOUND_LEAD_SOURCES = frozenset({"inbound_audit_request"})
+
 ROLE_LOCAL_PARTS = frozenset({
     "info", "office", "admin", "contact", "hello", "sales", "support", "team",
     "frontdesk", "reception", "service", "help", "inquiries", "enquiries",
@@ -587,6 +591,8 @@ def plan_due_touches(leads, touches, replies, suppressions, now, daily_cap: int 
 
     candidates = []
     for lead in leads:
+        if (lead.get("source") or "").strip() in INBOUND_LEAD_SOURCES:
+            continue  # warm inbound lead: never cold-sequenced
         state = sequence_state(lead, touches, replies, sup, bounces)
         if state["stopped"] or state["in_flight"]:
             continue

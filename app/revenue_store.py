@@ -267,6 +267,7 @@ class RevenueStore(Protocol):
     def sequence(self, sequence_id: int) -> dict | None: ...
     def deal(self, deal_id: int) -> dict | None: ...
     def open_deal_for_lead(self, lead_id: int) -> dict | None: ...
+    def open_deal_lead_ids(self) -> set[int]: ...
     def invoices_for_deal(self, deal_id: int) -> list[dict]: ...
     def latest_metrics_day(self) -> dict | None: ...
 
@@ -717,6 +718,12 @@ class SqliteRevenueStore:
             " ORDER BY id DESC LIMIT 1", (_id(lead_id, "lead_id"),))
         return dict(row) if row else None
 
+    def open_deal_lead_ids(self) -> set[int]:
+        """Leads with a deal that is neither won nor lost (never cold-planned)."""
+        rows = self._read("SELECT DISTINCT lead_id FROM gc_agency_deals"
+                          " WHERE stage NOT IN ('won','lost')")
+        return {int(row["lead_id"]) for row in rows}
+
     def set_deal_stage(self, deal_id: int, stage: str, lost_reason: str = "") -> dict:
         did = _id(deal_id, "deal_id")
         stg = _stage(stage)
@@ -1143,6 +1150,11 @@ class SupabaseRevenueStore(SupabaseCoreStore):
             "select": "*", "lead_id": "eq." + str(_id(lead_id, "lead_id")),
             "stage": "not." + _in(("won", "lost")), "order": "id.desc", "limit": "1"})
         return rows[0] if rows else None
+
+    def open_deal_lead_ids(self) -> set[int]:
+        rows = self._select_all("gc_agency_deals", {
+            "select": "lead_id", "stage": "not." + _in(("won", "lost")), "order": "id.asc"})
+        return {int(r["lead_id"]) for r in rows}
 
     def set_deal_stage(self, deal_id: int, stage: str, lost_reason: str = "") -> dict:
         did = _id(deal_id, "deal_id")

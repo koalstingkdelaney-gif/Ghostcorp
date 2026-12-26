@@ -527,7 +527,13 @@ class StoreApprovalQueue:
         return self.revenue_store.replies_for_planner()
 
     def blocked_lead_ids(self) -> set[int]:
-        return self.revenue_store.blocked_lead_ids()
+        """Leads the cold planner must skip: stopped/completed sequences, plus
+        leads with an open deal (e.g. promoted inbound requests)."""
+        blocked = set(self.revenue_store.blocked_lead_ids())
+        open_deals = getattr(self.revenue_store, "open_deal_lead_ids", None)
+        if open_deals is not None:
+            blocked |= set(open_deals())
+        return blocked
 
     def sent_index(self, leads: Iterable[dict]) -> dict:
         """Sent index for gmail_bridge: only touches recorded as SENT, plus the
