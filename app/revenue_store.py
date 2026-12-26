@@ -29,7 +29,7 @@ import json
 import re
 import sqlite3
 import threading
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, runtime_checkable
 
@@ -234,6 +234,63 @@ def _planner_reply(reply: Mapping[str, Any]) -> dict:
     if sender and kind != "bounce":
         out["email"] = sender
     return out
+
+
+
+# --------------------------------------------------------------------------
+# Date-ranged reads for reporting (shared, pure)
+# --------------------------------------------------------------------------
+
+def _parse_utc(value: Any) -> datetime | None:
+    """Parse a stored timestamp into an aware UTC datetime (naive = UTC).
+    Returns None for empty or unparseable values instead of raising, so one
+    odd row cannot stop a report."""
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and value.strip():
+        try:
+            parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    else:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _window(start: Any, end: Any) -> tuple[datetime, datetime]:
+    lo, hi = _parse_utc(start), _parse_utc(end)
+    if lo is None or hi is None:
+        raise RevenueStoreError("start and end must be datetimes or ISO timestamps")
+    if hi <= lo:
+        raise RevenueStoreError("end must be after start")
+    return lo, hi
+
+
+def _within(value: Any, lo: datetime, hi: datetime) -> bool:
+    when = _parse_utc(value)
+    return when is not None and lo <= when < hi
+
+
+def _coarse_bounds(lo: datetime, hi: datetime) -> tuple[str, str]:
+    """Day-prefix bounds one day wider than the window. Stored timestamps
+    start with an ISO date whatever their suffix (Z, +00:00, microseconds),
+    so a lexicographic prefilter on these is safe; the exact half-open
+    window is applied in Python afterwards."""
+    return ((lo - timedelta(days=1)).date().isoformat(),
+            (hi + timedelta(days=2)).date().isoformat())
+
+
+def _first_last_day(first_day: Any, last_day: Any) -> tuple[str, str]:
+    first, last = _day(first_day), _day(last_day)
+    if last < first:
+        raise RevenueStoreError("last_day must not be before first_day")
+    return first, last
+
+
+def _utc_z(value: datetime) -> str:
+    return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 # --------------------------------------------------------------------------
@@ -815,6 +872,42 @@ class SqliteRevenueStore:
         return [{"stage": r["stage"], "stage_order": int(r["stage_order"]),
                  "deal_count": int(r["deal_count"])} for r in rows]
 
+    # -- reporting reads (date-ranged, read-only) ---------------------------
+
+    def sent_touches_between(self, start: Any, end: Any) -> list[dict]:
+        """Touches with status 'sent' whose sent_at is in [start, end), with
+        the sequence's lead_id. Read-only."""
+        lo, hi = _window(start, end)
+        a, b = _coarse_bounds(lo, hi)
+        rows = self._read(
+            "SELECT t.id, t.sequence_id, t.touch_number, t.status, t.sent_at, s.lead_id"
+            " FROM gc_agency_touches t JOIN gc_agency_sequences s ON s.id = t.sequence_id"
+            " WHERE t.status='sent' AND t.sent_at >= ? AND t.sent_at < ? ORDER BY t.id", (a, b))
+        return [dict(r) for r in rows if _within(r["sent_at"], lo, hi)]
+
+    def replies_received_between(self, start: Any, end: Any) -> list[dict]:
+        """Replies whose received_at is in [start, end). Read-only; returns
+        no snippet or subject, only what a report needs."""
+        lo, hi = _window(start, end)
+        a, b = _coarse_bounds(lo, hi)
+        rows = self._read(
+            "SELECT id, lead_id, received_at, label FROM gc_agency_replies"
+            " WHERE received_at >= ? AND received_at < ? ORDER BY id", (a, b))
+        return [dict(r) for r in rows if _within(r["received_at"], lo, hi)]
+
+    def list_deals(self, limit: int = 50000) -> list[dict]:
+        """Every deal (oldest first), capped. Read-only."""
+        cap = max(1, min(int(limit), 50000))
+        return [dict(r) for r in self._read("SELECT * FROM gc_agency_deals ORDER BY id LIMIT ?",
+                                            (cap,))]
+
+    def metrics_days_between(self, first_day: Any, last_day: Any) -> list[dict]:
+        """Stored daily metrics rows with first_day <= day <= last_day."""
+        first, last = _first_last_day(first_day, last_day)
+        rows = self._read("SELECT * FROM gc_agency_metrics_daily WHERE day >= ? AND day <= ?"
+                          " ORDER BY day", (first, last))
+        return [dict(r) for r in rows]
+
 
 # --------------------------------------------------------------------------
 # Supabase (PostgREST)
@@ -1251,3 +1344,42 @@ class SupabaseRevenueStore(SupabaseCoreStore):
                                               "order": "stage_order.asc"})
         return [{"stage": r["stage"], "stage_order": int(r["stage_order"]),
                  "deal_count": int(r["deal_count"])} for r in rows]
+
+    # -- reporting reads (date-ranged, read-only) ---------------------------
+    # The lower bound is filtered by PostgREST (gte on a timestamptz); the
+    # upper bound and the exact half-open window are applied in Python, which
+    # keeps the query syntax to single-column filters.
+
+    def sent_touches_between(self, start: Any, end: Any) -> list[dict]:
+        lo, hi = _window(start, end)
+        touches = self._select_all("gc_agency_touches", {
+            "select": "id,sequence_id,touch_number,status,sent_at", "status": "eq.sent",
+            "sent_at": "gte." + _utc_z(lo), "order": "id.asc"})
+        touches = [t for t in touches if _within(t.get("sent_at"), lo, hi)]
+        if not touches:
+            return []
+        seq_ids = sorted({int(t["sequence_id"]) for t in touches})
+        leads: dict[int, int] = {}
+        for i in range(0, len(seq_ids), 200):
+            chunk = [str(x) for x in seq_ids[i:i + 200]]
+            for row in self._get("gc_agency_sequences", {
+                    "select": "id,lead_id", "id": _in(chunk), "limit": str(len(chunk))}):
+                leads[int(row["id"])] = int(row["lead_id"])
+        return [{**t, "lead_id": leads.get(int(t["sequence_id"]))} for t in touches]
+
+    def replies_received_between(self, start: Any, end: Any) -> list[dict]:
+        lo, hi = _window(start, end)
+        rows = self._select_all("gc_agency_replies", {
+            "select": "id,lead_id,received_at,label",
+            "received_at": "gte." + _utc_z(lo), "order": "id.asc"})
+        return [r for r in rows if _within(r.get("received_at"), lo, hi)]
+
+    def list_deals(self, limit: int = 50000) -> list[dict]:
+        cap = max(1, min(int(limit), 50000))
+        return self._select_all("gc_agency_deals", {"select": "*", "order": "id.asc"})[:cap]
+
+    def metrics_days_between(self, first_day: Any, last_day: Any) -> list[dict]:
+        first, last = _first_last_day(first_day, last_day)
+        rows = self._select_all("gc_agency_metrics_daily", {
+            "select": "*", "day": "gte." + first, "order": "day.asc"})
+        return [r for r in rows if first <= str(r.get("day", ""))[:10] <= last]
