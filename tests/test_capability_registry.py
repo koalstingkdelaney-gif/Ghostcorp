@@ -155,3 +155,20 @@ def test_search_does_not_promote_or_authorize_capability(tmp_path):
 def test_normalization_is_unicode_and_case_stable():
     assert normalize_term("  OAuth   2.0 ") == "oauth 2.0"
     assert normalize_term("Ｃ＋＋") == "c++"
+
+
+def test_seed_import_parser_preserves_source_id_and_planned_state():
+    from scripts.import_capability_catalogue import parse_catalogue
+    source = """## Executive strategy (executive-strategy)
+
+Scope: goals, decisions, scenarios and governance.
+
+- [ ] `GC-EXECUTIVE_STRATEGY-001` — discover: find and inventory for goals, decisions, scenarios and governance. **PLANNED**
+"""
+    records = list(parse_catalogue(source))
+    assert len(records) == 1
+    item = records[0]
+    assert item.external_id == "GC-EXECUTIVE_STRATEGY-001"
+    assert item.name == "Discover Executive Strategy"
+    assert item.evidence[0]["declared_status"] == "PLANNED"
+    assert item.permissions == ["read_only"]
