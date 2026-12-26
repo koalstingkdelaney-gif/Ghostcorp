@@ -809,7 +809,7 @@ class OutreachPlanIn(BaseModel):
     known_bounces: list[str] = Field(default_factory=list, max_length=20000)
     # Omit to use GHOSTCORP_OUTREACH_DAILY_CAP; never above the configured cap.
     daily_cap: int | None = Field(default=None, ge=1, le=200)
-    now: str | None = None
+    now: str | None = Field(default=None, max_length=40)
 
 
 class ReplyTriageIn(BaseModel):
@@ -844,6 +844,15 @@ def _resolve_sender(payload: "OutreachPlanIn") -> dict:
     return configured
 
 
+def _planning_day(now: str | None):
+    """The business-local (America/Indiana/Indianapolis) date to plan for:
+    today when ``now`` is omitted. A malformed ``now`` is a 422, not a 500."""
+    try:
+        return outreach_sequencer.local_today(now or None)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(422, "now must be an ISO date (YYYY-MM-DD) or ISO datetime") from exc
+
+
 def _effective_cap(requested: int | None) -> int:
     cap = settings.outreach_daily_cap
     return cap if requested is None else min(int(requested), cap)
@@ -856,8 +865,8 @@ def outreach_plan(payload: OutreachPlanIn):
     A preview: nothing is sent and nothing is stored. The revenue store's
     touch and reply history is added to whatever the caller passes.
     """
-    from datetime import datetime, timezone
     sender = _resolve_sender(payload)
+    today = _planning_day(payload.now)
     blocked = approval_queue.blocked_lead_ids()
     leads = [ld for ld in store.leads(5000) if ld.get("id") not in blocked]
     suppressions = outreach_sequencer.suppressions_from_store(store, leads)
@@ -866,9 +875,9 @@ def outreach_plan(payload: OutreachPlanIn):
         drafts = outreach_sequencer.plan_due_touches(
             leads, list(payload.touches) + approval_queue.touch_history(),
             list(payload.replies) + approval_queue.replies_for_planner(), suppressions,
-            payload.now or datetime.now(timezone.utc),
-            _effective_cap(payload.daily_cap), sender=sender,
-            known_bounces=payload.known_bounces)
+            today, _effective_cap(payload.daily_cap), sender=sender,
+            known_bounces=payload.known_bounces,
+            holidays=outreach_sequencer.planning_holidays(today))
     except outreach_sequencer.ComplianceError as exc:
         raise HTTPException(422, str(exc)) from exc
     store.log("federation_admin", "outreach_planned", f"drafts={len(drafts)}")
@@ -887,7 +896,8 @@ def triage_reply(payload: ReplyTriageIn):
         guard_mutation()
         if not payload.lead_email:
             raise HTTPException(422, "lead_email is required when apply is true")
-        applied = reply_triage.apply_triage(store, payload.lead_email, result)
+        applied = reply_triage.apply_triage(store, payload.lead_email, result,
+                                            today=outreach_sequencer.local_today())
         # Also record the reply in the revenue store when the lead is known:
         # that stops the lead's active sequence, so the planner stops too.
         lead = store.lead_by_email(payload.lead_email)
@@ -956,17 +966,13 @@ def outreach_queue_plan(payload: OutreachPlanIn, response: Response):
     sequence. Refused with 423 while sending health says pause. Nothing is sent.
     """
     guard_mutation()
-    from datetime import datetime, timezone
     response.headers["Cache-Control"] = "no-store"
+    day = _planning_day(payload.now)
     health = revenue_pipeline.pause_state(revenue_store, pipeline_state)
     if health["paused"]:
         raise _paused_error(health)
     sender = _resolve_sender(payload)
-    now = payload.now or datetime.now(timezone.utc)
-    try:
-        today = outreach_sequencer._as_date(now).isoformat()
-    except (TypeError, ValueError) as exc:
-        raise HTTPException(422, "now must be an ISO date or datetime") from exc
+    today = day.isoformat()
     cap = _effective_cap(payload.daily_cap)
     already = pipeline_state.queued_on(today)
     remaining = max(0, cap - already)
@@ -978,8 +984,9 @@ def outreach_queue_plan(payload: OutreachPlanIn, response: Response):
         drafts = outreach_sequencer.plan_due_touches(
             leads, list(payload.touches) + approval_queue.touch_history(),
             list(payload.replies) + approval_queue.replies_for_planner(),
-            suppressions, now, remaining, sender=sender,
-            known_bounces=payload.known_bounces) if remaining else []
+            suppressions, day, remaining, sender=sender,
+            known_bounces=payload.known_bounces,
+            holidays=outreach_sequencer.planning_holidays(day)) if remaining else []
         result = approval_queue.enqueue_drafts(drafts)
     except (outreach_sequencer.ComplianceError, DraftInvalid) as exc:
         raise HTTPException(422, str(exc)) from exc
@@ -1174,7 +1181,8 @@ def replies_ingest(payload: RepliesIngestIn, response: Response):
     try:
         result = revenue_pipeline.ingest_replies(
             payload.messages, owner_address=payload.owner_address, queue=approval_queue,
-            agency_store=store, booking_url=settings.booking_url, sender_name=sender_name)
+            agency_store=store, booking_url=settings.booking_url, sender_name=sender_name,
+            today=outreach_sequencer.local_today())
     except (RevenueStoreError, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
     store.log("federation_admin", "replies_ingested",

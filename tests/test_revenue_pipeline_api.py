@@ -688,3 +688,20 @@ def test_approval_requires_the_configured_postal_address_in_the_footer(monkeypat
     r = client.post(f"/api/outreach/approved/{d['id']}/gmail-draft-payload", headers=H,
                     json={"from_addr": OWNER_GMAIL})
     assert r.status_code == 409 and "postal address" in r.json()["detail"]
+
+
+def test_planning_day_is_indiana_local_holiday_aware_and_validated(monkeypatch):
+    client = _wire(monkeypatch)
+    _lead("owner@acmehvac.com")
+    for route in ("/api/outreach/plan", "/api/outreach/queue"):
+        r = client.post(route, headers=H, json={"now": "next tuesday"})
+        assert r.status_code == 422 and "ISO" in r.json()["detail"], route
+        r = client.post(route, headers=H, json={"now": "2026-02-30"})
+        assert r.status_code == 422, route
+    # New Year's Day (observed federal holiday): nothing is planned.
+    assert _queue(client, now="2027-01-01T15:00:00+00:00")["enqueued"] == []
+    # 03:00 UTC on Tuesday the 29th is still Monday the 28th in Indiana.
+    queued = _queue(client, now="2026-12-29T03:00:00Z")
+    [touch_id] = queued["enqueued"]
+    assert main.approval_queue.get(touch_id)["planned_for"] == "2026-12-28"
+    assert main.pipeline_state.queued_on("2026-12-28") == 1

@@ -407,3 +407,42 @@ def test_footer_must_be_the_last_block_of_the_body():
     trailing = dict(draft, body=draft["body"] + "\n\nP.S. call me")
     with pytest.raises(seq.ApprovalError):
         seq.record_approval(trailing, "Owner")
+
+
+# -- business-local "today" and US federal holidays -------------------------
+
+def test_local_today_uses_indiana_time():
+    assert seq.local_today("2026-12-29T03:00:00Z") == date(2026, 12, 28)       # 10pm Monday in Indiana
+    assert seq.local_today("2026-12-29T03:00:00+00:00") == date(2026, 12, 28)
+    assert seq.local_today("2026-12-28T23:30:00-05:00") == date(2026, 12, 28)
+    assert seq.local_today("2026-12-28") == date(2026, 12, 28)
+    assert seq.local_today("2026-12-28T23:30:00") == date(2026, 12, 28)       # naive = local
+    from datetime import datetime as _dt, timezone as _tz
+    assert seq.local_today(_dt(2026, 7, 1, 2, 0, tzinfo=_tz.utc)) == date(2026, 6, 30)  # EDT
+    for bad in ("tomorrow", "2026-13-01", "2026-12-28garbage", "", 12):
+        with pytest.raises((ValueError, TypeError)):
+            seq.local_today(bad)
+
+
+def test_us_federal_holidays_observed_rules():
+    h2026 = seq.us_federal_holidays(2026)
+    assert date(2026, 7, 3) in h2026 and date(2026, 7, 4) not in h2026   # Sat -> Fri
+    assert date(2026, 11, 26) in h2026 and date(2026, 1, 19) in h2026     # Thanksgiving, MLK
+    assert len(h2026) == 11
+    assert date(2021, 12, 31) in seq.us_federal_holidays(2021)            # New Year 2022 is a Saturday
+    assert date(2022, 1, 1) not in seq.us_federal_holidays(2022)
+    assert date(2027, 12, 24) in seq.us_federal_holidays(2027)            # Christmas 2027 is a Saturday
+    assert date(2027, 5, 31) in seq.us_federal_holidays(2027)             # last Monday in May
+    assert seq.planning_holidays(date(2026, 12, 28)) >= {date(2027, 1, 1), date(2026, 12, 25)}
+
+
+def test_planner_skips_holidays_and_counts_them_out_of_the_gap():
+    sender = {"business_name": "Ghost Corp", "postal_address": "742 Evergreen Terrace, Springfield, IN 47001"}
+    leads = [{"id": 1, "email": "a@one.com", "name": "Acme"}]
+    hol = seq.planning_holidays(date(2026, 12, 28))
+    assert seq.plan_due_touches(leads, [], [], {}, "2027-01-01", 25, sender=sender, holidays=hol) == []
+    sent = [{"lead_id": 1, "touch_number": 1, "status": "sent", "sent_at": "2026-12-29T15:00:00+00:00"}]
+    # Tue 29 + 3 business days, skipping Fri 1 Jan (holiday) -> Mon 4 Jan.
+    assert seq.plan_due_touches(leads, sent, [], {}, "2026-12-31", 25, sender=sender, holidays=hol) == []
+    [d] = seq.plan_due_touches(leads, sent, [], {}, "2027-01-04", 25, sender=sender, holidays=hol)
+    assert d["touch_number"] == 2 and d["planned_for"] == "2027-01-04"

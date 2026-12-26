@@ -40,6 +40,7 @@ import json
 import re
 from datetime import date, datetime, timedelta
 from typing import Iterable
+from zoneinfo import ZoneInfo
 
 # --------------------------------------------------------------------------
 # Sequence definition
@@ -113,13 +114,88 @@ class ApprovalError(ValueError):
 # --------------------------------------------------------------------------
 
 def _as_date(value) -> date:
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    if isinstance(value, str) and value:
-        return date.fromisoformat(value.strip()[:10])
-    raise ValueError(f"not a date: {value!r}")
+    """Business-local date of a date/datetime/ISO string (see ``local_today``);
+    ``None`` is refused here so a missing timestamp is never "today"."""
+    if value is None or value == "":
+        raise ValueError(f"not a date: {value!r}")
+    return local_today(value)
+
+
+# The owner works in Indiana (Eastern time); "today" for planning and the
+# daily cap is that local calendar day, not the UTC day.
+BUSINESS_TZ = "America/Indiana/Indianapolis"
+
+
+def local_today(now=None, tz: str = BUSINESS_TZ) -> date:
+    """The business-local calendar date for ``now``.
+
+    - None: the current date in ``tz``;
+    - an aware datetime or an ISO datetime string with an offset/Z: converted
+      to ``tz`` first (03:00Z on the 29th is still the 28th in Indiana);
+    - a naive datetime or a date-only string: taken as already local.
+    Raises ValueError for anything else (callers turn that into a 422)."""
+    zone = ZoneInfo(tz)
+    if now is None:
+        return datetime.now(zone).date()
+    if isinstance(now, datetime):
+        return now.astimezone(zone).date() if now.tzinfo else now.date()
+    if isinstance(now, date):
+        return now
+    if isinstance(now, str) and now.strip():
+        text = now.strip()
+        if len(text) == 10:
+            return date.fromisoformat(text)
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00").replace("z", "+00:00"))
+        return local_today(parsed, tz)
+    raise ValueError(f"not a date or datetime: {now!r}")
+
+
+def _nth_weekday(year: int, month: int, weekday: int, n: int) -> date:
+    first = date(year, month, 1)
+    return first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+
+
+def _last_weekday(year: int, month: int, weekday: int) -> date:
+    nxt = date(year + (month == 12), month % 12 + 1, 1)
+    last = nxt - timedelta(days=1)
+    return last - timedelta(days=(last.weekday() - weekday) % 7)
+
+
+def _observed(day: date) -> date:
+    if day.weekday() == 5:
+        return day - timedelta(days=1)
+    if day.weekday() == 6:
+        return day + timedelta(days=1)
+    return day
+
+
+def us_federal_holidays(year: int) -> set[date]:
+    """US federal holidays (5 U.S.C. 6103) as OBSERVED, that fall in ``year``.
+
+    A Saturday holiday is observed the Friday before and a Sunday holiday the
+    Monday after, so 31 December is included when the next New Year's Day is
+    a Saturday. Fixed rules only; a one-off closure must be passed separately."""
+    mon, thu = 0, 3
+    days = {
+        _observed(date(year, 1, 1)),
+        _nth_weekday(year, 1, mon, 3),     # Birthday of Martin Luther King, Jr.
+        _nth_weekday(year, 2, mon, 3),     # Washington's Birthday
+        _last_weekday(year, 5, mon),       # Memorial Day
+        _observed(date(year, 6, 19)),      # Juneteenth
+        _observed(date(year, 7, 4)),       # Independence Day
+        _nth_weekday(year, 9, mon, 1),     # Labor Day
+        _nth_weekday(year, 10, mon, 2),    # Columbus Day
+        _observed(date(year, 11, 11)),     # Veterans Day
+        _nth_weekday(year, 11, thu, 4),    # Thanksgiving Day
+        _observed(date(year, 12, 25)),     # Christmas Day
+        _observed(date(year + 1, 1, 1)),   # next New Year's, if observed on Dec 31
+    }
+    return {d for d in days if d.year == year}
+
+
+def planning_holidays(today: date) -> set[date]:
+    """Federal holidays for this year and next (follow-ups can cross a year)."""
+    return us_federal_holidays(today.year) | us_federal_holidays(today.year + 1)
 
 
 def is_business_day(day: date, holidays: Iterable[date] = ()) -> bool:
@@ -467,7 +543,8 @@ def plan_due_touches(leads, touches, replies, suppressions, now, daily_cap: int 
     - touches: history dicts {lead_id, touch_number, status, sent_at}
     - replies: {lead_id and/or email, kind in reply|auto_reply|bounce|opt_out}
     - suppressions: dict or list form (see _normalize_suppressions)
-    - now: date/datetime/ISO string; nothing is due on a Sat/Sun or holiday
+    - now: date/datetime/ISO string, read as the business-local (Indiana)
+      date; nothing is due on a Sat/Sun or a date in ``holidays``
     - daily_cap: max drafts in this batch; at most 1 per domain per day,
       counting touches already sent today and drafts already in flight
     - sender: if given, each draft is rendered with the compliance footer
