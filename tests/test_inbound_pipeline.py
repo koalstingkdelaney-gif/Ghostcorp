@@ -178,6 +178,38 @@ def test_promote_refuses_a_suppressed_address():
         ip.promote_to_deal(revenue, agency, _request(workflow))
 
 
+def test_promote_refuses_a_suppressed_address_for_an_existing_lead():
+    workflow, agency, revenue = _workflow(), Store(":memory:"), SqliteRevenueStore(":memory:")
+    assert agency.add_lead({"name": "Cold Co", "email": "owner@shop.example", "source": "osm",
+                            "prospect_key": "osm:1"}) == "added"
+    agency.suppress("owner@shop.example", "bounce")  # suppressed after the lead existed
+    with pytest.raises(ip.InboundError, match="suppressed"):
+        ip.promote_to_deal(revenue, agency, _request(workflow))
+    assert revenue.open_deal_lead_ids() == set()
+
+
+def test_promote_refuses_a_suppressed_prospect_or_opted_out_existing_lead():
+    workflow, agency, revenue = _workflow(), Store(":memory:"), SqliteRevenueStore(":memory:")
+    assert agency.add_lead({"name": "Cold Co", "email": "owner@shop.example", "source": "osm",
+                            "prospect_key": "osm:1"}) == "added"
+    agency.suppress_prospect("osm:1", "explicit opt-out")
+    with pytest.raises(ip.InboundError, match="prospect is suppressed"):
+        ip.promote_to_deal(revenue, agency, _request(workflow))
+    lead = {"email": "x@y.example", "contact_permission": "opted_out"}
+    assert ip.suppression_problem(agency, "x@y.example", lead) == "this lead opted out"
+    assert revenue.open_deal_lead_ids() == set()
+
+
+def test_promote_refuses_an_already_promoted_request_once_suppressed():
+    workflow, agency, revenue = _workflow(), Store(":memory:"), SqliteRevenueStore(":memory:")
+    ledger = ip.InboundLedger(":memory:")
+    row = _request(workflow)
+    assert ip.promote_to_deal(revenue, agency, row, ledger=ledger)["created"] is True
+    agency.suppress("owner@shop.example", "explicit opt-out")
+    with pytest.raises(ip.InboundError, match="suppressed"):
+        ip.promote_to_deal(revenue, agency, row, ledger=ledger)
+
+
 def test_cold_planner_skips_inbound_source_leads():
     leads = [{"id": 1, "email": "a@one.com", "name": "Acme", "source": ip.INBOUND_SOURCE},
              {"id": 2, "email": "b@two.com", "name": "Beta", "source": "osm"}]
@@ -353,6 +385,20 @@ def test_promote_route_creates_deal_and_cold_planner_skips_it(monkeypatch):
     assert len(queued.json()["enqueued"]) == 1
     listed = client.get("/api/inbound/requests", headers=H).json()["items"][0]
     assert listed["promoted"] is True and listed["deal_id"] == out["deal"]["id"]
+
+
+def test_inbound_routes_refuse_suppressed_addresses(monkeypatch):
+    client = _wire(monkeypatch)
+    assert main.store.add_lead({"name": "Cold Co", "email": "owner@shop.example",
+                                "source": "osm", "prospect_key": "osm:7"}) == "added"
+    rid = _request(main.service_workflow)["id"]
+    main.store.suppress("owner@shop.example", "explicit opt-out")
+    draft = client.post(f"/api/inbound/requests/{rid}/draft-reply", headers=H)
+    assert draft.status_code == 422 and "suppressed" in draft.text
+    assert main.inbound_ledger.latest_draft(rid) is None
+    promo = client.post(f"/api/inbound/requests/{rid}/promote", headers=H)
+    assert promo.status_code == 422 and "suppressed" in promo.text
+    assert main.revenue_store.open_deal_lead_ids() == set()
 
 
 def test_mutating_inbound_routes_honor_the_kill_switch(monkeypatch):

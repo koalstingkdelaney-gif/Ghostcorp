@@ -17,6 +17,9 @@ What this module does:
   never starts a cold outreach sequence. The cold planner skips inbound leads
   (``outreach_sequencer.INBOUND_LEAD_SOURCES``) and any lead with an open deal
   (``StoreApprovalQueue.blocked_lead_ids``).
+- Both promotion and the reply-draft route refuse an address that is
+  suppressed (address or prospect suppression, or a lead marked opted_out),
+  whether or not the lead already exists.
 - ``business_seconds_between`` / ``inbound_queue`` compute request age in
   business hours (Mon-Fri 09:00-17:00 America/Indiana/Indianapolis, US federal
   holidays excluded) and flag requests older than one business hour.
@@ -249,6 +252,33 @@ def consent_recorded(request_row: dict) -> bool:
     return request_row.get("contact_permission") == "recorded"
 
 
+def suppression_problem(agency_store, email: str, lead: dict | None = None) -> str:
+    """Why this address must not be contacted, or '' when nothing suppresses it.
+
+    Checks the address suppression list, the existing lead's prospect-key
+    suppression and a lead marked ``contact_permission=opted_out``. ``lead``
+    defaults to the agency store's lead with this email."""
+    address = (email or "").strip().lower()
+    if address and agency_store.is_suppressed(address):
+        return "this address is suppressed (opt-out or bounce)"
+    if lead is None and address:
+        lead = agency_store.lead_by_email(address)
+    lead = lead or {}
+    key = (lead.get("prospect_key") or "").strip()
+    if key and agency_store.is_prospect_suppressed(key):
+        return "this lead's prospect is suppressed (opt-out or bounce)"
+    if (lead.get("contact_permission") or "") == "opted_out":
+        return "this lead opted out"
+    return ""
+
+
+def assert_not_suppressed(agency_store, email: str, lead: dict | None = None) -> None:
+    """Raise ``InboundError`` when ``suppression_problem`` finds anything."""
+    problem = suppression_problem(agency_store, email, lead)
+    if problem:
+        raise InboundError(f"{problem}; review manually before any contact")
+
+
 def promote_to_deal(revenue_store, agency_store, request_row: dict, *,
                     ledger: "InboundLedger | None" = None) -> dict:
     """Find/create the inbound lead and open a deal at ``replied``.
@@ -263,6 +293,10 @@ def promote_to_deal(revenue_store, agency_store, request_row: dict, *,
     email = _clean_header(request_row.get("contact_email"), "contact_email", 254).lower()
     business = _clean_header(request_row.get("business_name"), "business_name", 100)
     notes: list[str] = []
+    # Checked first, for new AND existing leads (and already-promoted
+    # requests): an opt-out or bounce recorded at any time wins.
+    lead = agency_store.lead_by_email(email)
+    assert_not_suppressed(agency_store, email, lead)
 
     if ledger is not None:
         done = ledger.promotion(request_id)
@@ -279,7 +313,6 @@ def promote_to_deal(revenue_store, agency_store, request_row: dict, *,
         notes.append("the form's consent was not recorded for this request; "
                      "lead kept contact_permission=not_recorded")
 
-    lead = agency_store.lead_by_email(email)
     lead_created = False
     if lead is None:
         outcome = agency_store.add_lead({
@@ -540,6 +573,7 @@ def build_inbound_router(*, get_workflow, get_agency_store, get_revenue_store,
         if not booking:
             raise HTTPException(422, "booking_url is required: set GHOSTCORP_BOOKING_URL or pass it")
         try:
+            assert_not_suppressed(get_agency_store(), row.get("contact_email") or "")
             draft = speed_to_lead(row, row.get("audit"), sender, booking)
         except InboundError as exc:
             raise HTTPException(422, str(exc)) from exc
