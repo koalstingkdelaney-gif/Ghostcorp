@@ -115,4 +115,4 @@ Keyword matching is discovery only. It must not invoke tools, access systems, st
 6. Add optional semantic retrieval only after baseline search tests and policy filters pass.
 7. Measure precision, recall, zero-result rate, stale-result rate, and unsafe-result exclusion rate against a reviewed query set.
 
-**Current state:** this document is a design specification. No keyword schema, importer, index, search endpoint, or runtime retrieval behavior is implemented by this document.
+**Current state:** bounded keyword and alias fields, normalization, literal term search, ranking, taxonomy filters, and a permission-filtered retrieval endpoint have been added on the implementation branch. The importer preserves the existing source IDs and keeps imported entries in PROPOSED. Semantic search, automatic Jarvis task-start integration, relevance evaluation against a reviewed benchmark set, and dashboard reporting remain unimplemented. See `docs/ai-intelligence/STATUS.md` for verification status.
