@@ -1,0 +1,129 @@
+# Disabled until the backend is hosted and the owner enables the schedule.
+#
+# Calls the owner-only revenue reporting endpoints on the hosted GhostCorp
+# backend:
+#   POST /api/revenue/rollup/auto   derive and store one local day's metrics
+#   GET  /api/revenue/digest        weekly digest (Mondays, or on request)
+# Neither endpoint sends email or contacts anyone; the digest is only
+# returned. This job prints health codes only, never the digest's numbers,
+# because Actions logs may be visible to anyone who can read the repository.
+#
+# Runs by hand only (workflow_dispatch). To enable the weekday schedule, the
+# owner sets the two repository secrets below and uncomments `schedule:`.
+#   GHOSTCORP_API_URL      HTTPS origin of the hosted backend, no path
+#   GHOSTCORP_OWNER_TOKEN  the backend's FEDERATION_ADMIN_TOKEN
+name: GhostCorp revenue daily rollup
+
+on:
+  workflow_dispatch:
+    inputs:
+      day:
+        description: "Local day to roll up (YYYY-MM-DD). Empty: yesterday (Fri-Sun on Mondays)."
+        required: false
+        default: ""
+        type: string
+      digest:
+        description: "Also fetch the weekly digest for the week ending yesterday"
+        required: false
+        default: false
+        type: boolean
+  # schedule:
+  #   - cron: "15 12 * * 1-5" # Weekdays, 07:15 EST / 08:15 EDT (Indiana).
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghostcorp-revenue-daily
+  cancel-in-progress: false
+
+jobs:
+  rollup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      TZ: America/Indiana/Indianapolis
+    steps:
+      - name: Check backend configuration
+        env:
+          API_URL: ${{ secrets.GHOSTCORP_API_URL }}
+          OWNER_TOKEN: ${{ secrets.GHOSTCORP_OWNER_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$API_URL" || -z "$OWNER_TOKEN" ]]; then
+            echo "::error::Set the GHOSTCORP_API_URL and GHOSTCORP_OWNER_TOKEN repository secrets first."
+            exit 1
+          fi
+          if [[ ! "$API_URL" =~ ^https://[^/]+/?$ ]]; then
+            echo "::error::GHOSTCORP_API_URL must be an HTTPS origin with no path."
+            exit 1
+          fi
+
+      - name: Roll up stored metrics
+        env:
+          API_URL: ${{ secrets.GHOSTCORP_API_URL }}
+          OWNER_TOKEN: ${{ secrets.GHOSTCORP_OWNER_TOKEN }}
+          DAY_INPUT: ${{ inputs.day }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          API_URL="${API_URL%/}"
+          if [[ -n "${DAY_INPUT:-}" ]]; then
+            if [[ ! "$DAY_INPUT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+              echo "::error::day must be YYYY-MM-DD"
+              exit 1
+            fi
+            DAYS="$DAY_INPUT"
+          elif [[ "$(date +%u)" == "1" ]]; then
+            # Monday: cover Friday, Saturday and Sunday (no weekend runs).
+            DAYS="$(date -d '3 days ago' +%F) $(date -d '2 days ago' +%F) $(date -d '1 day ago' +%F)"
+          else
+            DAYS="$(date -d '1 day ago' +%F)"
+          fi
+          for DAY in $DAYS; do
+            PAYLOAD="$(jq -n --arg day "$DAY" '{day:$day}')"
+            HTTP_STATUS="$(curl --silent --show-error --output rollup.json --write-out '%{http_code}' \
+              --connect-timeout 5 --max-time 45 \
+              --request POST "$API_URL/api/revenue/rollup/auto" \
+              --header "Content-Type: application/json" \
+              --header "X-Federation-Admin: $OWNER_TOKEN" \
+              --data "$PAYLOAD")"
+            if [[ "$HTTP_STATUS" != "200" ]]; then
+              echo "::error::Rollup for $DAY returned HTTP $HTTP_STATUS"
+              exit 1
+            fi
+            jq -r --arg day "$DAY" '"Rollup " + $day + ": should_pause_sending=" +
+              (.should_pause_sending|tostring) + ", flags=" +
+              ([.health_flags[].code] | join(","))' rollup.json
+          done
+          rm -f rollup.json
+          echo "No outbound communication was sent."
+
+      - name: Weekly digest
+        if: ${{ inputs.digest || github.event_name == 'schedule' }}
+        env:
+          API_URL: ${{ secrets.GHOSTCORP_API_URL }}
+          OWNER_TOKEN: ${{ secrets.GHOSTCORP_OWNER_TOKEN }}
+          FORCE_DIGEST: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          API_URL="${API_URL%/}"
+          if [[ "${FORCE_DIGEST:-false}" != "true" && "$(date +%u)" != "1" ]]; then
+            echo "Digest runs on Mondays; skipped."
+            exit 0
+          fi
+          WEEK_ENDING="$(date -d '1 day ago' +%F)"
+          HTTP_STATUS="$(curl --silent --show-error --output digest.json --write-out '%{http_code}' \
+            --connect-timeout 5 --max-time 45 \
+            --get "$API_URL/api/revenue/digest" \
+            --data-urlencode "week_ending=$WEEK_ENDING" \
+            --header "X-Federation-Admin: $OWNER_TOKEN")"
+          if [[ "$HTTP_STATUS" != "200" ]]; then
+            echo "::error::Digest returned HTTP $HTTP_STATUS"
+            exit 1
+          fi
+          jq -r '"Digest week ending " + .week_ending + ": next_action=" + .next_action.code' digest.json
+          rm -f digest.json
+          echo "The digest was generated only; read it from the owner API. Nothing was sent."

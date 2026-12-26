@@ -32,6 +32,7 @@ from .approval_queue import DraftConflict, DraftInvalid, DraftNotFound
 from . import deal_pipeline, gmail_bridge, revenue_pipeline
 from .revenue_pipeline import PipelineState, StoreApprovalQueue
 from .revenue_store import RevenueStoreError, SqliteRevenueStore, SupabaseRevenueStore
+from . import revenue_reporting
 
 settings = load_settings()
 if settings.agency_store_backend.strip().lower() == "supabase":
@@ -1324,6 +1325,52 @@ def revenue_rollup(payload: RollupIn, response: Response):
     return {"metrics": saved, "health_flags": flags, "should_pause_sending": pause,
             "sending_paused": revenue_pipeline.pause_state(revenue_store, pipeline_state)["paused"],
             "outbound_contact": "disabled"}
+
+
+# Reporting from stored rows (owner-only; nothing is sent). See
+# docs/REVENUE-REPORTING.md.
+class RollupAutoIn(BaseModel):
+    day: str = Field(default="", max_length=10)
+
+
+@app.post("/api/revenue/rollup/auto", dependencies=[Depends(require_federation_admin)])
+def revenue_rollup_auto(payload: RollupAutoIn, response: Response):
+    """Derive one Indiana-local day's metrics from stored touches, replies,
+    deals and leads (default: yesterday), upsert the daily row and check
+    sending health. A pause flag pauses queueing, as /api/revenue/rollup does."""
+    guard_mutation()
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        day = payload.day or revenue_reporting.default_report_day()
+        result = revenue_reporting.rollup_from_store(revenue_store, store, day)
+    except (revenue_reporting.ReportingError, revenue_metrics.MetricsError,
+            RevenueStoreError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    saved, flags = result["metrics"], result["health_flags"]
+    if result["should_pause_sending"]:
+        pipeline_state.record_control("pause", "revenue_rollup_auto", saved,
+                                      ",".join(f["code"] for f in flags))
+        store.log("federation_admin", "outreach_sending_paused", f"metrics_day={saved['day']}")
+    store.log("federation_admin", "revenue_rollup_auto",
+              f"day={saved['day']}; events={result['events_counted']}")
+    return {**result,
+            "sending_paused": revenue_pipeline.pause_state(revenue_store, pipeline_state)["paused"],
+            "outbound_contact": "disabled"}
+
+
+@app.get("/api/revenue/digest", dependencies=[Depends(require_federation_admin)])
+def revenue_digest(response: Response,
+                   week_ending: str = Query(default="", max_length=10)):
+    """Weekly digest for the 7 local days ending week_ending (default:
+    yesterday). Read-only: returned to the caller, never sent."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        end = week_ending or revenue_reporting.default_report_day()
+        digest = revenue_reporting.weekly_digest(revenue_store, end, agency_store=store)
+    except (revenue_reporting.ReportingError, revenue_metrics.MetricsError,
+            RevenueStoreError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {**digest, "outbound_contact": "disabled"}
 
 
 _OWNER_STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
