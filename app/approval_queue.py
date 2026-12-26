@@ -95,8 +95,11 @@ def _locked(method):
 
 
 class ApprovalQueue:
-    def __init__(self, db_path: str | None = None):
+    def __init__(self, db_path: str | None = None, postal_address: str | None = None):
         self._lock = threading.RLock()
+        # When given, approval and the export require this sender postal
+        # address in each draft's footer ("" = not configured: refuse).
+        self.postal_address = postal_address
         db_path = db_path or default_db_path()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
@@ -201,7 +204,8 @@ class ApprovalQueue:
                 raise DraftConflict("draft differs from the version you reviewed; reload and review again")
             when = _now_iso(now)
             try:
-                approved = seq.record_approval(draft, who, when)
+                approved = seq.record_approval(draft, who, when,
+                                               postal_address=self.postal_address)
             except seq.ApprovalError as exc:
                 raise DraftInvalid(str(exc)) from exc
             approved["queue_id"] = int(draft_id)
@@ -267,7 +271,8 @@ class ApprovalQueue:
         for r in rows:
             approved = json.loads(r["approved_json"])
             try:
-                seq.assert_sendable(approved, suppressions, bounces)
+                seq.assert_sendable(approved, suppressions, bounces,
+                                    postal_address=self.postal_address)
                 problem = ""
             except seq.NotSendable as exc:
                 problem = str(exc)

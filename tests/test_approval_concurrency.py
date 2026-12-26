@@ -88,7 +88,9 @@ def _client(monkeypatch, tmp_path):
     state = PipelineState(str(tmp_path / "state.db"))
     monkeypatch.setattr(main, "revenue_store", revenue)
     monkeypatch.setattr(main, "pipeline_state", state)
-    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(revenue, state, lambda: main.store))
+    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(
+        revenue, state, lambda: main.store,
+        postal_address=lambda: main.settings.sender_postal_address))
     return TestClient(main.app)
 
 

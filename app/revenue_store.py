@@ -35,7 +35,7 @@ from typing import Any, Callable, Mapping, Protocol, runtime_checkable
 
 import httpx
 
-from app.outreach_sequencer import OPT_OUT_LINE
+from app.outreach_sequencer import OPT_OUT_LINE, postal_address_problem, trailing_footer
 from app.revenue_metrics import ROLLUP_COUNTERS
 from app.supabase_store import SupabaseCoreStore, SupabaseNotConfigured
 
@@ -139,22 +139,31 @@ def _stage(stage: Any) -> str:
 
 
 def _footer_present(draft: Mapping[str, Any]) -> bool:
-    footer = draft.get("footer") or ""
-    body = draft.get("body") or ""
-    return bool(footer.strip()) and footer in body
+    """Derived from the body itself, not from the caller's ``footer`` field:
+    the body's own last block must be a footer carrying the opt-out line and
+    the business-offer label, and match the footer the caller says it added."""
+    footer = trailing_footer(draft.get("body") or "")
+    if OPT_OUT_LINE not in footer or "business offer" not in footer:
+        return False
+    claimed = (draft.get("footer") or "").strip()
+    return bool(claimed) and claimed == footer.strip()
 
 
-def _approval_problem(touch: Mapping[str, Any]) -> str:
+def _approval_problem(touch: Mapping[str, Any], postal_address: str | None = None) -> str:
     """Re-verify a stored touch before approval. The table keeps no separate
-    footer column, so the body itself must still carry the opt-out line and
-    the business-offer label that ``compliance_footer`` writes."""
+    footer column, so the body's own trailing footer must still carry the
+    opt-out line, the business-offer label and, when given, the configured
+    sender postal address."""
     if not touch.get("footer_present"):
         return "no compliance footer"
-    body = touch.get("body") or ""
-    if OPT_OUT_LINE not in body:
-        return "body has no opt-out line"
-    if "business offer" not in body:
-        return "body does not identify the message as a business offer"
+    footer = trailing_footer(touch.get("body") or "")
+    if OPT_OUT_LINE not in footer:
+        return "body has no opt-out line in its footer"
+    if "business offer" not in footer:
+        return "body footer does not identify the message as a business offer"
+    problem = postal_address_problem(touch.get("body") or "", postal_address)
+    if problem:
+        return problem
     subject = touch.get("subject") or ""
     if not subject.strip():
         return "no subject"
@@ -236,7 +245,8 @@ class RevenueStore(Protocol):
     def start_sequence(self, lead_id: int) -> int: ...
     def stop_sequence(self, sequence_id: int, reason: str) -> bool: ...
     def save_draft(self, sequence_id: int, draft: Mapping[str, Any]) -> int: ...
-    def approve_touch(self, touch_id: int, approved_by: str) -> dict: ...
+    def approve_touch(self, touch_id: int, approved_by: str,
+                      postal_address: str | None = None) -> dict: ...
     def reject_touch(self, touch_id: int, reason: str) -> dict: ...
     def mark_sent(self, touch_id: int, provider_message_id: str) -> dict: ...
     def list_touches(self, status: str | None = None, limit: int = 100) -> list[dict]: ...
@@ -313,6 +323,21 @@ CREATE INDEX IF NOT EXISTS gc_agency_touches_status_idx ON gc_agency_touches(sta
 CREATE UNIQUE INDEX IF NOT EXISTS gc_agency_touches_provider_message_unique
     ON gc_agency_touches(provider_message_id)
     WHERE provider_message_id IS NOT NULL AND provider_message_id <> '';
+-- Mirrors 20261226180000_revenue_touch_content_lock.sql: once approved or
+-- sent, the content and the approval record are fixed and the touch cannot
+-- go back to draft/awaiting_approval.
+CREATE TRIGGER IF NOT EXISTS gc_agency_touches_lock_content
+BEFORE UPDATE ON gc_agency_touches
+FOR EACH ROW
+WHEN OLD.status IN ('approved','sent') AND (
+    NEW.subject IS NOT OLD.subject OR NEW.body IS NOT OLD.body
+    OR NEW.footer_present IS NOT OLD.footer_present
+    OR NEW.touch_number IS NOT OLD.touch_number OR NEW.sequence_id IS NOT OLD.sequence_id
+    OR NEW.approved_by IS NOT OLD.approved_by OR NEW.approved_at IS NOT OLD.approved_at
+    OR NEW.status IN ('draft','awaiting_approval'))
+BEGIN
+    SELECT RAISE(ABORT, 'gc_agency_touches: content and approval are locked once a touch is approved or sent');
+END;
 
 CREATE TABLE IF NOT EXISTS gc_agency_replies (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -523,7 +548,10 @@ class SqliteRevenueStore:
         return _touch_dict(self._read_one(
             "SELECT * FROM gc_agency_touches WHERE id=?", (_id(touch_id, "touch_id"),)))
 
-    def approve_touch(self, touch_id: int, approved_by: str) -> dict:
+    def approve_touch(self, touch_id: int, approved_by: str,
+                      postal_address: str | None = None) -> dict:
+        """Approve an awaiting touch. With ``postal_address`` the stored body's
+        footer must carry it (``""`` = not configured, which refuses)."""
         tid = _id(touch_id, "touch_id")
         who = _text(approved_by, "approved_by", 200, required=True)
         with self._tx() as db:
@@ -534,7 +562,7 @@ class SqliteRevenueStore:
             if touch["status"] != "awaiting_approval":
                 raise RevenueStoreError(
                     f"only an awaiting_approval touch can be approved (status={touch['status']!r})")
-            problem = _approval_problem(touch)
+            problem = _approval_problem(touch, postal_address)
             if problem:
                 raise RevenueStoreError(f"touch is not compliant: {problem}")
             seq = db.execute("SELECT status FROM gc_agency_sequences WHERE id=?",
@@ -944,7 +972,10 @@ class SupabaseRevenueStore(SupabaseCoreStore):
     def touch(self, touch_id: int) -> dict | None:
         return self._one("gc_agency_touches", _id(touch_id, "touch_id"))
 
-    def approve_touch(self, touch_id: int, approved_by: str) -> dict:
+    def approve_touch(self, touch_id: int, approved_by: str,
+                      postal_address: str | None = None) -> dict:
+        """Approve an awaiting touch. With ``postal_address`` the stored body's
+        footer must carry it (``""`` = not configured, which refuses)."""
         tid = _id(touch_id, "touch_id")
         who = _text(approved_by, "approved_by", 200, required=True)
         touch = self._one("gc_agency_touches", tid)
@@ -953,7 +984,7 @@ class SupabaseRevenueStore(SupabaseCoreStore):
         if touch["status"] != "awaiting_approval":
             raise RevenueStoreError(
                 f"only an awaiting_approval touch can be approved (status={touch['status']!r})")
-        problem = _approval_problem(touch)
+        problem = _approval_problem(touch, postal_address)
         if problem:
             raise RevenueStoreError(f"touch is not compliant: {problem}")
         seq = self._one("gc_agency_sequences", int(touch["sequence_id"]))

@@ -15,7 +15,9 @@ def _client(monkeypatch):
     revenue, state = SqliteRevenueStore(":memory:"), PipelineState(":memory:")
     monkeypatch.setattr(main, "revenue_store", revenue)
     monkeypatch.setattr(main, "pipeline_state", state)
-    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(revenue, state, lambda: main.store))
+    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(
+        revenue, state, lambda: main.store,
+        postal_address=lambda: main.settings.sender_postal_address))
     return TestClient(main.app)
 
 

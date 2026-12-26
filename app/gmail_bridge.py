@@ -577,7 +577,8 @@ def _no_newlines(value: str, field: str) -> str:
 
 
 def draft_payload_for_touch(draft: dict, from_addr: str, *, suppressions=None,
-                            known_bounces: Iterable[str] = ()) -> dict:
+                            known_bounces: Iterable[str] = (),
+                            postal_address: str | None = None) -> dict:
     """Return ``{"message": {"raw": <base64url RFC 2822>}}`` for Gmail's
     ``users.drafts.create`` — a DRAFT the owner reviews and sends themselves.
 
@@ -589,7 +590,8 @@ def draft_payload_for_touch(draft: dict, from_addr: str, *, suppressions=None,
     pass the result to drafts.create.
     """
     outreach_sequencer.assert_sendable(draft, suppressions=suppressions,
-                                       known_bounces=known_bounces)
+                                       known_bounces=known_bounces,
+                                       postal_address=postal_address)
     sender = (from_addr or "").strip()
     _no_newlines(sender, "from_addr")
     quality = outreach_sequencer.email_quality(sender)

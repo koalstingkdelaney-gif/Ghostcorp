@@ -154,9 +154,24 @@ def test_approval_reverifies_body_even_when_footer_flag_is_set(store):
     sneaky = {"lead_id": 7, "touch_number": 1, "subject": "Hello",
               "body": "Buy now\n--\nFooter without opt-out", "footer": "--\nFooter without opt-out"}
     tid = store.save_draft(seq, sneaky)
-    assert store.touch(tid)["footer_present"] is True
+    # footer_present is derived from the body, not the caller's footer field.
+    assert store.touch(tid)["footer_present"] is False
+    with pytest.raises(RevenueStoreError, match="footer"):
+        store.approve_touch(tid, "owner")
+    # Even if another writer set the flag, approval re-reads the body.
+    store.conn.execute("UPDATE gc_agency_touches SET footer_present=1 WHERE id=?", (tid,))
     with pytest.raises(RevenueStoreError, match="opt-out"):
         store.approve_touch(tid, "owner")
+
+
+def test_footer_present_ignores_a_claimed_footer_that_is_not_the_body_tail(store):
+    seq = store.start_sequence(7)
+    good = draft_for(1)
+    # The claimed footer appears in the body, but more text follows it.
+    moved = dict(good, body=good["body"] + "\n\nP.S. one more thing")
+    assert store.touch(store.save_draft(seq, moved))["footer_present"] is False
+    seq2 = store.start_sequence(8)
+    assert store.touch(store.save_draft(seq2, dict(good, lead_id=8)))["footer_present"] is True
 
 
 def test_approval_requires_subject_and_approver(store):
@@ -907,9 +922,11 @@ def test_sqlite_default_clock_and_misc_refusals(tmp_path):
 
 def test_approval_requires_business_offer_label(store):
     seq = store.start_sequence(7)
-    body = "Hi\n--\nAcme\n" + rs.OPT_OUT_LINE
+    body = "Hi\n\n--\nAcme\n" + rs.OPT_OUT_LINE
     tid = store.save_draft(seq, {"touch_number": 1, "subject": "Hi", "body": body,
                                  "footer": "--\nAcme\n" + rs.OPT_OUT_LINE})
+    assert store.touch(tid)["footer_present"] is False
+    store.conn.execute("UPDATE gc_agency_touches SET footer_present=1 WHERE id=?", (tid,))
     with pytest.raises(RevenueStoreError, match="business offer"):
         store.approve_touch(tid, "owner")
 
@@ -1023,3 +1040,53 @@ def test_sqlite_columns_match_the_supabase_migration(store):
                     and line.split()[0] not in ("check", "constraint", "unique")]
         actual = [r[1] for r in store.conn.execute(f"PRAGMA table_info({table})")]
         assert actual == expected, table
+
+
+def test_approve_touch_checks_the_configured_postal_address(store):
+    seq = store.start_sequence(7)
+    tid = store.save_draft(seq, draft_for(1))
+    with pytest.raises(RevenueStoreError, match="not configured"):
+        store.approve_touch(tid, "owner", postal_address="")
+    with pytest.raises(RevenueStoreError, match="postal address"):
+        store.approve_touch(tid, "owner", postal_address="PO Box 9, Elsewhere, IN 47000")
+    assert store.touch(tid)["status"] == "awaiting_approval"
+    row = store.approve_touch(tid, "owner", postal_address=SENDER["postal_address"])
+    assert row["status"] == "approved"
+
+
+def test_sqlite_locks_content_once_approved(store):
+    import sqlite3
+    seq = store.start_sequence(7)
+    tid = store.save_draft(seq, draft_for(1))
+    store.conn.execute("UPDATE gc_agency_touches SET body=body WHERE id=?", (tid,))  # pending: allowed
+    store.approve_touch(tid, "owner", postal_address=SENDER["postal_address"])
+    for sql in ("UPDATE gc_agency_touches SET body='tampered' WHERE id=?",
+                "UPDATE gc_agency_touches SET subject='tampered' WHERE id=?",
+                "UPDATE gc_agency_touches SET approved_by='someone else' WHERE id=?",
+                "UPDATE gc_agency_touches SET status='awaiting_approval' WHERE id=?"):
+        with pytest.raises(sqlite3.IntegrityError, match="locked"):
+            store.conn.execute(sql, (tid,))
+    store.mark_sent(tid, "gmail-1")  # the normal path still works
+    with pytest.raises(sqlite3.IntegrityError, match="locked"):
+        store.conn.execute("UPDATE gc_agency_touches SET body='after send' WHERE id=?", (tid,))
+    assert store.touch(tid)["status"] == "sent"
+
+
+def test_touch_content_lock_migration_is_additive_with_rollback():
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "supabase"
+    sql = (root / "migrations" / "20261226180000_revenue_touch_content_lock.sql").read_text()
+    down = (root / "rollback" / "20261226180000_revenue_touch_content_lock_down.sql").read_text()
+    code = "\n".join(line for line in sql.splitlines() if not line.lstrip().startswith("--")).lower()
+    assert "create or replace function public.gc_agency_touches_lock_content()" in code
+    assert "set search_path = ''" in code
+    assert "before update on public.gc_agency_touches" in code
+    assert "revoke all on function public.gc_agency_touches_lock_content() from public, anon, authenticated" in code
+    assert not re.search(r"\b(alter\s+table|drop\s+table|drop\s+column|delete\s+from|truncate)\b", code)
+    assert not re.search(r"grant[^;]*\bto\s+(anon|authenticated|public)\b", code)
+    for column in ("subject", "body", "footer_present", "approved_by", "approved_at"):
+        assert f"new.{column} is distinct from old.{column}" in code
+    down_code = "\n".join(line for line in down.splitlines() if not line.lstrip().startswith("--")).lower()
+    assert re.findall(r"drop\s+(trigger|function)\s+if\s+exists", down_code) == ["trigger", "function"]
+    assert "cascade" not in down_code and "table" not in down_code.replace("on public.gc_agency_touches", "")

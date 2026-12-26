@@ -257,16 +257,24 @@ class StoreApprovalQueue:
     ``agency_store`` is a zero-argument callable returning the lead store, so
     the current ``main.store`` is used at call time."""
 
-    def __init__(self, revenue_store, state: PipelineState, agency_store: Callable[[], Any]):
+    def __init__(self, revenue_store, state: PipelineState, agency_store: Callable[[], Any],
+                 postal_address: Callable[[], str] | None = None):
         self.revenue_store = revenue_store
         self.state = state
         self._agency = agency_store
+        # Returns the configured sender postal address at call time. When set,
+        # approval and the send-time checks require it in the draft's footer;
+        # an empty value (not configured) refuses approval.
+        self._postal_address = postal_address
         # Serializes check-then-act decisions on this host (status check,
         # store write, hash pin). The store itself still refuses a second
         # decision, which is what protects multi-host deployments.
         self._decide_lock = threading.RLock()
 
     # -- helpers ----------------------------------------------------------
+
+    def postal_address(self) -> str | None:
+        return None if self._postal_address is None else (self._postal_address() or "")
 
     def _lead(self, lead_id: int) -> dict:
         try:
@@ -415,12 +423,13 @@ class StoreApprovalQueue:
             raise DraftConflict("draft content changed since it was queued; re-plan it")
         if expected_hash != current:
             raise DraftConflict("draft differs from the version you reviewed; reload and review again")
+        address = self.postal_address()
         try:
-            approved = seq.record_approval(draft, who, now)
+            approved = seq.record_approval(draft, who, now, postal_address=address)
         except seq.ApprovalError as exc:
             raise DraftInvalid(str(exc)) from exc
         try:
-            row = self.revenue_store.approve_touch(int(draft_id), who)
+            row = self.revenue_store.approve_touch(int(draft_id), who, postal_address=address)
         except RevenueStoreError as exc:
             raise _store_error(exc) from exc
         if meta is None:
@@ -502,7 +511,8 @@ class StoreApprovalQueue:
                 if not draft["approval_hash"]:
                     raise seq.NotSendable("approval hash is not recorded on this host; "
                                           "reject the touch and re-plan")
-                seq.assert_sendable(draft, suppressions, bounces)
+                seq.assert_sendable(draft, suppressions, bounces,
+                                    postal_address=self.postal_address())
                 problem = ""
             except seq.NotSendable as exc:
                 problem = str(exc)

@@ -567,8 +567,8 @@ def _footer_problem(draft: dict) -> str:
     body = draft.get("body") or ""
     if not footer:
         return "no compliance footer"
-    if not body.rstrip().endswith(footer.rstrip()):
-        return "compliance footer is not at the end of the body"
+    if trailing_footer(body).strip() != footer.strip():
+        return "compliance footer is not the last block of the body"
     if OPT_OUT_LINE not in footer:
         return "footer has no opt-out line"
     if "business offer" not in footer:
@@ -576,16 +576,45 @@ def _footer_problem(draft: dict) -> str:
     return ""
 
 
-def record_approval(draft: dict, approved_by: str, now=None) -> dict:
+_FOOTER_SEPARATOR = "\n\n--\n"
+
+
+def trailing_footer(body: str) -> str:
+    """The footer block ``render_touch`` appends: everything after the last
+    blank line followed by ``--``. Empty if the body has none."""
+    body = body or ""
+    cut = body.rfind(_FOOTER_SEPARATOR)
+    return body[cut + 2:] if cut >= 0 else ""
+
+
+def postal_address_problem(body: str, postal_address: str | None) -> str:
+    """With a configured sender postal address, the body's own trailing footer
+    must carry it as a line. ``None`` means "no address to check against";
+    an empty string means the address is not configured, which fails closed."""
+    if postal_address is None:
+        return ""
+    wanted = (postal_address or "").strip()
+    if not wanted:
+        return "sender postal address is not configured (GHOSTCORP_SENDER_POSTAL_ADDRESS)"
+    lines = {line.strip() for line in trailing_footer(body).splitlines()}
+    if wanted not in lines:
+        return "footer does not carry the configured sender postal address"
+    return ""
+
+
+def record_approval(draft: dict, approved_by: str, now=None, *,
+                    postal_address: str | None = None) -> dict:
     """Return a NEW draft dict marked approved by a named person. The content
-    hash is pinned so any later edit to email/subject/body voids the approval."""
+    hash is pinned so any later edit to email/subject/body voids the approval.
+    With ``postal_address``, the body's footer must carry that address."""
     who = (approved_by or "").strip()
     if not who:
         raise ApprovalError("approved_by is required")
     if draft.get("status") != STATUS_AWAITING:
         raise ApprovalError(f"only an awaiting_approval draft can be approved (status={draft.get('status')!r})")
     problem = _footer_problem(draft) or ("" if draft.get("subject") else "no subject") \
-        or _header_problem(str(draft.get("subject")), "subject")
+        or _header_problem(str(draft.get("subject")), "subject") \
+        or postal_address_problem(draft.get("body") or "", postal_address)
     if problem:
         raise ApprovalError(f"draft is not compliant: {problem}")
     approved = dict(draft)
@@ -597,17 +626,20 @@ def record_approval(draft: dict, approved_by: str, now=None) -> dict:
     return approved
 
 
-def assert_sendable(draft: dict, suppressions=None, known_bounces: Iterable[str] = ()) -> None:
+def assert_sendable(draft: dict, suppressions=None, known_bounces: Iterable[str] = (), *,
+                    postal_address: str | None = None) -> None:
     """Raise NotSendable unless the draft is approved, unchanged since
-    approval, carries the compliance footer, has a non-deceptive subject, and
-    (if suppressions are given) is not suppressed at send time."""
+    approval, carries the compliance footer (with ``postal_address`` in it,
+    when given), has a non-deceptive subject, and (if suppressions are given)
+    is not suppressed at send time."""
     if draft.get("status") != STATUS_APPROVED:
         raise NotSendable(f"draft is not approved (status={draft.get('status')!r})")
     if not (draft.get("approved_by") or "").strip():
         raise NotSendable("draft has no approver")
     if draft.get("approval_hash") != _content_hash(draft):
         raise NotSendable("draft changed after approval; it must be re-approved")
-    problem = _footer_problem(draft)
+    problem = _footer_problem(draft) or postal_address_problem(draft.get("body") or "",
+                                                               postal_address)
     if problem:
         raise NotSendable(problem)
     subject = draft.get("subject") or ""

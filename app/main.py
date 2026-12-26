@@ -65,7 +65,8 @@ revenue_store, revenue_store_backend = _build_revenue_store(settings)
 pipeline_state = PipelineState(settings.db_path)
 # Drafts persist as gc_agency_touches rows through revenue_store; the lead
 # store is looked up at call time so tests and reconfiguration see main.store.
-approval_queue = StoreApprovalQueue(revenue_store, pipeline_state, lambda: store)
+approval_queue = StoreApprovalQueue(revenue_store, pipeline_state, lambda: store,
+                                    postal_address=lambda: settings.sender_postal_address)
 governor = SpendGovernor(settings.spend_cap_usd)
 comms = DisabledCommsProvider(settings.calling_enabled, settings.sms_enabled)
 
@@ -1075,7 +1076,8 @@ def outreach_gmail_draft_payload(touch_id: int, payload: GmailDraftPayloadIn, re
                                               payload.known_bounces)
     try:
         built = gmail_bridge.draft_payload_for_touch(
-            draft, payload.from_addr, suppressions=suppressions, known_bounces=bounces)
+            draft, payload.from_addr, suppressions=suppressions, known_bounces=bounces,
+            postal_address=approval_queue.postal_address())
     except outreach_sequencer.NotSendable as exc:
         raise HTTPException(409, f"not sendable: {exc}") from exc
     except ValueError as exc:

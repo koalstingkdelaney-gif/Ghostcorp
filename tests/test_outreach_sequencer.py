@@ -379,3 +379,31 @@ def test_approval_and_send_guard_refuse_line_breaks_in_subject():
     tampered["approval_hash"] = seq._content_hash(tampered)  # even with a matching hash
     with pytest.raises(seq.NotSendable):
         seq.assert_sendable(tampered)
+
+
+def test_postal_address_must_be_a_line_of_the_trailing_footer():
+    sender = {"business_name": "Ghost Corp", "postal_address": "742 Evergreen Terrace, Springfield, IN 47001"}
+    [draft] = seq.plan_due_touches([{"id": 1, "email": "a@one.com", "name": "Acme"}],
+                                   [], [], {}, "2026-12-28", 25, sender=sender)
+    assert seq.postal_address_problem(draft["body"], None) == ""
+    assert seq.postal_address_problem(draft["body"], sender["postal_address"]) == ""
+    assert "not configured" in seq.postal_address_problem(draft["body"], "  ")
+    assert seq.postal_address_problem(draft["body"], "PO Box 1, Elsewhere, IN 47000")
+    # The address only in the message text above the footer does not count.
+    moved = "Visit 9 Other St, Muncie, IN 47302\n\n" + draft["body"]
+    assert seq.postal_address_problem(moved, "9 Other St, Muncie, IN 47302")
+    with pytest.raises(seq.ApprovalError):
+        seq.record_approval(draft, "Owner", postal_address="PO Box 1, Elsewhere, IN 47000")
+    approved = seq.record_approval(draft, "Owner", postal_address=sender["postal_address"])
+    seq.assert_sendable(approved, postal_address=sender["postal_address"])
+    with pytest.raises(seq.NotSendable):
+        seq.assert_sendable(approved, postal_address="")
+
+
+def test_footer_must_be_the_last_block_of_the_body():
+    sender = {"business_name": "Ghost Corp", "postal_address": "742 Evergreen Terrace, Springfield, IN 47001"}
+    [draft] = seq.plan_due_touches([{"id": 1, "email": "a@one.com", "name": "Acme"}],
+                                   [], [], {}, "2026-12-28", 25, sender=sender)
+    trailing = dict(draft, body=draft["body"] + "\n\nP.S. call me")
+    with pytest.raises(seq.ApprovalError):
+        seq.record_approval(trailing, "Owner")

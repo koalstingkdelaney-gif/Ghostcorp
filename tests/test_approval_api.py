@@ -13,12 +13,16 @@ NOW = "2026-12-28T15:00:00+00:00"
 def _client(monkeypatch):
     monkeypatch.setattr(main, "FEDERATION_ADMIN_TOKEN", "approval-api-secret")
     monkeypatch.setattr(main, "store", Store(":memory:"))
+    # Approval requires the configured sender postal address in each footer.
+    monkeypatch.setattr(main.settings, "sender_postal_address", SENDER["postal_address"])
     # Drafts persist through revenue_store (gc_agency_touches), not a side table.
     revenue = SqliteRevenueStore(":memory:")
     state = PipelineState(":memory:")
     monkeypatch.setattr(main, "revenue_store", revenue)
     monkeypatch.setattr(main, "pipeline_state", state)
-    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(revenue, state, lambda: main.store))
+    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(
+        revenue, state, lambda: main.store,
+        postal_address=lambda: main.settings.sender_postal_address))
     return TestClient(main.app)
 
 

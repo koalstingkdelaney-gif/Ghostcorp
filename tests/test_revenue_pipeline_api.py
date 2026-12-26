@@ -35,7 +35,9 @@ def _wire(monkeypatch, revenue=None):
     state = PipelineState(":memory:")
     monkeypatch.setattr(main, "revenue_store", revenue)
     monkeypatch.setattr(main, "pipeline_state", state)
-    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(revenue, state, lambda: main.store))
+    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(
+        revenue, state, lambda: main.store,
+        postal_address=lambda: main.settings.sender_postal_address))
     monkeypatch.setattr(main.settings, "sender_business_name", "Ghost Corp")
     monkeypatch.setattr(main.settings, "sender_postal_address", ADDRESS)
     monkeypatch.setattr(main.settings, "booking_url", BOOKING)
@@ -658,3 +660,31 @@ def test_supabase_mode_queue_and_approve_write_gc_agency_touches(monkeypatch):
     assert methods <= {"GET", "POST", "PATCH"}
     assert {t for _, t, _ in fake.calls} <= {"gc_agency_sequences", "gc_agency_touches",
                                              "gc_agency_replies", "gc_agency_metrics_daily"}
+
+
+def test_approval_requires_the_configured_postal_address_in_the_footer(monkeypatch):
+    client = _wire(monkeypatch)
+    _lead("owner@acmehvac.com")
+    _queue(client)
+    [d] = client.get("/api/outreach/queue", headers=H).json()["pending"]
+    url = f"/api/outreach/queue/{d['id']}/approve"
+    body = {"approved_by": "Owner", "expected_hash": d["content_hash"]}
+    # Address unset at approval time: refused, fail closed.
+    monkeypatch.setattr(main.settings, "sender_postal_address", "")
+    r = client.post(url, headers=H, json=body)
+    assert r.status_code == 422 and "postal address" in r.json()["detail"]
+    # A different configured address than the one in the footer: refused.
+    monkeypatch.setattr(main.settings, "sender_postal_address", "PO Box 12, Connersville, IN 47331")
+    r = client.post(url, headers=H, json=body)
+    assert r.status_code == 422 and "postal address" in r.json()["detail"]
+    assert main.revenue_store.touch(d["id"])["status"] == "awaiting_approval"
+    monkeypatch.setattr(main.settings, "sender_postal_address", ADDRESS)
+    assert client.post(url, headers=H, json=body).status_code == 200
+    # If the configured address changes after approval, the export and the
+    # Gmail payload stop treating the draft as sendable.
+    monkeypatch.setattr(main.settings, "sender_postal_address", "PO Box 12, Connersville, IN 47331")
+    [item] = client.get("/api/outreach/approved", headers=H).json()["approved"]
+    assert item["sendable_now"] is False and "postal address" in item["problem"]
+    r = client.post(f"/api/outreach/approved/{d['id']}/gmail-draft-payload", headers=H,
+                    json={"from_addr": OWNER_GMAIL})
+    assert r.status_code == 409 and "postal address" in r.json()["detail"]
