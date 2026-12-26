@@ -40,3 +40,5 @@ Overall: **IN PROGRESS**. Current milestone: 1/2. This is a partial foundation, 
 - Added `scripts/import_capability_catalogue.py` to import planned entries idempotently while retaining their source IDs and leaving them in `PROPOSED`; the script has not been run against a production database.
 - The source catalogue contains **1,230** entries across 30 departments (41 operations per department), not 1,200. Its entries remain planned and are not validated skills.
 - **NOT VERIFIED:** Python tests, Ruff, migration against a legacy database, CI, production deployment, Jarvis task-start retrieval, semantic search, dashboard, or live capability execution. The current environment could not reach GitHub to clone the branch for local test execution. Do not report these as passed.
+
+- Added capability registry counts (total records, departments, lifecycle counts) to the existing owner action center. This is a backend summary, not a standalone dashboard. The stats addition is newer than the successful run 938 and remains pending CI verification.
