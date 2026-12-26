@@ -125,3 +125,27 @@ def test_https_verifies_original_hostname(local_server, monkeypatch, tmp_path):
     looked_up.clear()
     with pytest.raises(ssl.SSLCertVerificationError):
         audit_site.fetch_public(f'https://other.test:{local_server.server_port}/')
+
+
+@pytest.mark.parametrize("status, expected", [
+    (404, True),   # robots.txt unavailable: RFC 9309 permits access
+    (503, False),  # robots.txt unreachable: complete disallow
+    (200, True),   # successful empty robots.txt
+])
+def test_robots_status_policy(monkeypatch, status, expected):
+    monkeypatch.setattr(audit_site, "fetch_public", lambda url: (status, {}, b""))
+    assert audit_site.robots_allows("https://example.test/public") is expected
+
+
+def test_robots_network_failure_fails_closed(monkeypatch):
+    def fail(url):
+        raise OSError("temporary DNS failure")
+    monkeypatch.setattr(audit_site, "fetch_public", fail)
+    assert audit_site.robots_allows("https://example.test/public") is False
+
+
+def test_robots_disallow_is_applied_case_insensitively_to_agent(monkeypatch):
+    body = b"User-agent: ghostcorpagencyaudit\nDisallow: /private\n"
+    monkeypatch.setattr(audit_site, "fetch_public", lambda url: (200, {}, body))
+    assert audit_site.robots_allows("https://example.test/private/report") is False
+    assert audit_site.robots_allows("https://example.test/public") is True
