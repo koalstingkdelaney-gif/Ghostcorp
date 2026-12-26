@@ -93,6 +93,15 @@ class CapabilityTransition(BaseModel):
     status: Literal["PROPOSED", "DESIGNED", "IMPLEMENTED", "TESTED", "DEPLOYED", "LIVE", "DEPRECATED", "BLOCKED"]
     evidence_note: Annotated[str, StringConstraints(max_length=1000)] = ""
 
+class CapabilityRetrieveInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: Annotated[str, StringConstraints(min_length=1, max_length=500, strip_whitespace=True)]
+    limit: int = Field(default=10, ge=1, le=20)
+    department: str | None = Field(default=None, max_length=64)
+    domain: str | None = Field(default=None, max_length=64)
+    allowed_permissions: list[TAG] = Field(default_factory=lambda: ["read_only"], max_length=20)
+    include_high_risk: bool = False
+
 
 class CapabilityRegistry:
     def __init__(self, ai_registry):
@@ -289,6 +298,26 @@ class CapabilityRegistry:
                 "SELECT * FROM gc_capability_history WHERE capability_id=? ORDER BY created_at,id LIMIT ?",
                 (ident, limit)).fetchall()]
 
+    def retrieve(self, payload: CapabilityRetrieveInput):
+        candidates = self.search(payload.query, limit=100, offset=0,
+                                 department=payload.department, domain=payload.domain)
+        allowed = {normalize_term(value).replace(" ", "-") for value in payload.allowed_permissions}
+        results = []
+        for item in candidates:
+            if item["status"] in {"BLOCKED", "DEPRECATED"}:
+                continue
+            if item["safety_class"] == "high_risk" and not payload.include_high_risk:
+                continue
+            required = set(item["permissions"])
+            if not required or not required.issubset(allowed):
+                continue
+            item["execution_allowed"] = False
+            item["retrieval_note"] = "Metadata discovery only; execution requires a separate authorized workflow."
+            results.append(item)
+            if len(results) >= payload.limit:
+                break
+        return results
+
 
 def build_capability_router(service, owner_gate, pause_gate, actor_for_request):
     router = APIRouter(prefix="/api/v1/capabilities", tags=["Capability registry"],
@@ -317,6 +346,10 @@ def build_capability_router(service, owner_gate, pause_gate, actor_for_request):
                status: str | None = Query(None, pattern="^(PROPOSED|DESIGNED|IMPLEMENTED|TESTED|DEPLOYED|LIVE|DEPRECATED|BLOCKED)$")):
         return {"items": service.search(q, limit, offset, department, domain, status),
                 "limit": limit, "offset": offset, "query": q}
+
+    @router.post("/retrieve")
+    def retrieve(payload: CapabilityRetrieveInput):
+        return {"items": service.retrieve(payload), "execution_enabled": False}
 
     @router.get("/{capability_id}")
     def get(capability_id: str):
