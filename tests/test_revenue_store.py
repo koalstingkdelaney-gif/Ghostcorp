@@ -690,12 +690,33 @@ def test_supabase_approve_lost_race_and_wrong_status(no_network):
     assert [c["method"] for c in client.calls] == ["GET", "GET"]
 
 
-def test_supabase_reject_touch_stops_sequence(no_network):
-    store, client = sb(Resp([_touch_row()]), Resp([_touch_row(status="cancelled")]),
-                       Resp([{"id": 5}]), Resp([]))
+def test_supabase_reject_touch_stops_sequence_first(no_network):
+    # GET touch, PATCH sequence (stop), PATCH its in-flight touches, PATCH this
+    # touch (already cancelled -> no row), GET touch (cancelled).
+    store, client = sb(Resp([_touch_row()]), Resp([{"id": 5}]), Resp([]), Resp([]),
+                       Resp([_touch_row(status="cancelled")]))
     assert store.reject_touch(40, "wrong business")["status"] == "cancelled"
-    assert "status=in.(awaiting_approval,approved)" in client.calls[1]["url"]
-    assert client.calls[2]["json"]["stop_reason"] == "owner_rejected: wrong business"
+    assert [c["method"] for c in client.calls] == ["GET", "PATCH", "PATCH", "PATCH", "GET"]
+    assert "gc_agency_sequences" in client.calls[1]["url"]
+    assert client.calls[1]["json"]["stop_reason"] == "owner_rejected: wrong business"
+    assert "status=in.(awaiting_approval,approved)" in client.calls[3]["url"]
+
+
+def test_supabase_reject_fails_closed_when_the_cancel_request_fails(no_network):
+    # The sequence stop succeeds, then cancelling the touches errors: the
+    # error surfaces, and the sequence is already stopped (no approval or
+    # planning can follow), rather than a cancelled touch in a live sequence.
+    store, client = sb(Resp([_touch_row()]), Resp([{"id": 5}]), Resp({"m": 1}, status=500))
+    with pytest.raises(httpx.HTTPStatusError):
+        store.reject_touch(40, "wrong business")
+    assert client.calls[1]["method"] == "PATCH" and "gc_agency_sequences" in client.calls[1]["url"]
+    assert len(client.calls) == 3
+
+
+def test_supabase_reject_in_an_already_stopped_sequence_cancels_the_touch(no_network):
+    store, client = sb(Resp([_touch_row()]), Resp([]), Resp([_touch_row(status="cancelled")]))
+    assert store.reject_touch(40, "x")["status"] == "cancelled"
+    assert [c["method"] for c in client.calls] == ["GET", "PATCH", "PATCH"]
 
 
 def test_supabase_mark_sent_before_approve_fails(no_network):
@@ -970,7 +991,8 @@ def test_supabase_non_conflict_errors_are_reraised(no_network):
 
 
 def test_supabase_races_and_status_refusals(no_network):
-    store, _ = sb(Resp([_touch_row()]), Resp([]))
+    # Sequence already stopped, touch no longer in flight and not cancelled.
+    store, _ = sb(Resp([_touch_row()]), Resp([]), Resp([]), Resp([_touch_row(status="sent")]))
     with pytest.raises(RevenueStoreError, match="changed"):
         store.reject_touch(40, "x")
     store, client = sb(Resp([_touch_row(status="sent")]))

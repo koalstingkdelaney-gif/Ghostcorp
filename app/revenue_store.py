@@ -1008,14 +1008,22 @@ class SupabaseRevenueStore(SupabaseCoreStore):
         if touch["status"] not in ("awaiting_approval", "approved"):
             raise RevenueStoreError(
                 f"only an unsent draft can be rejected (status={touch['status']!r})")
+        # Two requests cannot be one transaction, so order them to fail
+        # closed: stop the sequence FIRST (which also cancels its in-flight
+        # touches, this one included). If a later request fails, the lead is
+        # already stopped and nothing in the sequence can be approved or
+        # planned again.
+        self.stop_sequence(int(touch["sequence_id"]), f"{OWNER_REJECTED_PREFIX}: {why}")
         rows = self._patch(
             "gc_agency_touches",
             {"id": "eq." + str(tid), "status": _in(("awaiting_approval", "approved"))},
             {"status": "cancelled", "updated_at": self._now()})
-        if len(rows) != 1:
-            raise RevenueStoreError("touch changed before it could be rejected; reload and retry")
-        self.stop_sequence(int(touch["sequence_id"]), f"{OWNER_REJECTED_PREFIX}: {why}")
-        return rows[0]
+        if rows:
+            return rows[0]
+        current = self._one("gc_agency_touches", tid)
+        if current is not None and current["status"] == "cancelled":
+            return current  # cancelled by stop_sequence above
+        raise RevenueStoreError("touch changed before it could be rejected; reload and retry")
 
     def mark_sent(self, touch_id: int, provider_message_id: str) -> dict:
         """Record that an external sender sent an APPROVED touch. Sends nothing."""
