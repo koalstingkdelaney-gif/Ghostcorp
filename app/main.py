@@ -1784,7 +1784,7 @@ def ai_registry_actor(request: Request) -> str:
 
 
 app.include_router(build_ai_registry_router(ai_registry, require_federation_admin,
-                                            guard_mutation, ai_registry_actor))
+                                            guard_mutation))
 
 # Public-advisory ingestion is read-only; registering a bounty never authorizes testing.
 from .security_intelligence import SecurityIntelligence, build_security_router
@@ -1833,3 +1833,11 @@ from .camera_intelligence import CameraCatalogue, build_camera_router
 camera_catalogue = CameraCatalogue(settings.db_path)
 app.include_router(build_camera_router(camera_catalogue, require_federation_admin,
                                        guard_mutation, ai_registry_actor))
+
+
+# GhostCorp Universal Forge — Milestone 1
+from .universal_forge import Forge, build_forge_router
+
+universal_forge = Forge(settings.db_path)
+app.include_router(build_forge_router(universal_forge, require_federation_admin,
+                                      guard_mutation))
