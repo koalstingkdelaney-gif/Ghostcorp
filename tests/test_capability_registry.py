@@ -169,6 +169,6 @@ Scope: goals, decisions, scenarios and governance.
     assert len(records) == 1
     item = records[0]
     assert item.external_id == "GC-EXECUTIVE_STRATEGY-001"
-    assert item.name == "Discover Executive Strategy"
+    assert item.name == "Discover executive strategy"
     assert item.evidence[0]["declared_status"] == "PLANNED"
     assert item.permissions == ["read_only"]
