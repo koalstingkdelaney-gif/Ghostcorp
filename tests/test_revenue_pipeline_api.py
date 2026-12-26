@@ -30,7 +30,8 @@ BOOKING = "https://calendar.app.google/ghostcorp-demo"
 def _wire(monkeypatch, revenue=None):
     monkeypatch.setattr(main, "FEDERATION_ADMIN_TOKEN", TOKEN)
     monkeypatch.setattr(main, "store", Store(":memory:"))
-    revenue = revenue or SqliteRevenueStore(":memory:")
+    # A fixed clock keeps sent_at (and so follow-up due dates) deterministic.
+    revenue = revenue or SqliteRevenueStore(":memory:", clock=lambda: datetime.fromisoformat(NOW))
     state = PipelineState(":memory:")
     monkeypatch.setattr(main, "revenue_store", revenue)
     monkeypatch.setattr(main, "pipeline_state", state)
@@ -301,6 +302,25 @@ def test_stop_reply_suppresses_lead_and_next_queue_skips_it(monkeypatch):
     assert len(later["enqueued"]) == 1
     queued = main.approval_queue.get(later["enqueued"][0])
     assert queued["lead_id"] == b and queued["touch_number"] == 2
+
+
+def test_touch_two_is_planned_only_after_mark_sent_and_its_gap(monkeypatch):
+    client = _wire(monkeypatch)
+    lead = _lead("owner@acmehvac.com")
+    _queue(client)
+    [touch] = _approve_all(client)
+    thursday = "2026-12-31T15:00:00+00:00"   # 3 business days after Monday the 28th
+    # Approved but not recorded as sent: still in flight, nothing new is planned.
+    assert _queue(client, now=thursday)["enqueued"] == []
+    _mark_sent(client, touch["id"], 1)
+    # Recorded sent on Monday: touch 2 is not due on Wednesday ...
+    assert _queue(client, now="2026-12-30T15:00:00+00:00")["enqueued"] == []
+    # ... and is planned on Thursday, as touch 2 of the same lead.
+    later = _queue(client, now=thursday)
+    assert len(later["enqueued"]) == 1
+    queued = main.approval_queue.get(later["enqueued"][0])
+    assert queued["lead_id"] == lead and queued["touch_number"] == 2
+    assert queued["status"] == "awaiting_approval"
 
 
 def test_reply_to_a_touch_not_recorded_as_sent_stays_unmatched(monkeypatch):

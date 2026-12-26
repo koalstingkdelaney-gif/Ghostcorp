@@ -6,9 +6,14 @@ either approves it (by name) or rejects it (with a reason).
 
 What this module does NOT do:
 - It never sends email, opens sockets, or talks to any mail provider.
-- It never marks a draft "sent". `approved_export()` hands approved drafts to
-  a separate, owner-run sending step; that step must still call
+- It never sends anything. `approved_export()` hands approved drafts to a
+  separate, owner-run sending step; that step must still call
   `outreach_sequencer.assert_sendable()` immediately before sending.
+  `mark_sent()` only RECORDS that the owner already sent an approved draft,
+  so the planner can space the next touch from the real send date.
+
+The live API uses `revenue_pipeline.StoreApprovalQueue` (rows in
+gc_agency_touches); this SQLite queue remains for local tools and tests.
 
 Safety rules enforced here:
 - Approval is refused if the stored draft no longer matches the hash taken
@@ -121,6 +126,12 @@ class ApprovalQueue:
         CREATE INDEX IF NOT EXISTS idx_outreach_approval_recipient
           ON outreach_approval_queue(email, touch_number);
         """)
+        # Additive columns for recording an owner-run send (older files lack them).
+        cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(outreach_approval_queue)")}
+        for name in ("sent_at", "provider_message_id"):
+            if name not in cols:
+                self.conn.execute(
+                    f"ALTER TABLE outreach_approval_queue ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
 
     # ------------------------------------------------------------------
     # Writes
@@ -247,7 +258,7 @@ class ApprovalQueue:
         reports whether it passes `assert_sendable` right now (suppressions
         recorded after approval make it unsendable). Nothing is sent."""
         rows = self.conn.execute(
-            "SELECT * FROM outreach_approval_queue WHERE status=? ORDER BY id",
+            "SELECT * FROM outreach_approval_queue WHERE status=? AND sent_at='' ORDER BY id",
             (STATUS_APPROVED,)).fetchall()
         bounces = list(known_bounces)
         out = []
@@ -263,13 +274,57 @@ class ApprovalQueue:
         return out
 
     @_locked
+    def mark_sent(self, draft_id: int, provider_message_id: str, now=None) -> dict:
+        """RECORD that the owner already sent an approved draft. Sends nothing.
+
+        After this the row leaves "in flight" in ``touch_history`` (it reads as
+        sent on ``sent_at``), so the planner can plan the next touch."""
+        pmid = (provider_message_id or "").strip()
+        if not pmid:
+            raise DraftInvalid("provider_message_id is required")
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            row = self.conn.execute("SELECT * FROM outreach_approval_queue WHERE id=?",
+                                    (int(draft_id),)).fetchone()
+            if not row:
+                raise DraftNotFound(f"draft #{draft_id} not found")
+            if row["status"] == STATUS_APPROVED and row["sent_at"] and \
+                    row["provider_message_id"] == pmid:
+                self.conn.execute("COMMIT")
+                return self._public(row)  # idempotent replay
+            if row["status"] != STATUS_APPROVED or row["sent_at"]:
+                raise DraftConflict(f"draft #{draft_id} is not an approved, unsent draft")
+            clash = self.conn.execute(
+                "SELECT id FROM outreach_approval_queue WHERE provider_message_id=? AND id<>?",
+                (pmid, int(draft_id))).fetchone()
+            if clash:
+                raise DraftConflict("provider_message_id is already recorded on another draft")
+            self.conn.execute(
+                "UPDATE outreach_approval_queue SET sent_at=?, provider_message_id=? "
+                "WHERE id=? AND status=? AND sent_at=''",
+                (_now_iso(now), pmid, int(draft_id), STATUS_APPROVED))
+            self.conn.execute("COMMIT")
+        except Exception:
+            self.conn.execute("ROLLBACK")
+            raise
+        return self.get(draft_id)
+
+    @_locked
     def touch_history(self) -> list[dict]:
         """Queue rows as sequencer touch history, so planning skips leads that
-        already have a pending or approved draft and stops on rejections."""
+        already have a pending or approved draft, stops on rejections, and
+        plans the next touch once an approved draft is recorded as sent."""
         rows = self.conn.execute(
-            "SELECT lead_id, touch_number, status FROM outreach_approval_queue").fetchall()
-        return [{"lead_id": r["lead_id"], "touch_number": r["touch_number"],
-                 "status": r["status"], "sent_at": None} for r in rows if r["lead_id"]]
+            "SELECT lead_id, touch_number, status, sent_at FROM outreach_approval_queue").fetchall()
+        out = []
+        for r in rows:
+            if not r["lead_id"]:
+                continue
+            sent = r["status"] == STATUS_APPROVED and bool(r["sent_at"])
+            out.append({"lead_id": r["lead_id"], "touch_number": r["touch_number"],
+                        "status": seq.STATUS_SENT if sent else r["status"],
+                        "sent_at": r["sent_at"] if sent else None})
+        return out
 
     # ------------------------------------------------------------------
 
@@ -301,5 +356,6 @@ class ApprovalQueue:
             "approved_at": row["approved_at"],
             "rejected_reason": row["rejected_reason"],
             "rejected_at": row["rejected_at"],
+            "sent_at": row["sent_at"],
             "created_at": row["created_at"],
         }
