@@ -191,3 +191,15 @@ migration, or production setting is changed by this code change.
 Regression tests cover all of these behaviors. Passing CI validates code and
 tests only; it does not establish that Render storage, provider credentials,
 or live GPT/Claude/Muse relays are configured.
+
+
+Legacy wakeup clients may continue sending the optional `after_id` query
+parameter during migration. The endpoint accepts it as deprecated but ignores
+it for delivery: unacknowledged wakeups remain eligible until the client
+acknowledges each returned `wakeup_id`. This avoids breaking older polling
+clients while preventing cursor-based loss. Message timeline pagination at
+`GET /messages` remains cursor-based and unchanged.
+
+The total-message capacity check uses the append-only message table's maximum
+primary key rather than a full-table row count. This keeps the capacity guard
+bounded as the inbox grows; message deletion is not part of this API.
