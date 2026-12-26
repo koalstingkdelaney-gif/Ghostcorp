@@ -42,3 +42,5 @@ Overall: **IN PROGRESS**. Current milestone: 1/2. This is a partial foundation, 
 - **NOT VERIFIED:** Python tests, Ruff, migration against a legacy database, CI, production deployment, Jarvis task-start retrieval, semantic search, dashboard, or live capability execution. The current environment could not reach GitHub to clone the branch for local test execution. Do not report these as passed.
 
 - Added capability registry counts (total records, departments, lifecycle counts) to the existing owner action center. This is a backend summary, not a standalone dashboard. The stats addition is newer than the successful run 938 and remains pending CI verification.
+
+- Added a trusted local context-provider hook to the durable agent task queue. GhostCorp's task enqueue path now attaches up to five permission-filtered capability summaries, with an explicit execution-disabled flag. This is code added after CI run 938 and still requires a fresh CI run; no Jarvis autonomous execution or live deployment is claimed.
