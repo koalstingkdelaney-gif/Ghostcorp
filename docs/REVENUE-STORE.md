@@ -10,7 +10,8 @@ touches, replies, deals, invoices and daily metrics.
 | `RevenueStore` interface (`typing.Protocol`, runtime-checkable) | IMPLEMENTED |
 | `SqliteRevenueStore` | IMPLEMENTED, TESTED (local SQLite, in-memory and on-disk) |
 | `SupabaseRevenueStore` (PostgREST adapter) | IMPLEMENTED, TESTED with a fake HTTP client only; NOT exercised against the live Supabase project |
-| Wiring into `app/main.py` / API routes / worker | NOT DONE (deliberately left to a separate change) |
+| Wiring into `app/main.py` / API routes | DONE (`revenue_pipeline.StoreApprovalQueue`); worker not wired |
+| `SupabasePipelineState` + migration `20261226200000` (pipeline state columns/tables) | IMPLEMENTED, TESTED (local PostgreSQL 16 + fake HTTP client); migration NOT applied live |
 | Sending email | NOT PRESENT. Nothing in this module sends anything. |
 | Charging or collecting money | NOT PRESENT. Invoices are records only. |
 
@@ -42,6 +43,18 @@ this against the migration file) and the same CHECK rules:
 - a `won` deal needs `won_at`; a `paid` invoice needs `paid_at`;
 - one invoice per `(provider, provider_ref)`; one touch per
   `provider_message_id`; `positive_replies <= replies`.
+
+Pipeline state (not part of `RevenueStore`): migration
+`20261226200000_revenue_pipeline_state.sql` adds seven nullable columns to
+`gc_agency_touches` in Postgres (`queued_email`, `queued_prospect_key`,
+`planned_for`, `quality_flags`, `content_hash`, `approval_hash`,
+`gmail_thread_id`) plus tables `gc_agency_processed_messages` and
+`gc_agency_pipeline_events`. The SQLite revenue schema does not get these
+columns; locally the same facts stay in `revenue_pipeline.PipelineState`.
+`app/pipeline_state.py` (`SupabasePipelineState`) reads and writes them only
+when `GHOSTCORP_PIPELINE_STATE_BACKEND=supabase`. Status: IMPLEMENTED, TESTED
+on a throwaway local PostgreSQL 16 and with a fake HTTP client; **NOT applied
+live**. See `docs/REVENUE-PIPELINE-RUNBOOK.md` ("Pipeline state").
 
 Differences from Postgres: SQLite has no foreign key from `lead_id` to a leads
 table (leads may live in another database), timestamps are ISO-8601 UTC text,
@@ -102,7 +115,9 @@ integrity error.
 - The Supabase adapter has not been run against the live project. The first
   real run should be read-only (`health()`, `funnel()`), then one write on a
   test lead the owner approves.
-- Not wired into `app/main.py`, the API routes or the worker yet.
+- Not wired into the worker yet.
+- Migration `20261226200000` (pipeline state) is not applied live; Supabase
+  pipeline state stays off until the owner applies it.
 - No RPC/stored procedure for multi-table atomicity on Supabase (see above).
 - `touches` has no column for a reject reason; it is kept in the sequence's
   `stop_reason`.

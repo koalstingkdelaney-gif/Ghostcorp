@@ -14,15 +14,24 @@ What this module does NOT do:
 - It never charges or collects money. Invoice drafts carry no checkout.
 - It never contacts a lead.
 
-Local pipeline state (``PipelineState``) keeps what the live revenue tables
-have no columns for: the content hash taken when a draft was queued, the
-approval hash pinned when it was approved, the Gmail thread of a touch the
-owner recorded as sent, processed Gmail message ids, and pause/resume events.
-It lives in SQLite at ``AGENCY_DB_PATH`` in both modes. If it is missing (for
-example a host with an ephemeral disk), the pipeline fails closed: approval
-needs the hash the owner reviewed, an approved touch without a pinned approval
-hash is not sendable, and a pause derived from the latest metrics row stays on
-until the owner resumes.
+Pipeline state keeps what the original revenue tables have no columns for:
+the content hash taken when a draft was queued, the approval hash pinned when
+it was approved, the Gmail thread of a touch the owner recorded as sent,
+processed Gmail message ids, and pause/resume events. Two stores share one
+interface:
+
+- ``PipelineState`` (default): local SQLite at ``AGENCY_DB_PATH``.
+- ``pipeline_state.SupabasePipelineState``: the same facts in Supabase, used
+  only when the revenue store is Supabase AND
+  ``GHOSTCORP_PIPELINE_STATE_BACKEND=supabase`` (needs migration
+  ``20261226200000_revenue_pipeline_state.sql``, NOT applied live yet). It
+  fails closed when its tables are missing; it never falls back to SQLite.
+
+If local state is missing (for example a host with an ephemeral disk), the
+pipeline fails closed: approval needs the hash the owner reviewed, an approved
+touch without a pinned approval hash is not sendable, and a pause derived from
+the latest metrics row stays on until the owner resumes. Approval hashes and
+Gmail thread ids are write-once in both stores.
 """
 from __future__ import annotations
 
@@ -37,8 +46,10 @@ from . import deal_pipeline, gmail_bridge, outreach_sequencer as seq, reply_tria
 from .approval_queue import (DraftConflict, DraftInvalid, DraftNotFound, STATUS_APPROVED,
                              STATUS_PENDING, STATUS_REJECTED, content_hash)
 from .revenue_store import OWNER_REJECTED_PREFIX, RevenueStoreError
+from .pipeline_state import PipelineStateConflict, PipelineStateUnavailable, SupabasePipelineState
 
 __all__ = ["PipelineState", "StoreApprovalQueue", "SendingPaused", "pause_state",
+           "build_pipeline_state", "PipelineStateConflict", "PipelineStateUnavailable",
            "ingest_replies", "footer_from_body", "configured_sender", "SNIPPET_CHARS"]
 
 SNIPPET_CHARS = 500
@@ -165,13 +176,28 @@ class PipelineState:
         out["quality_flags"] = json.loads(out["quality_flags"] or "[]")
         return out
 
+    def _write_once(self, touch_id: int, column: str, value: str, what: str) -> None:
+        """Set ``column`` once. No metadata row: no-op (as before). The same
+        value again: no-op. A different value: ``PipelineStateConflict``."""
+        if not value:
+            raise ValueError(f"{what} is required")
+        tid = int(touch_id)
+        with self._lock:
+            cur = self.conn.execute(
+                f"UPDATE gc_pipeline_touch_meta SET {column}=? WHERE touch_id=? AND {column}=''",
+                (value, tid))
+            if cur.rowcount:
+                return
+            row = self.conn.execute(
+                f"SELECT {column} FROM gc_pipeline_touch_meta WHERE touch_id=?", (tid,)).fetchone()
+        if row is not None and row[0] != value:
+            raise PipelineStateConflict(f"touch #{tid} already has a different {what} recorded")
+
     def pin_approval(self, touch_id: int, approval_hash: str) -> None:
-        self._exec("UPDATE gc_pipeline_touch_meta SET approval_hash=? WHERE touch_id=?",
-                   (approval_hash, int(touch_id)))
+        self._write_once(touch_id, "approval_hash", approval_hash, "approval hash")
 
     def record_thread(self, touch_id: int, thread_id: str) -> None:
-        self._exec("UPDATE gc_pipeline_touch_meta SET thread_id=? WHERE touch_id=?",
-                   (thread_id, int(touch_id)))
+        self._write_once(touch_id, "thread_id", thread_id, "Gmail thread id")
 
     def sent_threads(self) -> list[dict]:
         rows = self._all("SELECT lead_id, thread_id FROM gc_pipeline_touch_meta"
@@ -215,6 +241,32 @@ class PipelineState:
             " AND metrics_updated_at=?",
             (str(metrics.get("day") or ""), str(metrics.get("updated_at") or "")))
         return row is not None
+
+
+PIPELINE_STATE_BACKENDS = ("sqlite", "supabase")
+
+
+def build_pipeline_state(cfg, revenue_store, revenue_backend: str):
+    """Pick the pipeline-state store. Returns ``(state, backend_name)``.
+
+    ``GHOSTCORP_PIPELINE_STATE_BACKEND`` (``cfg.pipeline_state_backend``):
+    ``sqlite`` (default) keeps local state at ``cfg.db_path``; ``supabase``
+    uses ``SupabasePipelineState`` with the revenue store's own Supabase
+    credentials and requires the revenue store to be Supabase. Anything else,
+    or ``supabase`` without a Supabase revenue store, refuses to start rather
+    than silently keep state somewhere the owner did not choose. Constructing
+    makes no request; the first use checks the schema and fails closed."""
+    choice = (getattr(cfg, "pipeline_state_backend", "") or "sqlite").strip().lower()
+    if choice not in PIPELINE_STATE_BACKENDS:
+        raise RuntimeError("GHOSTCORP_PIPELINE_STATE_BACKEND must be sqlite or supabase")
+    if choice == "sqlite":
+        return PipelineState(cfg.db_path), "sqlite"
+    if revenue_backend != "supabase":
+        raise RuntimeError(
+            "GHOSTCORP_PIPELINE_STATE_BACKEND=supabase needs the Supabase revenue store "
+            "(REVENUE_STORE_BACKEND=supabase with SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)")
+    return SupabasePipelineState(url=revenue_store.url,
+                                 service_role_key=revenue_store.key), "supabase"
 
 
 def pause_state(revenue_store, state: PipelineState) -> dict:
