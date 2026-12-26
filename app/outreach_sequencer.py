@@ -194,6 +194,9 @@ def validate_sender(sender: dict | None) -> dict:
     address = (sender.get("postal_address") or "").strip()
     if not name or _looks_placeholder(name):
         raise ComplianceError("sender business_name is missing or a placeholder")
+    for label, value in (("business_name", name), ("from_name", sender.get("from_name") or "")):
+        if _header_problem(str(value), label):
+            raise ComplianceError(f"sender {label} contains a line break or control character")
     if not address or _looks_placeholder(address):
         raise ComplianceError("sender postal_address is missing or a placeholder")
     if len(address) < 12 or not re.search(r"\d", address) or not re.search(r"[A-Za-z]{2,}", address):
@@ -248,6 +251,13 @@ def _lead_findings(lead: dict, limit: int = 3) -> list[str]:
 
 
 _DECEPTIVE_PREFIX = re.compile(r"^\s*(re|fw|fwd)\s*:", re.IGNORECASE)
+# CR/LF (header injection) and other control characters never belong in a
+# subject line; a lead name carrying them is refused rather than cleaned.
+_HEADER_UNSAFE = re.compile(r"[\x00-\x1f\x7f\u2028\u2029\x85]")
+
+
+def _header_problem(value: str, what: str) -> str:
+    return f"{what} contains a line break or control character" if _HEADER_UNSAFE.search(value or "") else ""
 
 
 def render_touch(lead: dict, touch_number: int, sender: dict) -> dict:
@@ -307,6 +317,9 @@ def render_touch(lead: dict, touch_number: int, sender: dict) -> dict:
 
     if _DECEPTIVE_PREFIX.match(subject):
         raise ComplianceError("subject must not imply a prior thread (Re:/Fwd:)")
+    problem = _header_problem(subject, "subject")
+    if problem:
+        raise ComplianceError(problem)
     return {"subject": subject, "body": f"{body}\n\n{footer}", "footer": footer}
 
 
@@ -514,6 +527,12 @@ def plan_due_touches(leads, touches, replies, suppressions, now, daily_cap: int 
         cap_key = _domain_cap_key(email)
         if cap_key in used_domains:
             continue
+        rendered = None
+        if sender is not None:
+            try:
+                rendered = render_touch(lead, touch_number, sender)
+            except ComplianceError:
+                continue  # e.g. a line break in the lead's name; never drafted
         used_domains.add(cap_key)
         draft = {
             "lead_id": lead.get("id", lead.get("lead_id")),
@@ -527,8 +546,8 @@ def plan_due_touches(leads, touches, replies, suppressions, now, daily_cap: int 
             "body": None,
             "footer": None,
         }
-        if sender is not None:
-            draft.update(render_touch(lead, touch_number, sender))
+        if rendered is not None:
+            draft.update(rendered)
         drafts.append(draft)
     return drafts
 
@@ -565,9 +584,10 @@ def record_approval(draft: dict, approved_by: str, now=None) -> dict:
         raise ApprovalError("approved_by is required")
     if draft.get("status") != STATUS_AWAITING:
         raise ApprovalError(f"only an awaiting_approval draft can be approved (status={draft.get('status')!r})")
-    problem = _footer_problem(draft)
-    if problem or not draft.get("subject"):
-        raise ApprovalError(f"draft is not compliant: {problem or 'no subject'}")
+    problem = _footer_problem(draft) or ("" if draft.get("subject") else "no subject") \
+        or _header_problem(str(draft.get("subject")), "subject")
+    if problem:
+        raise ApprovalError(f"draft is not compliant: {problem}")
     approved = dict(draft)
     approved["status"] = STATUS_APPROVED
     approved["approved_by"] = who
@@ -593,6 +613,10 @@ def assert_sendable(draft: dict, suppressions=None, known_bounces: Iterable[str]
     subject = draft.get("subject") or ""
     if not subject.strip():
         raise NotSendable("draft has no subject")
+    problem = _header_problem(subject, "subject") or _header_problem(
+        str(draft.get("email") or ""), "recipient")
+    if problem:
+        raise NotSendable(problem)
     if int(draft.get("touch_number") or 0) == 1 and _DECEPTIVE_PREFIX.match(subject):
         raise NotSendable("first touch subject must not start with Re:/Fwd:")
     quality = email_quality(draft.get("email") or "", known_bounces)

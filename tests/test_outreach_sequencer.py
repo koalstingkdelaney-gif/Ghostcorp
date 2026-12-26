@@ -335,3 +335,47 @@ def test_assert_sendable_refuses_re_subject_on_touch_one():
     approved = record_approval(d, "owner")
     with pytest.raises(NotSendable):
         assert_sendable(approved)
+
+
+# -- header safety (CR/LF in lead names never reaches a subject) -----------
+
+from app import outreach_sequencer as seq  # noqa: E402
+
+def test_render_touch_refuses_line_breaks_in_subject():
+    sender = {"business_name": "Ghost Corp", "postal_address": "742 Evergreen Terrace, Springfield, IN 47001"}
+    for name in ("Acme\r\nBcc: victim@example.com", "Acme\nHVAC", "Acme\x00", "Acme\u2028HVAC"):
+        with pytest.raises(seq.ComplianceError):
+            seq.render_touch({"name": name}, 1, sender)
+
+
+def test_planner_skips_lead_with_unsafe_name_and_keeps_others():
+    sender = {"business_name": "Ghost Corp", "postal_address": "742 Evergreen Terrace, Springfield, IN 47001"}
+    leads = [{"id": 1, "email": "a@one.com", "name": "Bad\r\nBcc: x@evil.example"},
+             {"id": 2, "email": "b@one.com", "name": "Good Co"},   # same domain, gets the slot
+             {"id": 3, "email": "c@two.com", "name": "Other Co"}]
+    drafts = seq.plan_due_touches(leads, [], [], {}, "2026-12-28", 25, sender=sender)
+    assert sorted(d["lead_id"] for d in drafts) == [2, 3]
+    assert all("\n" not in d["subject"] and "\r" not in d["subject"] for d in drafts)
+
+
+def test_sender_name_with_line_break_is_refused():
+    with pytest.raises(seq.ComplianceError):
+        seq.validate_sender({"business_name": "Ghost\r\nCorp",
+                             "postal_address": "742 Evergreen Terrace, Springfield, IN 47001"})
+    with pytest.raises(seq.ComplianceError):
+        seq.validate_sender({"business_name": "Ghost Corp", "from_name": "Pat\nX",
+                             "postal_address": "742 Evergreen Terrace, Springfield, IN 47001"})
+
+
+def test_approval_and_send_guard_refuse_line_breaks_in_subject():
+    sender = {"business_name": "Ghost Corp", "postal_address": "742 Evergreen Terrace, Springfield, IN 47001"}
+    [draft] = seq.plan_due_touches([{"id": 1, "email": "a@one.com", "name": "Acme"}],
+                                   [], [], {}, "2026-12-28", 25, sender=sender)
+    bad = dict(draft, subject="Hello\r\nBcc: x@evil.example")
+    with pytest.raises(seq.ApprovalError):
+        seq.record_approval(bad, "Owner")
+    approved = seq.record_approval(draft, "Owner")
+    tampered = dict(approved, subject="Hi\nBcc: x@evil.example")
+    tampered["approval_hash"] = seq._content_hash(tampered)  # even with a matching hash
+    with pytest.raises(seq.NotSendable):
+        seq.assert_sendable(tampered)

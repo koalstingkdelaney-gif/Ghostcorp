@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import sqlite3
 import threading
 from datetime import date, datetime, timezone
@@ -154,8 +155,11 @@ def _approval_problem(touch: Mapping[str, Any]) -> str:
         return "body has no opt-out line"
     if "business offer" not in body:
         return "body does not identify the message as a business offer"
-    if not (touch.get("subject") or "").strip():
+    subject = touch.get("subject") or ""
+    if not subject.strip():
         return "no subject"
+    if re.search(r"[\x00-\x1f\x7f\u2028\u2029\x85]", subject):
+        return "subject contains a line break or control character"
     return ""
 
 
