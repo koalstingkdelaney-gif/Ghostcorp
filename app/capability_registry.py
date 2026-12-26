@@ -163,7 +163,8 @@ class CapabilityRegistry:
                     raise ValueError("capability already exists in this department and domain") from exc
                 raise
             self._audit(conn, ident, actor, "created", None, payload.version, {"status": "PROPOSED"})
-            return self.get(ident)
+            row = conn.execute("SELECT * FROM gc_capabilities WHERE id=?", (ident,)).fetchone()
+            return self._record(row)
 
     def get(self, ident):
         with self.registry.connection() as conn:
@@ -247,7 +248,8 @@ class CapabilityRegistry:
             if cur.rowcount != 1:
                 raise RuntimeError("version conflict")
             self._audit(conn, ident, actor, "updated", current["version"], data["version"], data)
-            return self.get(ident)
+            row = conn.execute("SELECT * FROM gc_capabilities WHERE id=?", (ident,)).fetchone()
+            return self._record(row)
 
     def transition(self, ident, payload: CapabilityTransition, actor):
         current = self.get(ident)
@@ -272,7 +274,8 @@ class CapabilityRegistry:
                          (payload.status, ident))
             self._audit(conn, ident, actor, "status_transition", current["version"], current["version"],
                         {"from": current["status"], "to": payload.status, "evidence_note": payload.evidence_note})
-            return self.get(ident)
+            row = conn.execute("SELECT * FROM gc_capabilities WHERE id=?", (ident,)).fetchone()
+            return self._record(row)
 
     def history(self, ident, limit=100):
         with self.registry.connection() as conn:
