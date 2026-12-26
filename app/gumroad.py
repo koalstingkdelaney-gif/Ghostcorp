@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from urllib.parse import quote
 
 import httpx
+
+from app.sqlite_locking import locked
 
 
 class GumroadError(ValueError):
@@ -26,6 +29,7 @@ def _truthy(value) -> bool:
 
 class GumroadSales:
     def __init__(self, db_path: str, transport=None):
+        self._lock = threading.RLock()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30)
@@ -97,25 +101,28 @@ class GumroadSales:
         currency = str(sale.get("currency", "")).upper()
         provider_created_at = str(sale.get("created_at", ""))
         now = int(time.time())
-        self.conn.execute(
-            """INSERT INTO gumroad_verified_sales
-               (sale_id,product_permalink,status,amount_raw,currency,
-                provider_created_at,verified_at,updated_at)
-               VALUES(?,?,?,?,?,?,?,?)
-               ON CONFLICT(sale_id) DO UPDATE SET
-                 product_permalink=excluded.product_permalink,
-                 status=excluded.status,amount_raw=excluded.amount_raw,
-                 currency=excluded.currency,
-                 provider_created_at=excluded.provider_created_at,
-                 updated_at=excluded.updated_at""",
-            (sale_id, permalink, status, amount_raw, currency,
-             provider_created_at, now, now),
-        )
-        self.conn.commit()
+        # Only the write holds the lock; the provider request above does not.
+        with self._lock:
+            self.conn.execute(
+                """INSERT INTO gumroad_verified_sales
+                   (sale_id,product_permalink,status,amount_raw,currency,
+                    provider_created_at,verified_at,updated_at)
+                   VALUES(?,?,?,?,?,?,?,?)
+                   ON CONFLICT(sale_id) DO UPDATE SET
+                     product_permalink=excluded.product_permalink,
+                     status=excluded.status,amount_raw=excluded.amount_raw,
+                     currency=excluded.currency,
+                     provider_created_at=excluded.provider_created_at,
+                     updated_at=excluded.updated_at""",
+                (sale_id, permalink, status, amount_raw, currency,
+                 provider_created_at, now, now),
+            )
+            self.conn.commit()
         return {"outcome": "recorded", "sale_id": sale_id, "product_permalink": permalink,
                 "status": status, "amount_raw": amount_raw, "currency": currency,
                 "amount_units": "GUMROAD_API_RAW_UNCONVERTED"}
 
+    @locked
     def list(self, limit: int = 100) -> list[dict]:
         limit = max(1, min(int(limit), 300))
         rows = self.conn.execute(

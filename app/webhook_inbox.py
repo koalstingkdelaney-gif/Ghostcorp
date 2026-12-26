@@ -1,10 +1,12 @@
 """Deduplicate provider events after their raw request signatures are verified."""
 from __future__ import annotations
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from dataclasses import dataclass
 from app.webhook_security import WebhookVerification
+from app.sqlite_locking import locked
 
 class WebhookInboxError(ValueError):
     pass
@@ -18,6 +20,7 @@ class InboxResult:
 
 class WebhookInbox:
     def __init__(self, db_path: str):
+        self._lock = threading.RLock()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30)
@@ -33,6 +36,7 @@ class WebhookInbox:
         """)
         self.conn.commit()
 
+    @locked
     def accept_verified(self, *, verification: WebhookVerification, event_id: str) -> InboxResult:
         if not isinstance(verification, WebhookVerification):
             raise WebhookInboxError("verified webhook evidence is required")
@@ -59,6 +63,7 @@ class WebhookInbox:
             self.conn.rollback()
             raise
 
+    @locked
     def mark_processed(self, *, provider: str, event_id: str) -> bool:
         self.conn.execute("BEGIN IMMEDIATE")
         try:
@@ -80,6 +85,7 @@ class WebhookInbox:
             self.conn.rollback()
             raise
 
+    @locked
     def get(self, *, provider: str, event_id: str) -> dict | None:
         row = self.conn.execute(
             "SELECT * FROM webhook_inbox WHERE provider=? AND event_id=?",

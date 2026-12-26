@@ -8,9 +8,12 @@ import hashlib
 import json
 import secrets
 import sqlite3
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+
+from app.sqlite_locking import locked
 
 
 def _now():
@@ -50,6 +53,7 @@ CAPABILITIES = [
 
 class PlatformRegistry:
     def __init__(self, db_path):
+        self._lock = threading.RLock()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30)
@@ -109,6 +113,7 @@ class PlatformRegistry:
             (_now(), *sorted(ALLOWED_CAPABILITY_STATUSES)))
         self.conn.commit()
 
+    @locked
     def capabilities(self):
         rows = self.conn.execute(
             """SELECT slug,title,status,detail,updated_at,dependencies,permissions,last_test,owner_action
@@ -122,6 +127,7 @@ class PlatformRegistry:
             result.append(item)
         return result
 
+    @locked
     def enroll(self, display_name, consent_version, resources):
         display_name = str(display_name).strip()
         if len(display_name) < 2 or len(display_name) > 80:
@@ -148,6 +154,7 @@ class PlatformRegistry:
         return {"node_id": node_id, "status": "PENDING_REVIEW",
                 "resources_recorded": clean, "message": "No workload can run before explicit approval."}
 
+    @locked
     def approve(self, node_id):
         token = secrets.token_urlsafe(36)
         digest = hashlib.sha256(token.encode()).hexdigest()
@@ -167,6 +174,7 @@ class PlatformRegistry:
         return {"node_id": node_id, "status": "ACTIVE", "node_token": token,
                 "warning": "Store this token securely; it is shown only once."}
 
+    @locked
     def authenticate(self, token):
         digest = hashlib.sha256(token.encode()).hexdigest()
         row = self.conn.execute(
@@ -174,6 +182,7 @@ class PlatformRegistry:
             (digest,)).fetchone()
         return dict(row) if row and row["status"] == "ACTIVE" else None
 
+    @locked
     def heartbeat(self, node_id, metrics):
         cpu, ram = metrics.get("cpu_percent"), metrics.get("ram_used_mb")
         safe = {
@@ -189,6 +198,7 @@ class PlatformRegistry:
             raise LookupError("active contributor not found")
         return {"node_id": node_id, "status": "ACTIVE", "metrics": safe, "received_at": _now()}
 
+    @locked
     def revoke(self, node_id):
         cur = self.conn.execute(
             "UPDATE compute_contributors SET status='REVOKED',token_hash='' WHERE node_id=?",
@@ -198,6 +208,7 @@ class PlatformRegistry:
             raise LookupError("contributor not found")
         return {"node_id": node_id, "status": "REVOKED"}
 
+    @locked
     def list_nodes(self):
         rows = self.conn.execute(
             """SELECT node_id,display_name,consent_version,resources,status,last_seen,metrics,created_at
@@ -210,6 +221,7 @@ class PlatformRegistry:
             result.append(item)
         return result
 
+    @locked
     def capacity_snapshot(self):
         rows = self.conn.execute(
             "SELECT resources,metrics,last_seen FROM compute_contributors WHERE status='ACTIVE'"
@@ -259,6 +271,7 @@ class PlatformRegistry:
         return {"items": result, "recent_seconds": recent_seconds,
                 "note": "Heartbeat recency only; not proof of hosting, available capacity, or failover."}
 
+    @locked
     def summary(self):
         rows = self.conn.execute(
             "SELECT status,COUNT(*) AS n FROM compute_contributors GROUP BY status").fetchall()

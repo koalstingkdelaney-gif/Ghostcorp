@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import os
 import re
 import sqlite3
+import threading
 import time
 from pathlib import Path
+
+from app.sqlite_locking import locked
 
 
 class FeedbackError(ValueError):
@@ -21,6 +23,7 @@ class FeedbackError(ValueError):
 
 class CustomerFeedback:
     def __init__(self, db_path: str):
+        self._lock = threading.RLock()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30)
@@ -53,6 +56,7 @@ class CustomerFeedback:
             raise FeedbackError("public feedback rate-limit secret is not configured")
         return hmac.new(secret.encode(), client_ip.encode(), hashlib.sha256).hexdigest()
 
+    @locked
     def submit(self, problem: str, context: str, email: str,
                contact_permission: bool, fingerprint: str) -> dict:
         problem = problem.strip()
@@ -103,6 +107,7 @@ class CustomerFeedback:
                 self.conn.rollback()
             raise
 
+    @locked
     def get(self, submission_id: int) -> dict | None:
         row = self.conn.execute(
             "SELECT * FROM customer_problem_submissions WHERE id=?",
@@ -110,6 +115,7 @@ class CustomerFeedback:
         ).fetchone()
         return dict(row) if row else None
 
+    @locked
     def list(self, status: str = "NEW", limit: int = 100) -> list[dict]:
         if status not in {"NEW", "REVIEWED", "ROADMAP", "CLOSED", "ALL"}:
             raise FeedbackError("invalid submission status")
@@ -125,6 +131,7 @@ class CustomerFeedback:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    @locked
     def update_status(self, submission_id: int, status: str) -> dict:
         if status not in {"REVIEWED", "ROADMAP", "CLOSED"}:
             raise FeedbackError("status must be REVIEWED, ROADMAP, or CLOSED")

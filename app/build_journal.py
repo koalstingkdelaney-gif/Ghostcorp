@@ -4,11 +4,13 @@ Only explicitly approved, non-sensitive engineering events can be published.
 Never store prompts, secrets, customer data, personal identity, internal URLs,
 stack traces, or raw model conversations here.
 """
-import json
 import re
 import sqlite3
+import threading
 import time
 from pathlib import Path
+
+from app.sqlite_locking import locked
 
 ALLOWED_CATEGORIES = {"milestone", "release", "test", "incident_resolved", "research"}
 ALLOWED_STATES = {"implemented", "tested", "deployed", "live_verified", "blocked"}
@@ -20,6 +22,7 @@ def _now():
 
 class BuildJournal:
     def __init__(self, db_path):
+        self._lock = threading.RLock()
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
@@ -53,6 +56,7 @@ class BuildJournal:
         if not event["title"].strip() or not event["summary"].strip():
             raise ValueError("title and summary are required")
 
+    @locked
     def publish(self, event):
         self.validate(event)
         try:
@@ -68,6 +72,7 @@ class BuildJournal:
         except sqlite3.IntegrityError:
             return "duplicate"
 
+    @locked
     def list_public(self, limit=50):
         rows = self.conn.execute(
           """SELECT category,title,summary,state,commit_ref,created_at

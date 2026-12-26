@@ -80,7 +80,8 @@ class AgentWorkspaceManager:
             query += " WHERE agent_id=?"
             args = (agent_id,)
         query += " ORDER BY created_at DESC LIMIT 500"
-        return [dict(row) for row in self.conn.execute(query, args).fetchall()]
+        with self._lock:
+            return [dict(row) for row in self.conn.execute(query, args).fetchall()]
 
     def release(self, workspace_id):
         if not isinstance(workspace_id, str) or not _WORKSPACE.fullmatch(workspace_id):
@@ -108,9 +109,10 @@ class AgentWorkspaceManager:
 
     def cleanup_expired(self, limit=100):
         now = int(self.clock())
-        rows = self.conn.execute(
-            "SELECT workspace_id FROM agent_workspaces WHERE status='ACTIVE' AND expires_at<=? "
-            "ORDER BY expires_at LIMIT ?", (now, max(1, min(int(limit), 500)))).fetchall()
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT workspace_id FROM agent_workspaces WHERE status='ACTIVE' AND expires_at<=? "
+                "ORDER BY expires_at LIMIT ?", (now, max(1, min(int(limit), 500)))).fetchall()
         results = []
         for row in rows:
             try:
