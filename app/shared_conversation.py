@@ -46,13 +46,23 @@ def _tokens_are_distinct() -> bool:
 
 
 def _storage_is_durable(db_path: str) -> bool:
-    # Render's default free filesystem is ephemeral. Never accept collaboration
-    # writes there and then describe them as restart-safe.
+    # SQLite in-memory databases never survive a new connection or process.
+    if db_path == ":memory:":
+        return False
     if os.environ.get("RENDER", "").lower() in {"1", "true", "yes"}:
-        resolved = str(Path(db_path).resolve())
-        return not (resolved == "/tmp" or resolved.startswith("/tmp/"))
+        # Render filesystems are ephemeral unless a persistent disk is attached.
+        # Require an explicit mount-root setting and verify the DB is inside it.
+        configured_root = os.environ.get("GHOSTCORP_BRIDGE_PERSISTENT_DIR", "").strip()
+        if not configured_root:
+            return False
+        root = Path(configured_root).resolve()
+        database = Path(db_path).resolve()
+        try:
+            database.relative_to(root)
+        except ValueError:
+            return False
+        return root.is_dir() and os.access(root, os.W_OK)
     return True
-
 
 def create_shared_conversation_router(db_path: str):
     router = APIRouter(prefix="/api/collaboration/v1", tags=["Shared AI Conversation"])
