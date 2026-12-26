@@ -30,7 +30,8 @@ Do not commit `.env`, database files, generated model weights, or secrets.
    boundaries and failure paths, and document behavior and known limitations.
 3. Run the test suite and include the command and results in your pull request.
    State whether live services, deployment or hardware were actually tested.
-4. Use GitHub issues for reproducible non-sensitive bugs and feature requests.
+4. Follow [the Genesis benchmark and continuous-completion contract](docs/GHOSTCORP-GENESIS-BENCHMARKS-AND-CONTINUOUS-COMPLETION.md): inspect current PRs/CI/status before work, use an isolated branch, record exact evidence and lifecycle states, and never invent benchmark or device results.
+5. Use GitHub issues for reproducible non-sensitive bugs and feature requests.
    Include steps, expected/actual behavior, environment and sanitized logs.
    Do not post credentials, private data or vulnerability details in issues;
    follow [SECURITY.md](SECURITY.md) instead.
