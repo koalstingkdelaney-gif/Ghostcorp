@@ -7,7 +7,7 @@ pipelines. Calling/SMS endpoints exist only to return the disabled state.
 import os
 import re
 from fastapi import FastAPI, HTTPException, Header, Depends, Cookie, Request, Query
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from urllib.parse import parse_qs
 from pydantic import BaseModel, Field
@@ -30,7 +30,7 @@ from .service_workflow import WebsiteServiceWorkflow, ServiceWorkflowError
 from . import outreach_sequencer, reply_triage, revenue_metrics
 from .approval_queue import DraftConflict, DraftInvalid, DraftNotFound
 from . import deal_pipeline, gmail_bridge, revenue_pipeline
-from .revenue_pipeline import PipelineState, StoreApprovalQueue
+from .revenue_pipeline import PipelineStateUnavailable, StoreApprovalQueue
 from .revenue_store import RevenueStoreError, SqliteRevenueStore, SupabaseRevenueStore
 from . import revenue_reporting
 
@@ -63,7 +63,8 @@ def _build_revenue_store(cfg):
 
 
 revenue_store, revenue_store_backend = _build_revenue_store(settings)
-pipeline_state = PipelineState(settings.db_path)
+pipeline_state, pipeline_state_backend = revenue_pipeline.build_pipeline_state(
+    settings, revenue_store, revenue_store_backend)
 # Drafts persist as gc_agency_touches rows through revenue_store; the lead
 # store is looked up at call time so tests and reconfiguration see main.store.
 approval_queue = StoreApprovalQueue(revenue_store, pipeline_state, lambda: store,
@@ -153,6 +154,15 @@ def recorded_actor(identity: dict, given_name: str, field: str) -> str:
 
 
 app = FastAPI(title="GhostCorp Web Agency", version=__version__)
+
+
+@app.exception_handler(PipelineStateUnavailable)
+async def _pipeline_state_unavailable(request: Request, exc: PipelineStateUnavailable):
+    # Fail closed: the durable pipeline-state store is missing or unreachable.
+    return JSONResponse({"detail": str(exc)}, status_code=503,
+                        headers={"Cache-Control": "no-store"})
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[os.environ.get("GHOSTCORP_SITE_ORIGIN", "https://ghostcorpnet.com").rstrip("/")],

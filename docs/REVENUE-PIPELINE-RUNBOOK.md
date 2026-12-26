@@ -22,10 +22,15 @@ draft → daily health check.
 | Deals (open, advance under the stage machine) | IMPLEMENTED · TESTED · NOT DEPLOYED |
 | Invoice drafts (rate card, no checkout) | IMPLEMENTED · TESTED · NOT DEPLOYED |
 | Daily rollup + sending-health brake (423 until you resume) | IMPLEMENTED · TESTED · NOT DEPLOYED |
+| Pipeline state in SQLite (`PipelineState`, default) | IMPLEMENTED · TESTED · NOT DEPLOYED |
+| Pipeline state in Supabase (`SupabasePipelineState`, opt-in via `GHOSTCORP_PIPELINE_STATE_BACKEND=supabase`) | IMPLEMENTED · TESTED (fake PostgREST + parity tests with SQLite) · NOT DEPLOYED |
+| Migration `20261226200000_revenue_pipeline_state.sql` (+ rollback) | IMPLEMENTED · TESTED on a throwaway local PostgreSQL 16 (both orders with `20261226180000`, rollback, reapply) · **NOT APPLIED live** |
 | Reading Gmail, creating Gmail drafts, sending | NOT IMPLEMENTED here, by design: your own tooling / you |
 | Hosted checkout for invoices | NOT IMPLEMENTED (separate, owner-approved step) |
 
 Tests: `tests/test_revenue_pipeline_api.py` (20 end-to-end route tests),
+`tests/test_pipeline_state.py` (20 tests: Supabase state store, SQLite parity,
+fail-closed checks, fresh-host end-to-end routes, migration text),
 plus the existing `tests/test_approval_api.py` and `tests/test_revenue_workflow_api.py`,
 now wired to the store-backed queue.
 
@@ -40,7 +45,8 @@ now wired to the store-backed queue.
 | `GHOSTCORP_OUTREACH_DAILY_CAP` | queueing | drafts queued per day, default 25, max 50. A request can lower it, never raise it |
 | `REVENUE_STORE_BACKEND` | storage | `sqlite` or `supabase`; defaults to `AGENCY_STORE_BACKEND` |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase mode | Supabase is used only when **both** are set; otherwise SQLite at `AGENCY_DB_PATH` |
-| `AGENCY_DB_PATH` | local state | must be on a persistent disk (see "Local state" below) |
+| `AGENCY_DB_PATH` | local state | must be on a persistent disk (see "Pipeline state" below) |
+| `GHOSTCORP_PIPELINE_STATE_BACKEND` | pipeline state | `sqlite` (default) or `supabase`. Leave unset until migration `20261226200000` is applied. `supabase` also needs the Supabase revenue store, otherwise the app refuses to start |
 
 Use the same backend for leads and revenue tables: in Supabase, revenue rows
 reference `gc_agency_leads(id)`, so `AGENCY_STORE_BACKEND=supabase` too.
@@ -164,17 +170,54 @@ curl -sX POST "$API/api/outreach/resume" -H "X-Federation-Admin: $TOKEN" \
 Who resumed is written to the audit log: `github:<login>` for a verified owner
 session, `admin-token:<your name>` when the admin token is used.
 
-## Local state
+## Pipeline state
 
-The live revenue tables have no columns for: the content hash taken at
-queueing, the approval hash pinned at approval, Gmail thread ids, processed
-message ids and pause/resume events. These live in SQLite at `AGENCY_DB_PATH`
-in both modes (tables `gc_pipeline_touch_meta`, `gc_pipeline_processed_messages`,
+Facts the original revenue tables have no columns for: the content hash taken
+at queueing (with the queued recipient, prospect key, planned day and quality
+flags), the approval hash pinned at approval, Gmail thread ids, processed
+message ids and pause/resume events.
+
+**Default: local SQLite** at `AGENCY_DB_PATH`, in both store modes (tables
+`gc_pipeline_touch_meta`, `gc_pipeline_processed_messages`,
 `gc_pipeline_control`). If that file is lost, the pipeline fails closed:
 approving needs the hash shown on the review page, an approved touch without a
 pinned approval hash cannot get a Gmail payload (reject and re-plan it), a pause
 derived from the latest metrics row stays on until you resume, and already
 ingested messages would be ingested again.
+
+**Opt-in: Supabase** (for diskless or redeployed hosts). Status: migration
+IMPLEMENTED and TESTED on a throwaway local PostgreSQL 16 only, **NOT applied
+live**. Steps, each needing your approval:
+
+1. Back up the project, then apply
+   `supabase/migrations/20261226200000_revenue_pipeline_state.sql`. It is
+   additive: seven nullable columns on `gc_agency_touches` (`queued_email`,
+   `queued_prospect_key`, `planned_for`, `quality_flags`, `content_hash`,
+   `approval_hash`, `gmail_thread_id`), two partial indexes, a write-once
+   trigger, and two new tables `gc_agency_processed_messages` and
+   `gc_agency_pipeline_events` (RLS on, no policies, anon/authenticated
+   revoked, service role select+insert only). It works before or after
+   `20261226180000` (content lock); each creates only its own trigger.
+2. Set `GHOSTCORP_PIPELINE_STATE_BACKEND=supabase` (with
+   `REVENUE_STORE_BACKEND=supabase` and both Supabase variables) and redeploy.
+3. The first request checks the tables and columns. If they are missing or
+   Supabase is unreachable, pipeline routes answer **503** with the migration
+   name and record nothing; there is no silent fallback to SQLite (that could
+   re-process replies or forget approvals).
+
+Existing SQLite state is not copied over. Touches queued or approved before the
+switch show `integrity: unverified`; an approved touch with no pinned approval
+hash is not sendable (reject and re-plan it). Processed message ids from SQLite
+are not carried over, so do not re-ingest old messages right after switching
+(or ingest only messages newer than the switch).
+
+Write-once rules (both stores): an approval hash and a Gmail thread id are set
+once; repeating the same value is a no-op, a different value is refused (409).
+In Postgres the trigger also refuses changing or clearing any of the seven
+columns once a touch has been approved (a NULL may still be filled once, for
+touches approved before the migration). Rollback:
+`supabase/rollback/20261226200000_revenue_pipeline_state_down.sql` (destructive
+for that state; unset the flag first; run before rolling back `20261226000000`).
 
 ## Known gaps
 
@@ -182,5 +225,10 @@ ingested messages would be ingested again.
   touches, replies and deals.
 - The review page covers approve/reject only; the other steps are API calls.
 - No Gmail reader or draft creator is included or connected.
-- Local state is not in Supabase; moving it needs a new additive migration
-  (not written, not applied).
+- Supabase pipeline state needs migration `20261226200000` applied live
+  (written and tested locally, NOT applied); until then the default SQLite
+  state needs a persistent disk.
+- Reply ingest records the reply, then marks the message processed: two
+  writes, not one transaction. A crash between them can record one reply twice
+  on the next ingest (in either store).
+- No tool copies existing SQLite pipeline state into Supabase.

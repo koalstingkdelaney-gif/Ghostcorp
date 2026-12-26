@@ -53,6 +53,9 @@ class Settings:
     sender_postal_address: str = ""
     booking_url: str = ""
     outreach_daily_cap: int = OUTREACH_DAILY_CAP_DEFAULT
+    # GHOSTCORP_PIPELINE_STATE_BACKEND: sqlite (default) | supabase. Supabase
+    # needs migration 20261226200000 applied first; see REVENUE-PIPELINE-RUNBOOK.
+    pipeline_state_backend: str = "sqlite"
 
 
 def load_settings() -> Settings:
@@ -73,4 +76,6 @@ def load_settings() -> Settings:
         sender_postal_address=os.environ.get("GHOSTCORP_SENDER_POSTAL_ADDRESS", "").strip(),
         booking_url=os.environ.get("GHOSTCORP_BOOKING_URL", "").strip(),
         outreach_daily_cap=_daily_cap(),
+        pipeline_state_backend=os.environ.get("GHOSTCORP_PIPELINE_STATE_BACKEND",
+                                              "sqlite").strip().lower() or "sqlite",
     )
