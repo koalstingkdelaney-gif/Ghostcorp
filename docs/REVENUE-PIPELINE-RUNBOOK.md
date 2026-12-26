@@ -161,7 +161,8 @@ curl -sX POST "$API/api/outreach/resume" -H "X-Federation-Admin: $TOKEN" \
   -H 'Content-Type: application/json' -d '{"resumed_by": "<your name>", "note": "why"}'
 ```
 
-Who resumed is written to the audit log.
+Who resumed is written to the audit log: `github:<login>` for a verified owner
+session, `admin-token:<your name>` when the admin token is used.
 
 ## Local state
 

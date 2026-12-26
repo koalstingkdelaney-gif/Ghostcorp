@@ -34,6 +34,10 @@ this against the migration file) and the same CHECK rules:
 - a `sent` touch must have `sent_at`;
 - at most one `active` sequence per lead (partial unique index);
 - `stop_reason` is required when a sequence is `stopped`;
+- once a touch is `approved` or `sent`, its subject, body, `footer_present`,
+  `approved_by` and `approved_at` cannot change and it cannot return to
+  `draft`/`awaiting_approval` (trigger `gc_agency_touches_lock_content`;
+  Postgres in migration `20261226180000_revenue_touch_content_lock.sql`);
 - reply `snippet` is at most 500 characters; `confidence` is null or 0..1;
 - a `won` deal needs `won_at`; a `paid` invoice needs `paid_at`;
 - one invoice per `(provider, provider_ref)`; one touch per
@@ -49,9 +53,9 @@ and booleans are 0/1 integers (returned as Python `bool` for touches).
 | --- | --- |
 | `start_sequence(lead_id) -> int` | Idempotent: returns the existing active sequence id, else creates one. On Supabase a lost race on the unique index (409) re-reads the winner. |
 | `stop_sequence(sequence_id, reason) -> bool` | Reason required. Only stops an `active` sequence; cancels its `draft`/`awaiting_approval`/`approved` touches. Returns False if it was not active. |
-| `save_draft(sequence_id, draft) -> touch_id` | Takes the dict from `outreach_sequencer.plan_due_touches`/`render_touch`. Stores `awaiting_approval`; `footer_present` = `draft['footer']` non-empty and contained in `draft['body']`. Refuses a non-active sequence, a lead mismatch, touch numbers outside 1..3 and duplicates. |
-| `approve_touch(touch_id, approved_by) -> dict` | Only from `awaiting_approval`, sequence must be active. Re-verifies the stored touch: `footer_present`, opt-out line and "business offer" label still in the body, non-empty subject. Records approver and time. |
-| `reject_touch(touch_id, reason) -> dict` | Cancels an unsent draft and stops the sequence with `stop_reason = "owner_rejected: <reason>"`. The planner then sees that touch as `rejected` and never re-plans the lead. |
+| `save_draft(sequence_id, draft) -> touch_id` | Takes the dict from `outreach_sequencer.plan_due_touches`/`render_touch`. Stores `awaiting_approval`; `footer_present` is derived from the body: its own trailing footer block must carry the opt-out line and the business-offer label and equal `draft['footer']`. Refuses a non-active sequence, a lead mismatch, touch numbers outside 1..3 and duplicates. |
+| `approve_touch(touch_id, approved_by, postal_address=None) -> dict` | Only from `awaiting_approval`, sequence must be active. Re-verifies the stored touch: `footer_present`, opt-out line and "business offer" label in the body's trailing footer, the configured postal address there when `postal_address` is given (`""` = not configured, refused), a non-empty subject without line breaks. Records approver and time. |
+| `reject_touch(touch_id, reason) -> dict` | Cancels an unsent draft and stops the sequence with `stop_reason = "owner_rejected: <reason>"` (on Supabase the sequence is stopped first, so a failure part-way leaves the lead stopped). The planner then sees that touch as `rejected` and never re-plans the lead. |
 | `mark_sent(touch_id, provider_message_id) -> dict` | RECORDS a send done elsewhere. Refuses unless `approved`. Idempotent for the same provider id; refuses a provider id already on another touch. Touch 3 sent completes the sequence. |
 | `list_touches(status=None, limit=100)` | Oldest first; status validated. |
 | `touch_history_for_planner()` | `[{lead_id, touch_number, status, sent_at}]` for `plan_due_touches`. |

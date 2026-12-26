@@ -25,7 +25,10 @@ compliance footer that cannot be left off.
 | 2 | +3 after touch 1 | Short bump |
 | 3 | +5 after touch 2 (day +8) | Break-up / closing the loop |
 
-Saturdays, Sundays, and any passed-in holidays are never send dates.
+Saturdays, Sundays, and any passed-in holidays are never send dates. "Today"
+is the business-local date in `America/Indiana/Indianapolis` (`local_today`);
+the live routes pass `planning_holidays(today)` (US federal holidays as
+observed, this year and next, from `us_federal_holidays`).
 
 ### Public functions
 
@@ -33,8 +36,9 @@ Saturdays, Sundays, and any passed-in holidays are never send dates.
 - `render_touch(lead, touch_number, sender)` → `{"subject", "body", "footer"}`.
 - `compliance_footer(sender)` → footer text; raises `ComplianceError` without a business name and a plausible physical postal address.
 - `email_quality(email, known_bounces=())` → `{"email", "blocked", "flags"}`.
-- `record_approval(draft, approved_by, now=None)` → new approved draft with a pinned content hash.
-- `assert_sendable(draft, suppressions=None, known_bounces=())` → raises `NotSendable` unless approved, unchanged since approval, footer intact, subject honest, recipient not blocked/suppressed.
+- `record_approval(draft, approved_by, now=None, *, postal_address=None)` → new approved draft with a pinned content hash. With `postal_address` the body's trailing footer must carry it.
+- `assert_sendable(draft, suppressions=None, known_bounces=(), *, postal_address=None)` → raises `NotSendable` unless approved, unchanged since approval, footer intact (and carrying `postal_address`, when given), subject honest and free of line breaks, recipient not blocked/suppressed.
+- `local_today(now=None)`, `us_federal_holidays(year)`, `planning_holidays(today)`, `trailing_footer(body)`, `postal_address_problem(body, address)`.
 - Helpers: `sequence_state`, `suppressions_from_store`, `suppressions_from_replies`, `classify_reply_text`, `add_business_days`.
 
 ### Rules enforced
@@ -43,7 +47,7 @@ Saturdays, Sundays, and any passed-in holidays are never send dates.
 - **Caps:** `daily_cap` per batch; at most one touch per recipient domain per day (free webmail such as gmail.com is capped per address instead). Touches already sent today and drafts in flight count against the domain cap.
 - **Priority:** follow-ups before new leads, then score, then lead id.
 - **Footer on every touch:** business name, physical postal address, "This is a business offer from …", and `Reply "stop" and we won't email you again.`
-- **Subjects:** no `Re:`/`Fwd:` — the templates never use them and `assert_sendable` refuses one on touch 1.
+- **Subjects:** no `Re:`/`Fwd:` — the templates never use them and `assert_sendable` refuses one on touch 1. A subject with a line break or control character (for example from a lead name) is refused by `render_touch` (the planner skips that lead), `record_approval` and `assert_sendable`.
 - **Email quality:** malformed and known-bounce addresses are blocked; role inboxes (info@, office@ …) and free webmail are allowed but flagged.
 
 ## Limits (honest)
