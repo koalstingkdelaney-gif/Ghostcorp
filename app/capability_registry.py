@@ -298,6 +298,15 @@ class CapabilityRegistry:
                 "SELECT * FROM gc_capability_history WHERE capability_id=? ORDER BY created_at,id LIMIT ?",
                 (ident, limit)).fetchall()]
 
+    def stats(self):
+        with self.registry.connection() as conn:
+            total = conn.execute("SELECT count(*) FROM gc_capabilities").fetchone()[0]
+            rows = conn.execute("SELECT status, count(*) AS count FROM gc_capabilities GROUP BY status").fetchall()
+            departments = conn.execute("SELECT count(DISTINCT department) FROM gc_capabilities").fetchone()[0]
+            return {"total_records": total, "departments": departments,
+                    "by_status": {row["status"]: row["count"] for row in rows},
+                    "execution_enabled": False}
+
     def retrieve(self, payload: CapabilityRetrieveInput):
         candidates = self.search(payload.query, limit=100, offset=0,
                                  department=payload.department, domain=payload.domain)
