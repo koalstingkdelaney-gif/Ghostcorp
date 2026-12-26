@@ -47,6 +47,7 @@ def normalize_terms(values: list[str], *, maximum: int = MAX_TERMS) -> list[str]
 
 class CapabilityInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    external_id: Annotated[str, StringConstraints(pattern=r"^GC-[A-Z0-9_]+-\d{3,6}$", max_length=80)] | None = None
     name: SHORT
     summary: Annotated[str, StringConstraints(min_length=1, max_length=2000, strip_whitespace=True)]
     department: TAG
@@ -100,6 +101,7 @@ class CapabilityRegistry:
             conn.executescript("""
             CREATE TABLE IF NOT EXISTS gc_capabilities (
               id TEXT PRIMARY KEY,
+              external_id TEXT,
               name TEXT NOT NULL COLLATE NOCASE,
               summary TEXT NOT NULL,
               department TEXT NOT NULL,
@@ -120,6 +122,8 @@ class CapabilityRegistry:
             CREATE INDEX IF NOT EXISTS gc_capabilities_taxonomy_idx
               ON gc_capabilities(department, domain, status);
             CREATE INDEX IF NOT EXISTS gc_capabilities_status_idx ON gc_capabilities(status);
+            CREATE UNIQUE INDEX IF NOT EXISTS gc_capabilities_external_id_idx
+              ON gc_capabilities(external_id) WHERE external_id IS NOT NULL;
             CREATE TABLE IF NOT EXISTS gc_capability_history (
               id TEXT PRIMARY KEY,
               capability_id TEXT NOT NULL REFERENCES gc_capabilities(id),
@@ -149,15 +153,15 @@ class CapabilityRegistry:
 
     def create(self, payload: CapabilityInput, actor: str):
         ident = "GC-CAP-" + uuid.uuid4().hex[:16].upper()
-        values = (ident, payload.name, payload.summary, payload.department, payload.domain,
+        values = (ident, payload.external_id, payload.name, payload.summary, payload.department, payload.domain,
                   json.dumps(payload.task_types), json.dumps(payload.keywords), json.dumps(payload.aliases),
                   json.dumps(payload.prerequisites), json.dumps(payload.permissions), payload.safety_class,
                   json.dumps(payload.evidence), payload.version)
         with self.registry.connection() as conn:
             try:
                 conn.execute("""INSERT INTO gc_capabilities
-                  (id,name,summary,department,domain,task_types,keywords,aliases,prerequisites,
-                   permissions,safety_class,evidence,version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", values)
+                  (id,external_id,name,summary,department,domain,task_types,keywords,aliases,prerequisites,
+                   permissions,safety_class,evidence,version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", values)
             except sqlite3.IntegrityError as exc:
                 if "UNIQUE constraint failed" in str(exc):
                     raise ValueError("capability already exists in this department and domain") from exc
