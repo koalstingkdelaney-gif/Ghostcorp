@@ -835,6 +835,10 @@ from fastapi import Request
 
 agent_runtime = AgentRuntime(settings.db_path)
 
+# Shared conversation store for owner-authorized AI collaborators.
+from .shared_conversation import create_shared_conversation_router
+app.include_router(create_shared_conversation_router(settings.db_path))
+
 # Private, least-privilege Muse custom connector. Writes are opt-in and bounded.
 from .muse_connector import create_muse_connector_router
 app.include_router(create_muse_connector_router(
