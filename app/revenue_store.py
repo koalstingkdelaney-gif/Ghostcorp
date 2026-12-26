@@ -249,6 +249,12 @@ class RevenueStore(Protocol):
                           paid_at: Any) -> dict: ...
     def upsert_metrics_day(self, row: Mapping[str, Any]) -> dict: ...
     def funnel(self) -> list[dict]: ...
+    def touch(self, touch_id: int) -> dict | None: ...
+    def sequence(self, sequence_id: int) -> dict | None: ...
+    def deal(self, deal_id: int) -> dict | None: ...
+    def open_deal_for_lead(self, lead_id: int) -> dict | None: ...
+    def invoices_for_deal(self, deal_id: int) -> list[dict]: ...
+    def latest_metrics_day(self) -> dict | None: ...
 
 
 # --------------------------------------------------------------------------
@@ -672,6 +678,13 @@ class SqliteRevenueStore:
                              (_id(deal_id, "deal_id"),))
         return dict(row) if row else None
 
+    def open_deal_for_lead(self, lead_id: int) -> dict | None:
+        """The lead's newest deal that is neither won nor lost, if any."""
+        row = self._read_one(
+            "SELECT * FROM gc_agency_deals WHERE lead_id=? AND stage NOT IN ('won','lost')"
+            " ORDER BY id DESC LIMIT 1", (_id(lead_id, "lead_id"),))
+        return dict(row) if row else None
+
     def set_deal_stage(self, deal_id: int, stage: str, lost_reason: str = "") -> dict:
         did = _id(deal_id, "deal_id")
         stg = _stage(stage)
@@ -704,6 +717,11 @@ class SqliteRevenueStore:
         row = self._read_one("SELECT * FROM gc_agency_invoices WHERE id=?",
                              (_id(invoice_id, "invoice_id"),))
         return dict(row) if row else None
+
+    def invoices_for_deal(self, deal_id: int) -> list[dict]:
+        rows = self._read("SELECT * FROM gc_agency_invoices WHERE deal_id=? ORDER BY id",
+                          (_id(deal_id, "deal_id"),))
+        return [dict(r) for r in rows]
 
     def mark_invoice_paid(self, invoice_id: int, provider: str, provider_ref: str,
                           paid_at: Any) -> dict:
@@ -751,6 +769,12 @@ class SqliteRevenueStore:
                 [clean[c] for c in cols])
             return dict(db.execute("SELECT * FROM gc_agency_metrics_daily WHERE day=?",
                                    (clean["day"],)).fetchone())
+
+    def latest_metrics_day(self) -> dict | None:
+        """The most recently written daily metrics row (by updated_at)."""
+        row = self._read_one(
+            "SELECT * FROM gc_agency_metrics_daily ORDER BY updated_at DESC, day DESC LIMIT 1")
+        return dict(row) if row else None
 
     def funnel(self) -> list[dict]:
         rows = self._read(
@@ -1071,6 +1095,12 @@ class SupabaseRevenueStore(SupabaseCoreStore):
     def deal(self, deal_id: int) -> dict | None:
         return self._one("gc_agency_deals", _id(deal_id, "deal_id"))
 
+    def open_deal_for_lead(self, lead_id: int) -> dict | None:
+        rows = self._get("gc_agency_deals", {
+            "select": "*", "lead_id": "eq." + str(_id(lead_id, "lead_id")),
+            "stage": "not." + _in(("won", "lost")), "order": "id.desc", "limit": "1"})
+        return rows[0] if rows else None
+
     def set_deal_stage(self, deal_id: int, stage: str, lost_reason: str = "") -> dict:
         did = _id(deal_id, "deal_id")
         stg = _stage(stage)
@@ -1099,6 +1129,11 @@ class SupabaseRevenueStore(SupabaseCoreStore):
 
     def invoice(self, invoice_id: int) -> dict | None:
         return self._one("gc_agency_invoices", _id(invoice_id, "invoice_id"))
+
+    def invoices_for_deal(self, deal_id: int) -> list[dict]:
+        return self._get("gc_agency_invoices", {
+            "select": "*", "deal_id": "eq." + str(_id(deal_id, "deal_id")),
+            "order": "id.asc", "limit": "1000"})
 
     def mark_invoice_paid(self, invoice_id: int, provider: str, provider_ref: str,
                           paid_at: Any) -> dict:
@@ -1162,6 +1197,11 @@ class SupabaseRevenueStore(SupabaseCoreStore):
         if len(rows) != 1:
             raise RuntimeError("Supabase did not return the metrics row")
         return rows[0]
+
+    def latest_metrics_day(self) -> dict | None:
+        rows = self._get("gc_agency_metrics_daily", {
+            "select": "*", "order": "updated_at.desc,day.desc", "limit": "1"})
+        return rows[0] if rows else None
 
     def funnel(self) -> list[dict]:
         rows = self._get("gc_agency_funnel", {"select": "stage,stage_order,deal_count",

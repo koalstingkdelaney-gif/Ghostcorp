@@ -2,6 +2,12 @@
 
 **Status: IMPLEMENTED · TESTED locally (12 module tests + 7 API tests) · NOT DEPLOYED · APPROVING NEVER SENDS**
 
+> **Update (persistent pipeline):** the API routes now store drafts as
+> `gc_agency_touches` rows through `revenue_store` (`StoreApprovalQueue` in
+> `app/revenue_pipeline.py`), in Supabase when configured. Route paths and
+> response shapes are unchanged; `app/approval_queue.py` remains as the
+> standalone module. See `docs/REVENUE-PIPELINE-RUNBOOK.md`.
+
 > **Approving does not send. Sending is a separate step you run.**
 > Nothing in this feature sends email, connects to a mail provider, or marks a
 > draft "sent". There is no send endpoint.

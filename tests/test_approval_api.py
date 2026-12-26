@@ -1,9 +1,8 @@
-import json
-
 from fastapi.testclient import TestClient
 
 from app import main
-from app.approval_queue import ApprovalQueue
+from app.revenue_pipeline import PipelineState, StoreApprovalQueue
+from app.revenue_store import SqliteRevenueStore
 from app.store import Store
 
 H = {"X-Federation-Admin": "approval-api-secret"}
@@ -14,7 +13,12 @@ NOW = "2026-12-28T15:00:00+00:00"
 def _client(monkeypatch):
     monkeypatch.setattr(main, "FEDERATION_ADMIN_TOKEN", "approval-api-secret")
     monkeypatch.setattr(main, "store", Store(":memory:"))
-    monkeypatch.setattr(main, "approval_queue", ApprovalQueue(":memory:"))
+    # Drafts persist through revenue_store (gc_agency_touches), not a side table.
+    revenue = SqliteRevenueStore(":memory:")
+    state = PipelineState(":memory:")
+    monkeypatch.setattr(main, "revenue_store", revenue)
+    monkeypatch.setattr(main, "pipeline_state", state)
+    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(revenue, state, lambda: main.store))
     return TestClient(main.app)
 
 
@@ -92,11 +96,12 @@ def test_approve_refuses_after_content_tamper(monkeypatch):
     _add("owner@acmehvac.com")
     _queue(client)
     d = client.get("/api/outreach/queue", headers=H).json()["pending"][0]
-    conn = main.approval_queue.conn
-    stored = json.loads(conn.execute("SELECT draft_json FROM outreach_approval_queue WHERE id=?",
-                                     (d["id"],)).fetchone()[0])
-    stored["body"] = stored["body"].replace("free", "cheap")
-    conn.execute("UPDATE outreach_approval_queue SET draft_json=? WHERE id=?", (json.dumps(stored), d["id"]))
+    # Edit the stored touch directly, as a database-level tamper would.
+    conn = main.revenue_store.conn
+    body = conn.execute("SELECT body FROM gc_agency_touches WHERE id=?", (d["id"],)).fetchone()[0]
+    assert "free" in body
+    conn.execute("UPDATE gc_agency_touches SET body=? WHERE id=?",
+                 (body.replace("free", "cheap"), d["id"]))
     r = client.post(f"/api/outreach/queue/{d['id']}/approve", headers=H, json={"approved_by": "Owner"})
     assert r.status_code == 409
     assert client.get("/api/outreach/approved", headers=H).json()["count"] == 0

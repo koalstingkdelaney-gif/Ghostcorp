@@ -1,0 +1,185 @@
+# Revenue pipeline runbook (owner steps)
+
+One persistent pipeline for local-business outreach: plan → approve → Gmail
+draft → you send from Gmail → record it → ingest replies → deal → invoice
+draft → daily health check.
+
+> **Nothing in this backend sends email, creates Gmail drafts, charges money or
+> contacts anyone.** Every route is owner-only (`X-Federation-Admin` token or a
+> signed-in owner session) and every response says `"outbound_contact": "disabled"`.
+> You send each email yourself from Gmail.
+
+## Status by feature
+
+| Feature | Status |
+|---|---|
+| Env config (`REVENUE_STORE_BACKEND`, sender, booking URL, daily cap) | IMPLEMENTED · TESTED · NOT DEPLOYED |
+| Drafts stored as `gc_agency_touches` rows via `revenue_store` (SQLite or Supabase) | IMPLEMENTED · TESTED (SQLite; Supabase via an in-memory fake PostgREST) · NOT DEPLOYED |
+| Owner review page `/owner/outreach` (approve / reject) | IMPLEMENTED · TESTED · NOT DEPLOYED |
+| Gmail draft payload (`users.drafts.create` body; route creates nothing) | IMPLEMENTED · TESTED · NOT DEPLOYED |
+| Record a touch as sent (`mark-sent`) | IMPLEMENTED · TESTED · NOT DEPLOYED |
+| Reply ingest (triage, record reply, stop sequence, suppress stop/bounce, booking reply drafts, idempotent) | IMPLEMENTED · TESTED · NOT DEPLOYED |
+| Deals (open, advance under the stage machine) | IMPLEMENTED · TESTED · NOT DEPLOYED |
+| Invoice drafts (rate card, no checkout) | IMPLEMENTED · TESTED · NOT DEPLOYED |
+| Daily rollup + sending-health brake (423 until you resume) | IMPLEMENTED · TESTED · NOT DEPLOYED |
+| Reading Gmail, creating Gmail drafts, sending | NOT IMPLEMENTED here, by design: your own tooling / you |
+| Hosted checkout for invoices | NOT IMPLEMENTED (separate, owner-approved step) |
+
+Tests: `tests/test_revenue_pipeline_api.py` (20 end-to-end route tests),
+plus the existing `tests/test_approval_api.py` and `tests/test_revenue_workflow_api.py`,
+now wired to the store-backed queue.
+
+## 1. Set environment variables (deployment only, never Git)
+
+| Variable | Needed for | Notes |
+|---|---|---|
+| `FEDERATION_ADMIN_TOKEN` | every owner route | already used by the rest of the API |
+| `GHOSTCORP_SENDER_BUSINESS_NAME` | drafts | appears in the compliance footer |
+| `GHOSTCORP_SENDER_POSTAL_ADDRESS` | drafts | a real street address or PO box (CAN-SPAM). Without it, queueing returns 422 unless the request carries `sender` |
+| `GHOSTCORP_BOOKING_URL` | booking reply drafts | https on calendar.google.com, calendar.app.google, cal.com or calendly.com. If unset, the `{BOOKING_LINK}` placeholder is left in the draft with a warning |
+| `GHOSTCORP_OUTREACH_DAILY_CAP` | queueing | drafts queued per day, default 25, max 50. A request can lower it, never raise it |
+| `REVENUE_STORE_BACKEND` | storage | `sqlite` or `supabase`; defaults to `AGENCY_STORE_BACKEND` |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase mode | Supabase is used only when **both** are set; otherwise SQLite at `AGENCY_DB_PATH` |
+| `AGENCY_DB_PATH` | local state | must be on a persistent disk (see "Local state" below) |
+
+Use the same backend for leads and revenue tables: in Supabase, revenue rows
+reference `gc_agency_leads(id)`, so `AGENCY_STORE_BACKEND=supabase` too.
+
+Below, `$API` is your backend URL and `$TOKEN` your admin token (placeholders).
+
+## 2. Queue today's drafts
+
+```sh
+curl -sX POST "$API/api/outreach/queue" -H "X-Federation-Admin: $TOKEN" \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+Returns `enqueued` (touch ids), `skipped`, and `daily_cap` (`cap`,
+`already_queued_today`, `remaining`). Leads that replied, opted out, bounced,
+were rejected or finished their 3 touches are never planned again. Returns
+**423** while the health brake is on (step 9).
+
+## 3. Review and approve at `/owner/outreach`
+
+Open `$API/owner/outreach`, paste the admin token (kept only in this browser
+tab), enter your name, read each draft and its footer, then **Approve (does
+not send)** or **Reject** with a reason. A rejection stops that lead for good.
+Approval is refused if the draft changed since it was queued or since you
+loaded it.
+
+## 4. Build the Gmail draft payload
+
+```sh
+curl -sX POST "$API/api/outreach/approved/<touch_id>/gmail-draft-payload" \
+  -H "X-Federation-Admin: $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"from_addr": "<your gmail address>"}'
+```
+
+`payload` is the body for Gmail **`users.drafts.create`** only. This route
+creates nothing in Gmail (`"creates_gmail_draft": false`). It re-checks that
+the touch is approved, unchanged since approval, carries the footer and is not
+suppressed (409 otherwise). Your own tooling, or you by hand, creates the draft.
+
+## 5. Send from Gmail, then record it
+
+Review the draft in Gmail and send it yourself. Then record it, with the Gmail
+message id and thread id of the sent mail:
+
+```sh
+curl -sX POST "$API/api/outreach/approved/<touch_id>/mark-sent" \
+  -H "X-Federation-Admin: $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"provider_message_id": "<gmail message id>", "thread_id": "<gmail thread id>"}'
+```
+
+This only records what you did. **Replies are matched only to touches recorded
+here**; a reply to an unrecorded touch is counted as `unmatched` and ignored.
+Recording sent also starts the clock for touch 2 (3 business days) and touch 3.
+
+## 6. Ingest replies
+
+Fetch inbox messages read-only with your own tooling (search string:
+`gmail_bridge.gmail_search_query(since)`, e.g. `in:inbox -from:me after:2026/12/20`)
+and post them, Gmail `messages.get` "full" shape or the simple
+`{id, threadId, sender, subject, plaintextBody, date, labelIds}` shape:
+
+```sh
+curl -sX POST "$API/api/replies/ingest" -H "X-Federation-Admin: $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"owner_address": "<your gmail address>", "messages": [ ... ]}'
+```
+
+For each matched reply: it is stored in `gc_agency_replies` (stopping the
+lead's sequence), stop and bounce addresses are suppressed, and `interested` /
+`question` replies come back in `booking_drafts` for you to edit and send
+yourself. Message ids are remembered: re-posting the same messages changes
+nothing (`skipped_processed`). Your own mail (SENT/DRAFT label or from
+`owner_address`) is skipped.
+
+## 7. Open and advance deals
+
+```sh
+curl -sX POST "$API/api/deals" -H "X-Federation-Admin: $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"lead_id": 123, "package": "AI Front Desk"}'
+curl -sX POST "$API/api/deals/<deal_id>/advance" -H "X-Federation-Admin: $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"to_stage": "demo_booked"}'
+```
+
+Prices come from the rate card (`app/proposals.py`), never from the request.
+`POST /api/deals` returns the lead's open deal if one exists. Stages move one
+step at a time: replied → demo_booked → proposal_sent → won, or to `lost`
+with a `lost_reason`.
+
+## 8. Invoice draft
+
+```sh
+curl -sX POST "$API/api/deals/<deal_id>/invoice-draft" -H "X-Federation-Admin: $TOKEN" \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+Won deals only. AI Front Desk = $299 setup + $149 first month = **$448**.
+Stored as a `draft` in `gc_agency_invoices` with no checkout URL; repeating the
+call returns the same draft. Creating a hosted checkout and collecting payment
+are separate steps you approve.
+
+## 9. Daily rollup and the health brake
+
+```sh
+curl -sX POST "$API/api/revenue/rollup" -H "X-Federation-Admin: $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"day": "2026-12-28", "events": [{"kind": "email_sent", "at": "2026-12-28T15:00:00Z"}, ...]}'
+curl -s "$API/api/revenue/funnel" -H "X-Federation-Admin: $TOKEN"
+```
+
+Event kinds: `lead_found`, `email_sent`, `reply` (with `label`), `bounce`,
+`opt_out`, `demo_booked`, `proposal_sent`, `deal_won` (with `amount`). The row
+is saved to `gc_agency_metrics_daily`. If opt-outs exceed 1% of sends, the
+response says `should_pause_sending: true` and **queueing and Gmail payloads
+return 423** with the flags until you resume:
+
+```sh
+curl -sX POST "$API/api/outreach/resume" -H "X-Federation-Admin: $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"resumed_by": "<your name>", "note": "why"}'
+```
+
+Who resumed is written to the audit log.
+
+## Local state
+
+The live revenue tables have no columns for: the content hash taken at
+queueing, the approval hash pinned at approval, Gmail thread ids, processed
+message ids and pause/resume events. These live in SQLite at `AGENCY_DB_PATH`
+in both modes (tables `gc_pipeline_touch_meta`, `gc_pipeline_processed_messages`,
+`gc_pipeline_control`). If that file is lost, the pipeline fails closed:
+approving needs the hash shown on the review page, an approved touch without a
+pinned approval hash cannot get a Gmail payload (reject and re-plan it), a pause
+derived from the latest metrics row stays on until you resume, and already
+ingested messages would be ingested again.
+
+## Known gaps
+
+- Rollup events are supplied by you; they are not yet derived from the stored
+  touches, replies and deals.
+- The review page covers approve/reject only; the other steps are API calls.
+- No Gmail reader or draft creator is included or connected.
+- Local state is not in Supabase; moving it needs a new additive migration
+  (not written, not applied).

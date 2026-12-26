@@ -1,0 +1,608 @@
+"""One persistent revenue pipeline over ``revenue_store`` — drafts, approvals,
+reply ingest, deals, invoices and the sending-health brake.
+
+This module joins the separately tested pieces (``outreach_sequencer``,
+``reply_triage``, ``gmail_bridge``, ``deal_pipeline``, ``revenue_metrics``,
+``revenue_store``) so that outreach drafts live in ``gc_agency_touches`` (in
+Supabase when configured, otherwise in local SQLite) instead of a parallel
+queue table.
+
+What this module does NOT do:
+- It never sends email or any other message. Approving a touch records a
+  decision. ``gmail_draft_payload`` returns a payload for the owner's own
+  tooling to create a Gmail DRAFT; nothing here calls Gmail.
+- It never charges or collects money. Invoice drafts carry no checkout.
+- It never contacts a lead.
+
+Local pipeline state (``PipelineState``) keeps what the live revenue tables
+have no columns for: the content hash taken when a draft was queued, the
+approval hash pinned when it was approved, the Gmail thread of a touch the
+owner recorded as sent, processed Gmail message ids, and pause/resume events.
+It lives in SQLite at ``AGENCY_DB_PATH`` in both modes. If it is missing (for
+example a host with an ephemeral disk), the pipeline fails closed: approval
+needs the hash the owner reviewed, an approved touch without a pinned approval
+hash is not sendable, and a pause derived from the latest metrics row stays on
+until the owner resumes.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Iterable
+
+from . import deal_pipeline, gmail_bridge, outreach_sequencer as seq, reply_triage, revenue_metrics
+from .approval_queue import (DraftConflict, DraftInvalid, DraftNotFound, STATUS_APPROVED,
+                             STATUS_PENDING, STATUS_REJECTED, content_hash)
+from .revenue_store import OWNER_REJECTED_PREFIX, RevenueStoreError
+
+__all__ = ["PipelineState", "StoreApprovalQueue", "SendingPaused", "pause_state",
+           "ingest_replies", "footer_from_body", "configured_sender", "SNIPPET_CHARS"]
+
+SNIPPET_CHARS = 500
+_FOOTER_MARK = "\n\n--\n"
+
+
+class SendingPaused(RuntimeError):
+    """The latest metrics rollup asked to pause sending and nobody resumed."""
+
+    def __init__(self, state: dict):
+        super().__init__("outreach is paused by sending-health flags; the owner must resume it")
+        self.state = state
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def footer_from_body(body: str) -> str:
+    """Recover the compliance footer that ``render_touch`` appended to a body.
+
+    The touch tables keep no separate footer column; ``render_touch`` writes
+    ``f"{text}\\n\\n{footer}"`` and every footer starts with ``--``."""
+    body = body or ""
+    cut = body.rfind(_FOOTER_MARK)
+    return body[cut + 2:] if cut >= 0 else ""
+
+
+def configured_sender(settings) -> dict | None:
+    """Sender details from settings, or None when either field is unset."""
+    name = (getattr(settings, "sender_business_name", "") or "").strip()
+    address = (getattr(settings, "sender_postal_address", "") or "").strip()
+    if not name or not address:
+        return None
+    return {"business_name": name, "postal_address": address}
+
+
+# --------------------------------------------------------------------------
+# Local pipeline state
+# --------------------------------------------------------------------------
+
+_STATE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS gc_pipeline_touch_meta (
+    touch_id INTEGER PRIMARY KEY,
+    lead_id INTEGER NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    prospect_key TEXT NOT NULL DEFAULT '',
+    planned_for TEXT NOT NULL DEFAULT '',
+    quality_flags TEXT NOT NULL DEFAULT '[]',
+    content_hash TEXT NOT NULL DEFAULT '',
+    approval_hash TEXT NOT NULL DEFAULT '',
+    thread_id TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS gc_pipeline_touch_meta_planned_idx
+    ON gc_pipeline_touch_meta(planned_for);
+CREATE TABLE IF NOT EXISTS gc_pipeline_processed_messages (
+    message_id TEXT PRIMARY KEY,
+    lead_id INTEGER,
+    label TEXT NOT NULL DEFAULT '',
+    reply_id INTEGER,
+    processed_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS gc_pipeline_control (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL CHECK (action IN ('pause','resume')),
+    actor TEXT NOT NULL DEFAULT '',
+    metrics_day TEXT NOT NULL DEFAULT '',
+    metrics_updated_at TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+"""
+
+
+class PipelineState:
+    """Small local SQLite side-store; see the module docstring for why."""
+
+    def __init__(self, db_path: str, clock: Callable[[], str] | None = None):
+        if db_path != ":memory:":
+            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+        self._clock = clock or _utc_now
+        self._lock = threading.RLock()
+        self.conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30,
+                                    isolation_level=None)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA busy_timeout=30000")
+        self.conn.executescript(_STATE_SCHEMA)
+
+    def _exec(self, sql: str, params: tuple = ()):
+        with self._lock:
+            return self.conn.execute(sql, params)
+
+    # -- touch metadata ---------------------------------------------------
+
+    def save_touch_meta(self, touch_id: int, draft: dict) -> None:
+        self._exec(
+            "INSERT INTO gc_pipeline_touch_meta (touch_id, lead_id, email, prospect_key,"
+            " planned_for, quality_flags, content_hash, created_at) VALUES (?,?,?,?,?,?,?,?)"
+            " ON CONFLICT(touch_id) DO UPDATE SET lead_id=excluded.lead_id, email=excluded.email,"
+            " prospect_key=excluded.prospect_key, planned_for=excluded.planned_for,"
+            " quality_flags=excluded.quality_flags, content_hash=excluded.content_hash",
+            (int(touch_id), int(draft["lead_id"]), str(draft.get("email") or ""),
+             str(draft.get("prospect_key") or ""), str(draft.get("planned_for") or ""),
+             json.dumps(list(draft.get("quality_flags") or [])), content_hash(draft),
+             self._clock()))
+
+    def touch_meta(self, touch_id: int) -> dict | None:
+        row = self._exec("SELECT * FROM gc_pipeline_touch_meta WHERE touch_id=?",
+                         (int(touch_id),)).fetchone()
+        if row is None:
+            return None
+        out = dict(row)
+        out["quality_flags"] = json.loads(out["quality_flags"] or "[]")
+        return out
+
+    def pin_approval(self, touch_id: int, approval_hash: str) -> None:
+        self._exec("UPDATE gc_pipeline_touch_meta SET approval_hash=? WHERE touch_id=?",
+                   (approval_hash, int(touch_id)))
+
+    def record_thread(self, touch_id: int, thread_id: str) -> None:
+        self._exec("UPDATE gc_pipeline_touch_meta SET thread_id=? WHERE touch_id=?",
+                   (thread_id, int(touch_id)))
+
+    def sent_threads(self) -> list[dict]:
+        rows = self._exec("SELECT lead_id, thread_id FROM gc_pipeline_touch_meta"
+                          " WHERE thread_id <> ''").fetchall()
+        return [dict(r) for r in rows]
+
+    def queued_on(self, day: str) -> int:
+        row = self._exec("SELECT COUNT(*) AS n FROM gc_pipeline_touch_meta WHERE planned_for=?",
+                         (day,)).fetchone()
+        return int(row["n"])
+
+    # -- processed Gmail messages ------------------------------------------
+
+    def processed_ids(self) -> set[str]:
+        return {r["message_id"] for r in
+                self._exec("SELECT message_id FROM gc_pipeline_processed_messages").fetchall()}
+
+    def mark_processed(self, message_id: str, lead_id, label: str, reply_id) -> None:
+        self._exec(
+            "INSERT OR IGNORE INTO gc_pipeline_processed_messages (message_id, lead_id, label,"
+            " reply_id, processed_at) VALUES (?,?,?,?,?)",
+            (message_id, lead_id, label, reply_id, self._clock()))
+
+    # -- pause / resume ------------------------------------------------------
+
+    def record_control(self, action: str, actor: str, metrics: dict | None, detail: str = "") -> None:
+        metrics = metrics or {}
+        self._exec(
+            "INSERT INTO gc_pipeline_control (action, actor, metrics_day, metrics_updated_at,"
+            " detail, created_at) VALUES (?,?,?,?,?,?)",
+            (action, actor, str(metrics.get("day") or ""), str(metrics.get("updated_at") or ""),
+             detail[:2000], self._clock()))
+
+    def last_control(self) -> dict | None:
+        row = self._exec("SELECT * FROM gc_pipeline_control ORDER BY id DESC LIMIT 1").fetchone()
+        return dict(row) if row else None
+
+    def resume_acknowledges(self, metrics: dict) -> bool:
+        row = self._exec(
+            "SELECT 1 FROM gc_pipeline_control WHERE action='resume' AND metrics_day=?"
+            " AND metrics_updated_at=?",
+            (str(metrics.get("day") or ""), str(metrics.get("updated_at") or ""))).fetchone()
+        return row is not None
+
+
+def pause_state(revenue_store, state: PipelineState) -> dict:
+    """Whether queueing is paused by sending health.
+
+    Paused when the last pause/resume event is a pause, or when the latest
+    metrics row's health flags ask to pause and no resume acknowledged that
+    exact row (so losing local state never silently clears a pause)."""
+    latest = revenue_store.latest_metrics_day()
+    flags = revenue_metrics.health_flags(latest) if latest else []
+    derived = bool(latest) and revenue_metrics.should_pause_sending(flags) \
+        and not state.resume_acknowledges(latest)
+    last = state.last_control()
+    recorded = bool(last) and last["action"] == "pause"
+    return {
+        "paused": derived or recorded,
+        "health_flags": flags,
+        "latest_metrics_day": (latest or {}).get("day"),
+        "last_event": last,
+    }
+
+
+# --------------------------------------------------------------------------
+# Approval queue persisted through revenue_store
+# --------------------------------------------------------------------------
+
+def _store_error(exc: RevenueStoreError) -> Exception:
+    text = str(exc)
+    if "not found" in text:
+        return DraftNotFound(text)
+    if text.startswith(("only an", "sequence is", "touch changed", "a touch with")):
+        return DraftConflict(text)
+    return DraftInvalid(text)
+
+
+class StoreApprovalQueue:
+    """Same interface and route shapes as ``approval_queue.ApprovalQueue``,
+    but drafts are rows in ``gc_agency_touches`` via ``revenue_store``.
+
+    ``agency_store`` is a zero-argument callable returning the lead store, so
+    the current ``main.store`` is used at call time."""
+
+    def __init__(self, revenue_store, state: PipelineState, agency_store: Callable[[], Any]):
+        self.revenue_store = revenue_store
+        self.state = state
+        self._agency = agency_store
+
+    # -- helpers ----------------------------------------------------------
+
+    def _lead_email(self, lead_id: int, meta: dict | None) -> str:
+        try:
+            lead = self._agency().lead(int(lead_id))
+        except Exception:  # noqa: BLE001 - a lead lookup failure falls back to the queued address
+            lead = None
+        email = ((lead or {}).get("email") or "").strip().lower()
+        return email or ((meta or {}).get("email") or "")
+
+    def _reconstruct(self, touch: dict) -> tuple[dict, dict, dict | None]:
+        """Return (draft, sequence, meta) for a stored touch."""
+        sequence = self.revenue_store.sequence(int(touch["sequence_id"])) or {}
+        meta = self.state.touch_meta(int(touch["id"]))
+        lead_id = int(sequence.get("lead_id") or (meta or {}).get("lead_id") or 0)
+        body = touch.get("body") or ""
+        draft = {
+            "lead_id": lead_id,
+            "email": self._lead_email(lead_id, meta),
+            "prospect_key": (meta or {}).get("prospect_key", ""),
+            "touch_number": int(touch["touch_number"]),
+            "planned_for": (meta or {}).get("planned_for", ""),
+            "status": STATUS_PENDING,
+            "quality_flags": (meta or {}).get("quality_flags", []),
+            "subject": touch.get("subject") or "",
+            "body": body,
+            "footer": footer_from_body(body),
+        }
+        return draft, sequence, meta
+
+    @staticmethod
+    def _public_status(touch: dict, sequence: dict) -> str:
+        status = touch["status"]
+        if status == "cancelled" and str(sequence.get("stop_reason") or "").startswith(
+                OWNER_REJECTED_PREFIX):
+            return STATUS_REJECTED
+        return status
+
+    def _public(self, touch: dict) -> dict:
+        draft, sequence, meta = self._reconstruct(touch)
+        status = self._public_status(touch, sequence)
+        current = content_hash(draft)
+        if meta is None or not meta.get("content_hash"):
+            integrity = "unverified"
+        elif meta["content_hash"] == current:
+            integrity = "ok"
+        else:
+            integrity = "changed_since_queued"
+        reason = ""
+        if status == STATUS_REJECTED:
+            reason = str(sequence.get("stop_reason") or "")[len(OWNER_REJECTED_PREFIX):].lstrip(": ")
+        return {
+            "id": int(touch["id"]),
+            "status": status,
+            "lead_id": draft["lead_id"],
+            "email": draft["email"],
+            "touch_number": draft["touch_number"],
+            "planned_for": draft["planned_for"],
+            "subject": draft["subject"],
+            "body": draft["body"],
+            "footer": draft["footer"],
+            "quality_flags": list(draft["quality_flags"] or []),
+            "content_hash": current,
+            "integrity": integrity,
+            "approved_by": touch.get("approved_by") or "",
+            "approved_at": touch.get("approved_at") or "",
+            "rejected_reason": reason,
+            "rejected_at": touch.get("updated_at") if status == STATUS_REJECTED else "",
+            "created_at": touch.get("created_at") or "",
+        }
+
+    def _touch(self, touch_id: int) -> dict:
+        try:
+            touch = self.revenue_store.touch(int(touch_id))
+        except RevenueStoreError as exc:
+            raise DraftNotFound(f"draft #{touch_id} not found") from exc
+        if not touch:
+            raise DraftNotFound(f"draft #{touch_id} not found")
+        return touch
+
+    # -- writes -----------------------------------------------------------
+
+    def enqueue_drafts(self, drafts: Iterable[dict], now=None) -> dict:
+        drafts = list(drafts or ())
+        for d in drafts:
+            if d.get("status") != STATUS_PENDING:
+                raise DraftInvalid("only awaiting_approval drafts can be queued")
+            if not (d.get("email") and d.get("subject") and d.get("body") and d.get("footer")):
+                raise DraftInvalid("draft is missing email, subject, body or footer")
+            try:
+                if int(d.get("touch_number")) not in (1, 2, 3):
+                    raise ValueError
+                if int(d.get("lead_id")) <= 0:
+                    raise ValueError
+            except (TypeError, ValueError) as exc:
+                raise DraftInvalid("draft has no valid lead_id or touch_number") from exc
+        blocked = self.revenue_store.blocked_lead_ids()
+        enqueued, skipped = [], []
+        for d in drafts:
+            stored = dict(d)
+            stored["email"] = str(d["email"]).strip().lower()
+            lead_id, touch = int(d["lead_id"]), int(d["touch_number"])
+            if lead_id in blocked:
+                skipped.append({"email": stored["email"], "touch_number": touch,
+                                "reason": "lead's sequence is stopped or complete"})
+                continue
+            try:
+                sequence_id = self.revenue_store.start_sequence(lead_id)
+                touch_id = self.revenue_store.save_draft(sequence_id, stored)
+            except RevenueStoreError as exc:
+                skipped.append({"email": stored["email"], "touch_number": touch,
+                                "reason": str(exc)})
+                continue
+            self.state.save_touch_meta(touch_id, stored)
+            enqueued.append(touch_id)
+        return {"enqueued": enqueued, "skipped": skipped}
+
+    def approve(self, draft_id: int, approved_by: str, expected_hash: str | None = None,
+                now=None) -> dict:
+        who = (approved_by or "").strip()
+        if not who:
+            raise DraftInvalid("approved_by is required")
+        touch = self._touch(draft_id)
+        draft, sequence, meta = self._reconstruct(touch)
+        status = self._public_status(touch, sequence)
+        if status != STATUS_PENDING:
+            raise DraftConflict(f"draft #{draft_id} is already {status}")
+        current = content_hash(draft)
+        if meta and meta.get("content_hash"):
+            if current != meta["content_hash"]:
+                raise DraftConflict("draft content changed since it was queued; re-plan it")
+        elif expected_hash is None:
+            raise DraftInvalid("this host has no queue record for the draft; approve it from "
+                               "the review page so the reviewed content hash is checked")
+        if expected_hash is not None and expected_hash != current:
+            raise DraftConflict("draft differs from the version you reviewed; reload and review again")
+        try:
+            approved = seq.record_approval(draft, who, now)
+        except seq.ApprovalError as exc:
+            raise DraftInvalid(str(exc)) from exc
+        try:
+            row = self.revenue_store.approve_touch(int(draft_id), who)
+        except RevenueStoreError as exc:
+            raise _store_error(exc) from exc
+        if meta is None:
+            self.state.save_touch_meta(int(draft_id), draft)
+        self.state.pin_approval(int(draft_id), approved["approval_hash"])
+        approved["approved_at"] = row.get("approved_at") or approved.get("approved_at")
+        approved["queue_id"] = int(draft_id)
+        return approved
+
+    def reject(self, draft_id: int, reason: str, now=None) -> dict:
+        why = (reason or "").strip()
+        if not why:
+            raise DraftInvalid("a rejection reason is required")
+        touch = self._touch(draft_id)
+        sequence = self.revenue_store.sequence(int(touch["sequence_id"])) or {}
+        status = self._public_status(touch, sequence)
+        if status != STATUS_PENDING:
+            raise DraftConflict(f"draft #{draft_id} is already {status}")
+        try:
+            self.revenue_store.reject_touch(int(draft_id), why)
+        except RevenueStoreError as exc:
+            raise _store_error(exc) from exc
+        return self.get(draft_id)
+
+    def mark_sent(self, touch_id: int, provider_message_id: str, thread_id: str = "") -> dict:
+        """RECORD that the owner already sent an approved touch from Gmail."""
+        self._touch(touch_id)
+        try:
+            row = self.revenue_store.mark_sent(int(touch_id), provider_message_id)
+        except RevenueStoreError as exc:
+            raise _store_error(exc) from exc
+        if thread_id:
+            if self.state.touch_meta(int(touch_id)) is None:
+                draft, _, _ = self._reconstruct(row)
+                self.state.save_touch_meta(int(touch_id), draft)
+            self.state.record_thread(int(touch_id), thread_id)
+        return self.get(touch_id)
+
+    # -- reads ------------------------------------------------------------
+
+    def get(self, draft_id: int) -> dict:
+        return self._public(self._touch(draft_id))
+
+    def list_pending(self, limit: int = 500) -> list[dict]:
+        rows = self.revenue_store.list_touches(STATUS_PENDING, limit=min(int(limit), 1000))
+        return [self._public(t) for t in rows]
+
+    def approved_draft(self, touch_id: int) -> dict:
+        """The approved draft with its pinned approval hash, for assert_sendable."""
+        touch = self._touch(touch_id)
+        if touch["status"] != STATUS_APPROVED:
+            raise DraftConflict(f"draft #{touch_id} is {touch['status']}, not approved")
+        draft, _, meta = self._reconstruct(touch)
+        draft.update({
+            "status": STATUS_APPROVED,
+            "approved_by": touch.get("approved_by") or "",
+            "approved_at": touch.get("approved_at") or "",
+            # Empty when this host never pinned it: assert_sendable then refuses.
+            "approval_hash": (meta or {}).get("approval_hash") or "",
+            "queue_id": int(touch["id"]),
+        })
+        return draft
+
+    def approved_export(self, suppressions=None, known_bounces: Iterable[str] = ()) -> list[dict]:
+        bounces = list(known_bounces)
+        out = []
+        for touch in self.revenue_store.list_touches(STATUS_APPROVED, limit=1000):
+            draft = self.approved_draft(int(touch["id"]))
+            try:
+                if not draft["approval_hash"]:
+                    raise seq.NotSendable("approval hash is not recorded on this host; "
+                                          "reject the touch and re-plan")
+                seq.assert_sendable(draft, suppressions, bounces)
+                problem = ""
+            except seq.NotSendable as exc:
+                problem = str(exc)
+            out.append({"queue_id": int(touch["id"]), "draft": draft,
+                        "sendable_now": not problem, "problem": problem})
+        return out
+
+    def touch_history(self) -> list[dict]:
+        return self.revenue_store.touch_history_for_planner()
+
+    def replies_for_planner(self) -> list[dict]:
+        return self.revenue_store.replies_for_planner()
+
+    def blocked_lead_ids(self) -> set[int]:
+        return self.revenue_store.blocked_lead_ids()
+
+    def sent_index(self, leads: Iterable[dict]) -> dict:
+        """Sent index for gmail_bridge: only touches recorded as SENT, plus the
+        Gmail thread ids the owner recorded with them."""
+        sent = [t for t in self.touch_history() if t.get("status") == seq.STATUS_SENT]
+        threads = [{"status": seq.STATUS_SENT, "lead_id": r["lead_id"], "thread_id": r["thread_id"]}
+                   for r in self.state.sent_threads()]
+        sent_leads = {int(t["lead_id"]) for t in sent}
+        threads = [t for t in threads if int(t["lead_id"]) in sent_leads]
+        return gmail_bridge.build_sent_index(sent + threads, leads)
+
+
+# --------------------------------------------------------------------------
+# Reply ingest
+# --------------------------------------------------------------------------
+
+_DRAFT_LABELS = ("interested", "question")
+
+
+def _booking_draft(triage: dict, booking_url: str, sender_name: str) -> dict:
+    """deal_pipeline.booking_reply when the URL and name are usable; otherwise
+    the triage template with the unusable placeholder left in place."""
+    warnings = []
+    try:
+        return {**deal_pipeline.booking_reply(triage, booking_url, sender_name), "warnings": []}
+    except deal_pipeline.DealError as exc:
+        warnings.append(str(exc))
+    template = next(a.get("suggested_reply") for a in triage.get("actions", [])
+                    if a.get("type") == "create_item")
+    draft = template
+    url_ok = False
+    if booking_url:
+        try:
+            deal_pipeline.validate_booking_url(booking_url)
+            draft = draft.replace(reply_triage.BOOKING_LINK_PLACEHOLDER, booking_url)
+            url_ok = True
+        except deal_pipeline.DealError:
+            pass
+    if not url_ok:
+        warnings.append("GHOSTCORP_BOOKING_URL is not set or not allowlisted; replace "
+                        f"{reply_triage.BOOKING_LINK_PLACEHOLDER} before sending")
+    try:
+        name = deal_pipeline._validate_sender_name(sender_name)
+        draft = draft.replace(deal_pipeline.SENDER_NAME_PLACEHOLDER, name)
+    except deal_pipeline.DealError:
+        warnings.append("GHOSTCORP_SENDER_BUSINESS_NAME is not set; replace "
+                        f"{deal_pipeline.SENDER_NAME_PLACEHOLDER} before sending")
+    return {
+        "label": triage["label"],
+        "draft": draft,
+        "booking_url": booking_url if url_ok else "",
+        "sender_name": sender_name,
+        "needs_owner_edit": True,
+        "status": "awaiting_owner_approval",
+        "requires_owner_approval": True,
+        "sends_anything": False,
+        "warnings": warnings,
+    }
+
+
+def ingest_replies(messages: list[dict], *, owner_address: str, queue: StoreApprovalQueue,
+                   agency_store, booking_url: str, sender_name: str,
+                   today: date | None = None) -> dict:
+    """Triage a batch of Gmail-shaped messages and record the results.
+
+    For each message matched to a lead we actually emailed: record the reply
+    in ``gc_agency_replies`` (which stops the lead's active sequence),
+    suppress stop/bounce addresses in the agency store, and for interested or
+    question replies return a booking reply DRAFT. Processed message ids are
+    stored, so re-ingesting the same messages changes nothing. Sends nothing.
+    """
+    leads = agency_store.leads(5000)
+    state = queue.state
+    batch = gmail_bridge.triage_inbox_batch(
+        messages, leads, queue.sent_index(leads), state.processed_ids(),
+        owner_address=owner_address or None)
+    normalized = {}
+    for raw in messages or ():
+        msg = gmail_bridge.normalize_gmail_message(raw)
+        normalized.setdefault(msg["message_id"], msg)
+
+    processed, drafts = [], []
+    for item in batch["items"]:
+        msg = normalized.get(item["message_id"], {})
+        triage = item["triage"]
+        label = triage["label"]
+        applied = reply_triage.apply_triage(agency_store, item["apply_to_email"], triage,
+                                            today=today)
+        snippet = reply_triage.strip_quoted(msg.get("body_text") or "").strip()[:SNIPPET_CHARS]
+        reply_id = queue.revenue_store.record_reply(
+            int(item["lead_id"]), item["from_addr"], msg.get("subject") or "", snippet,
+            label, triage.get("confidence"))
+        if item["message_id"]:
+            state.mark_processed(item["message_id"], int(item["lead_id"]), label, reply_id)
+        entry = {
+            "message_id": item["message_id"],
+            "lead_id": item["lead_id"],
+            "label": label,
+            "confidence": triage.get("confidence"),
+            "match_method": item["match_method"],
+            "reply_id": reply_id,
+            "suppressed": applied["suppressed"],
+            "suppression_reason": applied["suppression_reason"],
+        }
+        if label in _DRAFT_LABELS:
+            booking = _booking_draft(triage, booking_url, sender_name)
+            booking.update({"message_id": item["message_id"], "lead_id": item["lead_id"],
+                            "to": item["from_addr"]})
+            drafts.append(booking)
+            entry["booking_draft"] = True
+            entry["next_step"] = "POST /api/deals with this lead_id to open a deal"
+        processed.append(entry)
+
+    warnings = sorted({w for d in drafts for w in d.get("warnings", [])})
+    return {
+        "processed": processed,
+        "booking_drafts": drafts,
+        "unmatched": batch["unmatched"],
+        "unmatched_message_ids": batch["unmatched_message_ids"],
+        "skipped_processed": batch["skipped_processed"],
+        "skipped_own": batch["skipped_own"],
+        "warnings": warnings,
+        "sends_anything": False,
+    }

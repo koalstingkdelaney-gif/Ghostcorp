@@ -64,6 +64,9 @@ and booleans are 0/1 integers (returned as Python `bool` for touches).
 | `mark_invoice_paid(invoice_id, provider, provider_ref, paid_at) -> dict` | Records a provider confirmation. Idempotent on `(provider, provider_ref)` (returns `already_paid: True`); refuses the same ref on another invoice, a void invoice, or a paid invoice with a different ref. |
 | `upsert_metrics_day(row) -> dict` | Accepts `revenue_metrics.daily_rollup` output; unknown columns and negative counts refused. |
 | `funnel()` | Zero-filled `[{stage, stage_order, deal_count}]` from the view. |
+| `open_deal_for_lead(lead_id)` | Newest deal that is neither won nor lost, or `None` (read-only). |
+| `invoices_for_deal(deal_id)` | The deal's invoices by id (read-only). |
+| `latest_metrics_day()` | Most recently written metrics row by `updated_at`, or `None`; feeds the sending-health brake. |
 
 Business-rule refusals raise `RevenueStoreError` (a `ValueError`) and change
 nothing. A direct write that breaks a CHECK rule raises the database's own

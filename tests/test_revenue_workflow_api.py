@@ -1,6 +1,8 @@
 from fastapi.testclient import TestClient
 
 from app import main
+from app.revenue_pipeline import PipelineState, StoreApprovalQueue
+from app.revenue_store import SqliteRevenueStore
 from app.store import Store
 
 H = {"X-Federation-Admin": "revenue-api-secret"}
@@ -10,6 +12,10 @@ SENDER = {"business_name": "Ghost Corp", "postal_address": "742 Evergreen Terrac
 def _client(monkeypatch):
     monkeypatch.setattr(main, "FEDERATION_ADMIN_TOKEN", "revenue-api-secret")
     monkeypatch.setattr(main, "store", Store(":memory:"))
+    revenue, state = SqliteRevenueStore(":memory:"), PipelineState(":memory:")
+    monkeypatch.setattr(main, "revenue_store", revenue)
+    monkeypatch.setattr(main, "pipeline_state", state)
+    monkeypatch.setattr(main, "approval_queue", StoreApprovalQueue(revenue, state, lambda: main.store))
     return TestClient(main.app)
 
 

@@ -27,7 +27,10 @@ from .product_pipeline import ProductPipeline, ProductPipelineError
 from .gumroad import GumroadSales, GumroadError
 from .service_workflow import WebsiteServiceWorkflow, ServiceWorkflowError
 from . import outreach_sequencer, reply_triage, revenue_metrics
-from .approval_queue import ApprovalQueue, DraftConflict, DraftInvalid, DraftNotFound
+from .approval_queue import DraftConflict, DraftInvalid, DraftNotFound
+from . import deal_pipeline, gmail_bridge, revenue_pipeline
+from .revenue_pipeline import PipelineState, StoreApprovalQueue
+from .revenue_store import RevenueStoreError, SqliteRevenueStore, SupabaseRevenueStore
 
 settings = load_settings()
 if settings.agency_store_backend.strip().lower() == "supabase":
@@ -43,7 +46,25 @@ customer_feedback = CustomerFeedback(settings.db_path)
 product_pipeline = ProductPipeline(settings.db_path)
 gumroad_sales = GumroadSales(settings.db_path)
 service_workflow = WebsiteServiceWorkflow(settings.db_path)
-approval_queue = ApprovalQueue(settings.db_path)
+
+
+def _build_revenue_store(cfg):
+    """REVENUE_STORE_BACKEND=supabase uses Supabase only when both the URL and
+    the service-role key are configured; otherwise local SQLite at db_path."""
+    backend = (cfg.revenue_store_backend or "sqlite").strip().lower()
+    if backend not in ("sqlite", "supabase"):
+        raise RuntimeError("REVENUE_STORE_BACKEND must be sqlite or supabase")
+    if backend == "supabase" and cfg.supabase_url and cfg.supabase_service_role_key:
+        return SupabaseRevenueStore(url=cfg.supabase_url,
+                                    service_role_key=cfg.supabase_service_role_key), "supabase"
+    return SqliteRevenueStore(cfg.db_path), "sqlite"
+
+
+revenue_store, revenue_store_backend = _build_revenue_store(settings)
+pipeline_state = PipelineState(settings.db_path)
+# Drafts persist as gc_agency_touches rows through revenue_store; the lead
+# store is looked up at call time so tests and reconfiguration see main.store.
+approval_queue = StoreApprovalQueue(revenue_store, pipeline_state, lambda: store)
 governor = SpendGovernor(settings.spend_cap_usd)
 comms = DisabledCommsProvider(settings.calling_enabled, settings.sms_enabled)
 
@@ -737,12 +758,14 @@ class OutreachSenderIn(BaseModel):
 
 
 class OutreachPlanIn(BaseModel):
-    sender: OutreachSenderIn
+    # Omit sender to use GHOSTCORP_SENDER_BUSINESS_NAME / _POSTAL_ADDRESS.
+    sender: OutreachSenderIn | None = None
     touches: list[dict] = Field(default_factory=list, max_length=20000)
     replies: list[dict] = Field(default_factory=list, max_length=20000)
     domain_suppressions: list[str] = Field(default_factory=list, max_length=5000)
     known_bounces: list[str] = Field(default_factory=list, max_length=20000)
-    daily_cap: int = Field(default=25, ge=1, le=200)
+    # Omit to use GHOSTCORP_OUTREACH_DAILY_CAP; never above the configured cap.
+    daily_cap: int | None = Field(default=None, ge=1, le=200)
     now: str | None = None
 
 
@@ -764,23 +787,44 @@ class ProjectionIn(BaseModel):
     monthly: int = Field(default=PACKAGES["AI Front Desk"]["monthly_usd"], ge=0)
 
 
+SENDER_REQUIRED = ("sender postal address is required (CAN-SPAM footer): pass sender in the "
+                   "request body or set GHOSTCORP_SENDER_BUSINESS_NAME and "
+                   "GHOSTCORP_SENDER_POSTAL_ADDRESS")
+
+
+def _resolve_sender(payload: "OutreachPlanIn") -> dict:
+    if payload.sender is not None:
+        return payload.sender.model_dump()
+    configured = revenue_pipeline.configured_sender(settings)
+    if configured is None:
+        raise HTTPException(422, SENDER_REQUIRED)
+    return configured
+
+
+def _effective_cap(requested: int | None) -> int:
+    cap = settings.outreach_daily_cap
+    return cap if requested is None else min(int(requested), cap)
+
+
 @app.post("/api/outreach/plan", dependencies=[Depends(require_federation_admin)])
 def outreach_plan(payload: OutreachPlanIn):
     """Plan today's outreach touches as drafts awaiting owner approval.
 
-    Nothing is sent and nothing is stored: there is no email provider in this
-    service. The caller keeps the touch/reply history until the revenue
-    workflow tables are approved and applied.
+    A preview: nothing is sent and nothing is stored. The revenue store's
+    touch and reply history is added to whatever the caller passes.
     """
     from datetime import datetime, timezone
-    leads = store.leads(5000)
+    sender = _resolve_sender(payload)
+    blocked = approval_queue.blocked_lead_ids()
+    leads = [ld for ld in store.leads(5000) if ld.get("id") not in blocked]
     suppressions = outreach_sequencer.suppressions_from_store(store, leads)
     suppressions["domains"] = {d.strip().lower() for d in payload.domain_suppressions if d.strip()}
     try:
         drafts = outreach_sequencer.plan_due_touches(
-            leads, payload.touches, payload.replies, suppressions,
+            leads, list(payload.touches) + approval_queue.touch_history(),
+            list(payload.replies) + approval_queue.replies_for_planner(), suppressions,
             payload.now or datetime.now(timezone.utc),
-            payload.daily_cap, sender=payload.sender.model_dump(),
+            _effective_cap(payload.daily_cap), sender=sender,
             known_bounces=payload.known_bounces)
     except outreach_sequencer.ComplianceError as exc:
         raise HTTPException(422, str(exc)) from exc
@@ -828,32 +872,58 @@ def _queue_error(exc: Exception) -> HTTPException:
     return HTTPException(422, str(exc))
 
 
+def _paused_error(state: dict) -> HTTPException:
+    return HTTPException(423, {
+        "message": "Outreach is paused by sending-health flags. Review them, then "
+                   "POST /api/outreach/resume to continue.",
+        "health_flags": state["health_flags"],
+        "latest_metrics_day": state["latest_metrics_day"],
+        "outbound_contact": "disabled",
+    })
+
+
 @app.post("/api/outreach/queue", dependencies=[Depends(require_federation_admin)])
 def outreach_queue_plan(payload: OutreachPlanIn, response: Response):
-    """Plan today's touches and put them in the owner approval queue.
+    """Plan today's touches and store them as gc_agency_touches awaiting approval.
 
-    Pending, approved and rejected queue rows are fed back to the planner as
-    touch history, so a lead is never queued twice and a rejection stops its
-    sequence. Nothing is sent.
+    Stored touches, replies and stopped sequences are fed back to the planner,
+    so a lead is never queued twice and a rejection or reply stops its
+    sequence. Refused with 423 while sending health says pause. Nothing is sent.
     """
     guard_mutation()
     from datetime import datetime, timezone
     response.headers["Cache-Control"] = "no-store"
-    leads = store.leads(5000)
+    health = revenue_pipeline.pause_state(revenue_store, pipeline_state)
+    if health["paused"]:
+        raise _paused_error(health)
+    sender = _resolve_sender(payload)
+    now = payload.now or datetime.now(timezone.utc)
+    try:
+        today = outreach_sequencer._as_date(now).isoformat()
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(422, "now must be an ISO date or datetime") from exc
+    cap = _effective_cap(payload.daily_cap)
+    already = pipeline_state.queued_on(today)
+    remaining = max(0, cap - already)
+    blocked = approval_queue.blocked_lead_ids()
+    leads = [ld for ld in store.leads(5000) if ld.get("id") not in blocked]
     suppressions = outreach_sequencer.suppressions_from_store(store, leads)
     suppressions["domains"] = {d.strip().lower() for d in payload.domain_suppressions if d.strip()}
     try:
         drafts = outreach_sequencer.plan_due_touches(
-            leads, list(payload.touches) + approval_queue.touch_history(), payload.replies,
-            suppressions, payload.now or datetime.now(timezone.utc),
-            payload.daily_cap, sender=payload.sender.model_dump(),
-            known_bounces=payload.known_bounces)
+            leads, list(payload.touches) + approval_queue.touch_history(),
+            list(payload.replies) + approval_queue.replies_for_planner(),
+            suppressions, now, remaining, sender=sender,
+            known_bounces=payload.known_bounces) if remaining else []
         result = approval_queue.enqueue_drafts(drafts)
     except (outreach_sequencer.ComplianceError, DraftInvalid) as exc:
         raise HTTPException(422, str(exc)) from exc
     store.log("federation_admin", "outreach_queued",
               f"enqueued={len(result['enqueued'])} skipped={len(result['skipped'])}")
-    return {**result, "status": "awaiting_owner_approval", "outbound_contact": "disabled"}
+    return {**result, "daily_cap": {"cap": cap, "already_queued_today": already,
+                                    "remaining": max(0, remaining - len(result["enqueued"]))},
+            "store": revenue_store_backend,
+            "status": "awaiting_owner_approval", "outbound_contact": "disabled"}
 
 
 @app.get("/api/outreach/queue", dependencies=[Depends(require_federation_admin)])
@@ -897,6 +967,247 @@ def outreach_approved_export(response: Response):
         outreach_sequencer.suppressions_from_store(store, leads))
     return {"approved": items, "count": len(items), "outbound_contact": "disabled",
             "note": "Approving does not send. Sending is a separate step you run."}
+
+
+class GmailDraftPayloadIn(BaseModel):
+    from_addr: str = Field(min_length=3, max_length=320)
+
+
+@app.post("/api/outreach/approved/{touch_id}/gmail-draft-payload",
+          dependencies=[Depends(require_federation_admin)])
+def outreach_gmail_draft_payload(touch_id: int, payload: GmailDraftPayloadIn, response: Response):
+    """Build the users.drafts.create payload for one approved touch.
+
+    This route creates nothing in Gmail and sends nothing. The owner's own
+    tooling may pass the payload to drafts.create; the owner reviews and sends
+    the draft from Gmail. Refused while sending health says pause."""
+    guard_mutation()
+    response.headers["Cache-Control"] = "no-store"
+    health = revenue_pipeline.pause_state(revenue_store, pipeline_state)
+    if health["paused"]:
+        raise _paused_error(health)
+    try:
+        draft = approval_queue.approved_draft(touch_id)
+    except (DraftNotFound, DraftConflict) as exc:
+        raise _queue_error(exc) from exc
+    if not draft.get("approval_hash"):
+        raise HTTPException(409, "approval hash is not recorded on this host; reject and re-plan")
+    leads = store.leads(5000)
+    try:
+        built = gmail_bridge.draft_payload_for_touch(
+            draft, payload.from_addr,
+            suppressions=outreach_sequencer.suppressions_from_store(store, leads))
+    except outreach_sequencer.NotSendable as exc:
+        raise HTTPException(409, f"not sendable: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    store.log("federation_admin", "outreach_gmail_draft_payload_built", f"touch_id={touch_id}")
+    return {"touch_id": touch_id, "gmail_endpoint": gmail_bridge.DRAFT_ENDPOINT,
+            "payload": built, "to": draft["email"], "subject": draft["subject"],
+            "creates_gmail_draft": False, "outbound_contact": "disabled",
+            "note": ("Pass this only to Gmail users.drafts.create. Review and send the draft "
+                     "yourself in Gmail, then record it with "
+                     f"POST /api/outreach/approved/{touch_id}/mark-sent.")}
+
+
+class MarkSentIn(BaseModel):
+    provider_message_id: str = Field(min_length=1, max_length=300)
+    thread_id: str = Field(default="", max_length=300, pattern=r"^[A-Za-z0-9_-]*$")
+
+
+@app.post("/api/outreach/approved/{touch_id}/mark-sent",
+          dependencies=[Depends(require_federation_admin)])
+def outreach_mark_sent(touch_id: int, payload: MarkSentIn, response: Response):
+    """RECORD that you already sent an approved touch from Gmail (its Gmail
+    message id and thread id). This route sends nothing. Replies are matched
+    only to touches recorded here."""
+    guard_mutation()
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        touch = approval_queue.mark_sent(touch_id, payload.provider_message_id, payload.thread_id)
+    except (DraftNotFound, DraftConflict, DraftInvalid) as exc:
+        raise _queue_error(exc) from exc
+    store.log("federation_admin", "outreach_touch_recorded_sent", f"touch_id={touch_id}")
+    return {"draft": touch, "status": "recorded_sent", "outbound_contact": "disabled"}
+
+
+class OutreachResumeIn(BaseModel):
+    resumed_by: str = Field(min_length=1, max_length=120)
+    note: str = Field(default="", max_length=500)
+
+
+@app.post("/api/outreach/resume", dependencies=[Depends(require_federation_admin)])
+def outreach_resume(payload: OutreachResumeIn, response: Response):
+    """Clear a sending-health pause after reviewing the flags. Logs who resumed."""
+    guard_mutation()
+    response.headers["Cache-Control"] = "no-store"
+    health = revenue_pipeline.pause_state(revenue_store, pipeline_state)
+    who = payload.resumed_by.strip()
+    if not who:
+        raise HTTPException(422, "resumed_by is required")
+    if not health["paused"]:
+        return {"resumed": False, "was_paused": False, "outbound_contact": "disabled"}
+    latest = revenue_store.latest_metrics_day() or {}
+    pipeline_state.record_control("resume", who, latest, payload.note)
+    store.log("federation_admin", "outreach_sending_resumed",
+              f"by={who}; metrics_day={latest.get('day', '')}")
+    return {"resumed": True, "was_paused": True, "resumed_by": who,
+            "acknowledged_flags": health["health_flags"], "outbound_contact": "disabled"}
+
+
+# ---------------------------------------------------------------------------
+# Reply ingest, deals, invoices and metrics (owner-only; nothing is sent)
+# ---------------------------------------------------------------------------
+
+class RepliesIngestIn(BaseModel):
+    messages: list[dict] = Field(default_factory=list, max_length=500)
+    owner_address: str = Field(default="", max_length=320)
+
+
+@app.post("/api/replies/ingest", dependencies=[Depends(require_federation_admin)])
+def replies_ingest(payload: RepliesIngestIn, response: Response):
+    """Triage Gmail-shaped messages the owner fetched read-only, record each
+    matched reply, suppress stop/bounce addresses and return booking reply
+    DRAFTS for interested/question replies. Idempotent on Gmail message id."""
+    guard_mutation()
+    response.headers["Cache-Control"] = "no-store"
+    sender_name = settings.sender_business_name
+    try:
+        result = revenue_pipeline.ingest_replies(
+            payload.messages, owner_address=payload.owner_address, queue=approval_queue,
+            agency_store=store, booking_url=settings.booking_url, sender_name=sender_name)
+    except (RevenueStoreError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    store.log("federation_admin", "replies_ingested",
+              f"processed={len(result['processed'])} unmatched={result['unmatched']} "
+              f"repeats={result['skipped_processed']}")
+    return {**result, "outbound_contact": "disabled"}
+
+
+class DealIn(BaseModel):
+    lead_id: int = Field(ge=1)
+    package: str = Field(default=deal_pipeline.FRONT_DESK, max_length=120)
+    stage: str = Field(default="replied", pattern=r"^(new|replied)$")
+
+
+class DealAdvanceIn(BaseModel):
+    to_stage: str = Field(pattern=r"^(new|replied|demo_booked|proposal_sent|won|lost)$")
+    lost_reason: str = Field(default="", max_length=500)
+
+
+class InvoiceDraftIn(BaseModel):
+    pilot: bool = False
+    care_plan: bool = False
+
+
+def _deal_or_404(deal_id: int) -> dict:
+    try:
+        deal = revenue_store.deal(deal_id)
+    except RevenueStoreError as exc:
+        raise HTTPException(404, "deal not found") from exc
+    if not deal:
+        raise HTTPException(404, "deal not found")
+    return deal
+
+
+@app.post("/api/deals", dependencies=[Depends(require_federation_admin)])
+def create_deal(payload: DealIn, response: Response):
+    """Open a deal for a lead at rate-card prices, or return its open deal."""
+    guard_mutation()
+    response.headers["Cache-Control"] = "no-store"
+    if payload.package not in PACKAGES:
+        raise HTTPException(422, f"package is not on the rate card: {payload.package}")
+    if not store.lead(payload.lead_id):
+        raise HTTPException(404, "lead not found")
+    existing = revenue_store.open_deal_for_lead(payload.lead_id)
+    if existing:
+        return {"deal": existing, "created": False, "outbound_contact": "disabled"}
+    pkg = PACKAGES[payload.package]
+    try:
+        deal_id = revenue_store.upsert_deal(payload.lead_id, payload.stage, payload.package,
+                                            pkg["upfront_usd"], pkg["monthly_usd"])
+    except RevenueStoreError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    store.log("federation_admin", "deal_opened", f"deal_id={deal_id}; lead_id={payload.lead_id}")
+    return {"deal": revenue_store.deal(deal_id), "created": True, "outbound_contact": "disabled"}
+
+
+@app.post("/api/deals/{deal_id}/advance", dependencies=[Depends(require_federation_admin)])
+def advance_deal(deal_id: int, payload: DealAdvanceIn, response: Response):
+    """Move a deal one step (or to lost) under the deal stage machine."""
+    guard_mutation()
+    from datetime import datetime, timezone
+    response.headers["Cache-Control"] = "no-store"
+    deal = _deal_or_404(deal_id)
+    try:
+        deal_pipeline.advance(deal, payload.to_stage, at=datetime.now(timezone.utc),
+                              lost_reason=payload.lost_reason)
+        saved = revenue_store.set_deal_stage(deal_id, payload.to_stage, payload.lost_reason)
+    except (deal_pipeline.DealError, RevenueStoreError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    store.log("federation_admin", "deal_advanced", f"deal_id={deal_id}; to={payload.to_stage}")
+    return {"deal": saved, "outbound_contact": "disabled"}
+
+
+@app.post("/api/deals/{deal_id}/invoice-draft", dependencies=[Depends(require_federation_admin)])
+def deal_invoice_draft(deal_id: int, payload: InvoiceDraftIn, response: Response):
+    """Draft an invoice for a won deal from the rate card. No checkout is
+    created and nothing is charged or sent."""
+    guard_mutation()
+    response.headers["Cache-Control"] = "no-store"
+    deal = _deal_or_404(deal_id)
+    try:
+        draft = deal_pipeline.invoice_draft({**deal, "care_plan": payload.care_plan},
+                                            pilot=payload.pilot)
+    except deal_pipeline.DealError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    existing = [inv for inv in revenue_store.invoices_for_deal(deal_id)
+                if inv["status"] == "draft" and int(inv["amount_usd"]) == draft["amount_usd"]]
+    if existing:
+        invoice_id, created = int(existing[0]["id"]), False
+    else:
+        invoice_id = revenue_store.create_invoice_draft(deal_id, draft["amount_usd"])
+        created = True
+        store.log("federation_admin", "invoice_drafted",
+                  f"deal_id={deal_id}; invoice_id={invoice_id}; amount={draft['amount_usd']}")
+    return {"invoice_id": invoice_id, "created": created, "invoice": draft,
+            "outbound_contact": "disabled"}
+
+
+@app.get("/api/revenue/funnel", dependencies=[Depends(require_federation_admin)])
+def revenue_funnel(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    health = revenue_pipeline.pause_state(revenue_store, pipeline_state)
+    return {"funnel": revenue_store.funnel(), "store": revenue_store_backend,
+            "sending_paused": health["paused"], "health_flags": health["health_flags"],
+            "latest_metrics_day": health["latest_metrics_day"], "outbound_contact": "disabled"}
+
+
+class RollupIn(BaseModel):
+    events: list[dict] = Field(default_factory=list, max_length=100000)
+    day: str = Field(min_length=10, max_length=40)
+
+
+@app.post("/api/revenue/rollup", dependencies=[Depends(require_federation_admin)])
+def revenue_rollup(payload: RollupIn, response: Response):
+    """Count one day's events into gc_agency_metrics_daily and check sending
+    health. If the flags say pause, queueing returns 423 until you resume."""
+    guard_mutation()
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        row = revenue_metrics.daily_rollup(payload.events, payload.day)
+        flags = revenue_metrics.health_flags(row)
+        saved = revenue_store.upsert_metrics_day(row)
+    except (revenue_metrics.MetricsError, RevenueStoreError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    pause = revenue_metrics.should_pause_sending(flags)
+    if pause:
+        pipeline_state.record_control("pause", "revenue_rollup", saved,
+                                      ",".join(f["code"] for f in flags))
+        store.log("federation_admin", "outreach_sending_paused", f"metrics_day={saved['day']}")
+    return {"metrics": saved, "health_flags": flags, "should_pause_sending": pause,
+            "sending_paused": revenue_pipeline.pause_state(revenue_store, pipeline_state)["paused"],
+            "outbound_contact": "disabled"}
 
 
 _OWNER_STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
