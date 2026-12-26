@@ -1833,3 +1833,13 @@ from .camera_intelligence import CameraCatalogue, build_camera_router
 camera_catalogue = CameraCatalogue(settings.db_path)
 app.include_router(build_camera_router(camera_catalogue, require_federation_admin,
                                        guard_mutation, ai_registry_actor))
+
+
+# Governed connector registry and recurring routine ledger. This records
+# verified connection evidence separately from tool availability; it does not
+# copy ChatGPT OAuth tokens into the backend.
+from .connector_ops import ConnectorOps, build_connector_router
+
+connector_ops = ConnectorOps(settings.db_path)
+app.include_router(build_connector_router(connector_ops, require_federation_admin,
+                                          guard_mutation, ai_registry_actor))
