@@ -66,6 +66,13 @@ class AgentRuntime:
         self.conn.commit()
         self.max_attempts = max(1, min(int(max_attempts), 20))
         self.max_payload_bytes = max(1024, min(int(max_payload_bytes), 262144))
+        self.context_provider = None
+
+    def set_context_provider(self, provider):
+        """Attach a trusted, local context enricher for queued task payloads."""
+        if provider is not None and not callable(provider):
+            raise TypeError("context provider must be callable")
+        self.context_provider = provider
 
     @_synchronized
     def authenticate(self, token):
@@ -80,6 +87,12 @@ class AgentRuntime:
 
     @_synchronized
     def enqueue(self, key, division, role, task_type, payload):
+        if not isinstance(payload, dict):
+            raise ValueError("task payload must be an object")
+        if self.context_provider is not None:
+            payload = self.context_provider(task_type, dict(payload))
+            if not isinstance(payload, dict):
+                raise ValueError("task context provider must return an object")
         encoded = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
         if len(encoded.encode("utf-8")) > self.max_payload_bytes:
             raise ValueError("task payload exceeds configured size limit")

@@ -74,3 +74,23 @@ def test_registered_agent_must_explicitly_enter_working_before_claim(tmp_path):
     assert runtime.claim(agent) is None
     lifecycle.transition(agent["machine_id"], "WORKING", goal="Startup complete")
     assert runtime.claim(agent)["task_key"] == "task-lifecycle-gate"
+
+
+def test_task_context_provider_is_applied_before_payload_size_check(tmp_path):
+    runtime, _ = setup(tmp_path, max_payload_bytes=2048)
+    calls = []
+    def provider(task_type, payload):
+        calls.append(task_type)
+        return {**payload, "capability_context": [{"id": "GC-CAP-TEST", "execution_allowed": False}]}
+    runtime.set_context_provider(provider)
+    assert runtime.enqueue("task-context", "research-lab", "", "research", {"topic": "database backups"}) == "queued"
+    assert calls == ["research"]
+    stored = runtime.conn.execute("SELECT payload FROM agent_tasks WHERE task_key='task-context'").fetchone()
+    assert '"execution_allowed":false' in stored["payload"]
+
+
+def test_task_context_provider_rejects_non_object_results(tmp_path):
+    runtime, _ = setup(tmp_path)
+    runtime.set_context_provider(lambda task_type, payload: [])
+    with pytest.raises(ValueError):
+        runtime.enqueue("task-bad-context", "research-lab", "", "research", {})

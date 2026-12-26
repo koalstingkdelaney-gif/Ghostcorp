@@ -31,3 +31,16 @@ Overall: **IN PROGRESS**. Current milestone: 1/2. This is a partial foundation, 
 - A local-only optional Meshtastic serial test adapter and a stateless consent-based browser-advice API are implemented. Neither is deployed or connected to the public System Hub; no radio, over-the-air test, native device optimizer or automatic improvement is claimed. See `docs/MESHTASTIC-AND-OPTIMIZER.md`.
 
 - Local Ollama inventory discovery now records reported models and digest history as pending catalog entries; locally tested against mocks and a loopback HTTP fake. A local daemon was not present, and no model was downloaded or run. Gateway transport now blocks proxies/redirects. The gateway still does not enforce catalog approval. See `docs/ai-intelligence/ollama-inventory.md`.
+
+
+## Capability registry implementation branch — 2026-12-26
+
+- **PARTIALLY IMPLEMENTED (code added; tests not yet executed):** owner-only capability records share the existing `AIRegistry` SQLite authority. Added bounded metadata fields, keyword and alias normalization, taxonomy filters, literal keyword/alias search with relevance scoring, stable source IDs, version-checked updates, lifecycle transitions, and history/audit records.
+- Added `GET/POST /api/v1/capabilities`, `GET /api/v1/capabilities/search`, `GET/PUT /api/v1/capabilities/{id}`, and lifecycle/history routes. Search is discovery-only and does not grant execution permissions.
+- Added `scripts/import_capability_catalogue.py` to import planned entries idempotently while retaining their source IDs and leaving them in `PROPOSED`; the script has not been run against a production database.
+- The source catalogue contains **1,230** entries across 30 departments (41 operations per department), not 1,200. Its entries remain planned and are not validated skills.
+- **NOT VERIFIED:** Python tests, Ruff, migration against a legacy database, CI, production deployment, Jarvis task-start retrieval, semantic search, dashboard, or live capability execution. The current environment could not reach GitHub to clone the branch for local test execution. Do not report these as passed.
+
+- Added capability registry counts (total records, departments, lifecycle counts) to the existing owner action center. This is a backend summary, not a standalone dashboard. The stats addition is newer than the successful run 938 and remains pending CI verification.
+
+- Added a trusted local context-provider hook to the durable agent task queue. GhostCorp's task enqueue path now attaches up to five permission-filtered capability summaries, with an explicit execution-disabled flag. This is code added after CI run 938 and still requires a fresh CI run; no Jarvis autonomous execution or live deployment is claimed.

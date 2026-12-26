@@ -15,6 +15,8 @@ provider, autonomous operations or revenue. The website and VR application live
 in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site).
 
 - [What is implemented and what is not](docs/ai-intelligence/STATUS.md)
+- [200K capability registry](docs/CAPABILITY-REGISTRY-200K.md)
+- [Capability keywording and retrieval standard](docs/CAPABILITY-KEYWORDING-AND-RETRIEVAL.md)
 - [Contributing and local development](CONTRIBUTING.md)
 - [Security and responsible disclosure](SECURITY.md)
 - [Open-source tools and a realistic revenue path](docs/OPEN-SOURCE-AND-REVENUE.md)
@@ -89,8 +91,7 @@ python3 -m venv .venv
 In another terminal, `curl http://127.0.0.1:8791/health` checks the local
 process; API documentation is at `http://127.0.0.1:8791/docs`. Private owner
 operations remain locked unless configured. See the [owner security guide](docs/OWNER-API-SECURITY.md)
-before enabling them. The AI catalog is manual and does not connect models or
-execute inference; see its [status](docs/ai-intelligence/STATUS.md).
+before enabling them. The model catalog does not connect models or execute inference. The capability registry is a separate owner-only metadata catalogue with keyword search; see its [implementation status](docs/ai-intelligence/STATUS.md).
 
 ## Layout
 
@@ -135,6 +136,7 @@ autonomous or revenue-generating until those capabilities are proven end-to-end.
 - [`docs/PILLAR-INTEGRATIONS.md`](docs/PILLAR-INTEGRATIONS.md): 30 concrete integrations across the six VR/OS pillars, with modes, permission boundaries, acceptance evidence and delivery order.
 - [`docs/SUPABASE-FOUNDATION.md`](docs/SUPABASE-FOUNDATION.md): private Supabase schema foundation, RLS defaults, and staged SQLite migration/cutover plan.
 - [`docs/EXPANSION-CATALOGUE.md`](docs/EXPANSION-CATALOGUE.md): 1,200 planned capability entries across 30 departments. Catalogue entries are not claims of implementation.
+- [`docs/CAPABILITY-REGISTRY-200K.md`](docs/CAPABILITY-REGISTRY-200K.md): durable 200,000+ capability registry design, lifecycle evidence, bounded retrieval, staged expansion and governance. Design only; no runtime registry is claimed.
 - [`docs/DISTRIBUTED-COMPUTE.md`](docs/DISTRIBUTED-COMPUTE.md): opt-in community compute, contributor agent, sandbox, trust model, and Meshtastic boundaries.
 - [`docs/BUILD-SNAPSHOT-2026-11-27.md`](docs/BUILD-SNAPSHOT-2026-11-27.md): current verified build inventory and missing deployment prerequisites.
 
