@@ -187,3 +187,13 @@ def test_task_retrieval_is_bounded_and_never_authorizes_execution(tmp_path):
     assert found["id"] == item["id"]
     assert found["execution_allowed"] is False
     assert found["status"] == "PROPOSED"
+
+
+def test_capability_stats_are_status_aware_and_non_executable(tmp_path):
+    client, service, _ = setup(tmp_path)
+    client.post("/api/v1/capabilities", headers=auth(), json=payload())
+    stats = service.stats()
+    assert stats["total_records"] == 1
+    assert stats["departments"] == 1
+    assert stats["by_status"] == {"PROPOSED": 1}
+    assert stats["execution_enabled"] is False
