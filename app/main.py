@@ -1787,9 +1787,32 @@ def ai_registry_actor(request: Request) -> str:
 app.include_router(build_ai_registry_router(ai_registry, require_federation_admin,
                                             guard_mutation, ai_registry_actor))
 
-from .capability_registry import CapabilityRegistry, build_capability_router
+from .capability_registry import CapabilityRegistry, CapabilityRetrieveInput, build_capability_router
 
 capability_registry = CapabilityRegistry(ai_registry)
+
+
+def _capability_context_for_task(task_type: str, payload: dict) -> dict:
+    """Attach a small, permission-filtered capability context to every queued task."""
+    enriched = dict(payload)
+    prompt = next((payload.get(key) for key in ("prompt", "description", "query", "topic")
+                   if isinstance(payload.get(key), str) and payload.get(key).strip()), "")
+    query = (task_type + " " + prompt).strip()[:500]
+    if not query:
+        enriched["capability_context_status"] = "no_query"
+        return enriched
+    matches = capability_registry.retrieve(CapabilityRetrieveInput(query=query, limit=5))
+    enriched["capability_context"] = [
+        {"id": item["id"], "external_id": item["external_id"], "name": item["name"],
+         "summary": item["summary"], "status": item["status"], "match": item["match"]}
+        for item in matches
+    ]
+    enriched["capability_context_status"] = "retrieved" if matches else "no_match"
+    enriched["capability_execution_enabled"] = False
+    return enriched
+
+
+agent_runtime.set_context_provider(_capability_context_for_task)
 app.include_router(build_capability_router(capability_registry, require_federation_admin,
                                             guard_mutation, ai_registry_actor))
 
