@@ -488,6 +488,13 @@ def _touch_dict(row: sqlite3.Row | None) -> dict | None:
     return out
 
 
+SQLITE_ONE_OPEN_DEAL_INDEX = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS gc_agency_deals_one_open_per_lead"
+    " ON gc_agency_deals(lead_id) WHERE stage NOT IN ('won','lost')")
+
+OPEN_DEAL_EXISTS = "this lead already has another open deal; close it (won or lost) first"
+
+
 class SqliteRevenueStore:
     """Local SQLite implementation. Can share a file with ``app.store.Store``;
     lead ids are not foreign-keyed here because leads may live elsewhere."""
@@ -505,6 +512,15 @@ class SqliteRevenueStore:
         if db_path != ":memory:":
             self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SQLITE_SCHEMA)
+        # Mirrors 20261226220000_revenue_one_open_deal.sql. Created on its own
+        # so an older file that already holds two open deals for one lead
+        # still opens (upsert_deal runs in BEGIN IMMEDIATE, so this host cannot
+        # add another); ``one_open_deal_enforced`` says whether it exists.
+        try:
+            self.conn.execute(SQLITE_ONE_OPEN_DEAL_INDEX)
+            self.one_open_deal_enforced = True
+        except sqlite3.IntegrityError:
+            self.one_open_deal_enforced = False
 
     def _now(self) -> str:
         return _iso(self._clock())
@@ -803,12 +819,17 @@ class SqliteRevenueStore:
             if db.execute("SELECT 1 FROM gc_agency_deals WHERE id=?", (did,)).fetchone() is None:
                 raise RevenueStoreError("deal not found")
             now = self._now()
-            db.execute(
-                "UPDATE gc_agency_deals SET stage=?, lost_reason=?,"
-                " booked_at=CASE WHEN ?='demo_booked' THEN COALESCE(booked_at, ?) ELSE booked_at END,"
-                " won_at=CASE WHEN ?='won' THEN COALESCE(won_at, ?) ELSE won_at END, updated_at=?"
-                " WHERE id=?",
-                (stg, reason if stg == "lost" else "", stg, now, stg, now, now, did))
+            try:
+                db.execute(
+                    "UPDATE gc_agency_deals SET stage=?, lost_reason=?,"
+                    " booked_at=CASE WHEN ?='demo_booked' THEN COALESCE(booked_at, ?) ELSE booked_at END,"
+                    " won_at=CASE WHEN ?='won' THEN COALESCE(won_at, ?) ELSE won_at END, updated_at=?"
+                    " WHERE id=?",
+                    (stg, reason if stg == "lost" else "", stg, now, stg, now, now, did))
+            except sqlite3.IntegrityError as exc:
+                if "gc_agency_deals.lead_id" in str(exc) or "UNIQUE" in str(exc):
+                    raise RevenueStoreError(OPEN_DEAL_EXISTS) from exc
+                raise
             return dict(db.execute("SELECT * FROM gc_agency_deals WHERE id=?", (did,)).fetchone())
 
     def create_invoice_draft(self, deal_id: int, amount_usd: int) -> int:
@@ -1264,7 +1285,18 @@ class SupabaseRevenueStore(SupabaseCoreStore):
             payload["booked_at"] = now
         if stg == "won":
             payload["won_at"] = now
-        return int(self._insert("gc_agency_deals", {"lead_id": lead, **payload})["id"])
+        try:
+            return int(self._insert("gc_agency_deals", {"lead_id": lead, **payload})["id"])
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code != 409:
+                raise
+            # Lost a race to gc_agency_deals_one_open_per_lead (migration
+            # 20261226220000): another request opened the lead's deal first.
+            # Return that deal unchanged rather than overwrite it.
+            winner = self.open_deal_for_lead(lead)
+            if not winner:
+                raise
+            return int(winner["id"])
 
     def deal(self, deal_id: int) -> dict | None:
         return self._one("gc_agency_deals", _id(deal_id, "deal_id"))
@@ -1293,7 +1325,12 @@ class SupabaseRevenueStore(SupabaseCoreStore):
             payload["booked_at"] = now
         if stg == "won" and not current.get("won_at"):
             payload["won_at"] = now
-        rows = self._patch("gc_agency_deals", {"id": "eq." + str(did)}, payload)
+        try:
+            rows = self._patch("gc_agency_deals", {"id": "eq." + str(did)}, payload)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 409:  # the one-open-deal index
+                raise RevenueStoreError(OPEN_DEAL_EXISTS) from exc
+            raise
         if len(rows) != 1:
             raise RevenueStoreError("deal not found")
         return rows[0]

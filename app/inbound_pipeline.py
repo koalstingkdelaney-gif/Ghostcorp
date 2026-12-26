@@ -79,6 +79,13 @@ _EMAIL_RE = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 _FOOTER_SEPARATOR = "\n\n--\n"
 
 
+# Serializes "find or open the lead's deal" on this host (promotion and
+# POST /api/deals), so two requests cannot both see no open deal and both
+# create one. Across hosts, migration 20261226220000's partial unique index
+# (and the same index in SQLite) is what holds.
+OPEN_DEAL_LOCK = threading.Lock()
+
+
 class InboundError(ValueError):
     """A request, sender, booking link or header this module refuses."""
 
@@ -603,8 +610,9 @@ def build_inbound_router(*, get_workflow, get_agency_store, get_revenue_store,
         if row["status"] in TERMINAL_REQUEST_STATUSES:
             raise HTTPException(409, f"request is {row['status']}; not promoted")
         try:
-            result = promote_to_deal(get_revenue_store(), get_agency_store(), row,
-                                     ledger=get_ledger())
+            with OPEN_DEAL_LOCK:
+                result = promote_to_deal(get_revenue_store(), get_agency_store(), row,
+                                         ledger=get_ledger())
         except InboundError as exc:
             raise HTTPException(422, str(exc)) from exc
         except ValueError as exc:  # RevenueStoreError subclasses

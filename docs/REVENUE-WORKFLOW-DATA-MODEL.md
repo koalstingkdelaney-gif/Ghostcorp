@@ -4,15 +4,17 @@
 
 | Item | Status |
 | --- | --- |
-| `supabase/migrations/20261226000000_revenue_workflow.sql` | IMPLEMENTED, NOT applied to any database (owner approval needed) |
+| `supabase/migrations/20261226000000_revenue_workflow.sql` | APPLIED live (owner-approved, 2026-12-26); never edit it, add a new migration instead |
 | `supabase/rollback/20261226000000_revenue_workflow_down.sql` | IMPLEMENTED, NOT run anywhere (destructive; owner approval needed) |
-| `app/revenue_metrics.py` | IMPLEMENTED, pure functions, tested; not yet wired to any API route or job |
+| `supabase/migrations/20261226180000_revenue_touch_content_lock.sql` | IMPLEMENTED, TESTED on a throwaway local PostgreSQL 16 only; NOT applied live |
+| `supabase/migrations/20261226200000_revenue_pipeline_state.sql` | IMPLEMENTED, TESTED on a throwaway local PostgreSQL 16 only; NOT applied live |
+| `supabase/migrations/20261226220000_revenue_one_open_deal.sql` (one open deal per lead) | IMPLEMENTED, TESTED on a throwaway local PostgreSQL 16 only (with every earlier migration); NOT applied live. The live `gc_agency_deals` table had 0 rows when it was written |
+| `app/revenue_metrics.py` | IMPLEMENTED, pure functions, tested; used by the rollup and pause routes |
 | `tests/test_revenue_metrics.py` | IMPLEMENTED; unit tests plus text checks on the SQL |
 
-The SQL has been checked only by text-level tests (additive-only, RLS on every
-table, no client grants, rollback scope). It has not been executed against
-Postgres. Before applying: review the target project, take a backup, run it on
-a disposable or branch database first, then apply with the owner's approval.
+Each migration after `20261226000000` is additive, has a rollback in
+`supabase/rollback/`, and needs the owner's approval, a reviewed target project
+and a backup before it is applied. Apply them in filename order.
 
 ## Purpose
 

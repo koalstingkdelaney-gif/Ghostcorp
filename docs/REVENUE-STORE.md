@@ -12,6 +12,7 @@ touches, replies, deals, invoices and daily metrics.
 | `SupabaseRevenueStore` (PostgREST adapter) | IMPLEMENTED, TESTED with a fake HTTP client only; NOT exercised against the live Supabase project |
 | Wiring into `app/main.py` / API routes | DONE (`revenue_pipeline.StoreApprovalQueue`); worker not wired |
 | `SupabasePipelineState` + migration `20261226200000` (pipeline state columns/tables) | IMPLEMENTED, TESTED (local PostgreSQL 16 + fake HTTP client); migration NOT applied live |
+| Migration `20261226220000` (one open deal per lead) + SQLite mirror | IMPLEMENTED, TESTED (local PostgreSQL 16 + SQLite); migration NOT applied live |
 | Sending email | NOT PRESENT. Nothing in this module sends anything. |
 | Charging or collecting money | NOT PRESENT. Invoices are records only. |
 
@@ -41,6 +42,12 @@ this against the migration file) and the same CHECK rules:
   Postgres in migration `20261226180000_revenue_touch_content_lock.sql`);
 - reply `snippet` is at most 500 characters; `confidence` is null or 0..1;
 - a `won` deal needs `won_at`; a `paid` invoice needs `paid_at`;
+- at most one open (not `won`/`lost`) deal per lead (partial unique index
+  `gc_agency_deals_one_open_per_lead`; Postgres in migration
+  `20261226220000_revenue_one_open_deal.sql`, NOT applied live). SQLite creates
+  it at startup unless an older file already holds duplicates
+  (`one_open_deal_enforced` is then False; `upsert_deal` still runs in one
+  `BEGIN IMMEDIATE` transaction there);
 - one invoice per `(provider, provider_ref)`; one touch per
   `provider_message_id`; `positive_replies <= replies`.
 
@@ -75,8 +82,9 @@ and booleans are 0/1 integers (returned as Python `bool` for touches).
 | `blocked_lead_ids()` | Lead ids with a stopped/completed sequence and no active one. Callers should drop these leads before planning (the planner cannot see a sequence stopped before any touch existed). |
 | `record_reply(lead_id, from_addr, subject, snippet, label, confidence) -> int` | Snippet truncated to 500 characters; sender lower-cased. Stops the lead's active sequence with `reply:<kind>` (the sequencer stops on every reply, auto-replies included). |
 | `replies_for_planner()` | `[{lead_id, kind, email?}]`; triage labels map `stop→opt_out`, `bounce→bounce`, `auto_reply→auto_reply`, anything else `→reply`. Bounces carry no email (their sender is a mailer daemon). |
-| `upsert_deal(lead_id, stage, package, upfront, monthly) -> int` | Updates the lead's newest open deal (not won/lost) or creates one. Sets `booked_at`/`won_at` once. |
-| `set_deal_stage(deal_id, stage, lost_reason='') -> dict` | `lost_reason` kept only for `lost`. |
+| `upsert_deal(lead_id, stage, package, upfront, monthly) -> int` | Updates the lead's newest open deal (not won/lost) or creates one. Sets `booked_at`/`won_at` once. On Supabase, a lost insert race (409 from the one-open-deal index) re-reads and returns the winner's deal unchanged. |
+| `set_deal_stage(deal_id, stage, lost_reason='') -> dict` | `lost_reason` kept only for `lost`. Reopening a closed deal while the lead has another open deal raises `RevenueStoreError`. |
+| `stop_active_sequence_for_lead(lead_id, reason) -> int or None` | Stops the lead's active sequence (cancelling unsent touches) and returns its id; None when there is none. Used when an inbound request is promoted (`inbound_promoted`) or a deal is opened (`deal_opened`). |
 | `create_invoice_draft(deal_id, amount_usd) -> int` | Deal must exist. Status `draft`. |
 | `mark_invoice_paid(invoice_id, provider, provider_ref, paid_at) -> dict` | Records a provider confirmation. Idempotent on `(provider, provider_ref)` (returns `already_paid: True`); refuses the same ref on another invoice, a void invoice, or a paid invoice with a different ref. |
 | `upsert_metrics_day(row) -> dict` | Accepts `revenue_metrics.daily_rollup` output; unknown columns and negative counts refused. |

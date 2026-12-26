@@ -563,7 +563,7 @@ from .sales_assistant import build_sales_assistant_router
 app.include_router(build_sales_assistant_router(lambda: service_workflow, require_federation_admin))
 
 # Inbound (opted-in) audit requests: speed-to-lead drafts and deals; sends nothing.
-from .inbound_pipeline import InboundLedger, build_inbound_router
+from .inbound_pipeline import OPEN_DEAL_LOCK, InboundLedger, build_inbound_router
 inbound_ledger = InboundLedger(settings.db_path)
 app.include_router(build_inbound_router(
     get_workflow=lambda: service_workflow, get_agency_store=lambda: store,
@@ -1249,15 +1249,16 @@ def create_deal(payload: DealIn, response: Response):
         raise HTTPException(422, f"package is not on the rate card: {payload.package}")
     if not store.lead(payload.lead_id):
         raise HTTPException(404, "lead not found")
-    existing = revenue_store.open_deal_for_lead(payload.lead_id)
-    if existing:
-        return {"deal": existing, "created": False, "outbound_contact": "disabled"}
-    pkg = PACKAGES[payload.package]
-    try:
-        deal_id = revenue_store.upsert_deal(payload.lead_id, payload.stage, payload.package,
-                                            pkg["upfront_usd"], pkg["monthly_usd"])
-    except RevenueStoreError as exc:
-        raise HTTPException(422, str(exc)) from exc
+    with OPEN_DEAL_LOCK:  # same host: no second deal between the check and the insert
+        existing = revenue_store.open_deal_for_lead(payload.lead_id)
+        if existing:
+            return {"deal": existing, "created": False, "outbound_contact": "disabled"}
+        pkg = PACKAGES[payload.package]
+        try:
+            deal_id = revenue_store.upsert_deal(payload.lead_id, payload.stage, payload.package,
+                                                pkg["upfront_usd"], pkg["monthly_usd"])
+        except RevenueStoreError as exc:
+            raise HTTPException(422, str(exc)) from exc
     # A lead with an open deal gets no more cold touches: stop its cold
     # sequence, which cancels unsent touches (approval also refuses them).
     stopped = revenue_store.stop_active_sequence_for_lead(payload.lead_id, "deal_opened")

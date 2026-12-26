@@ -408,3 +408,18 @@ def test_mutating_inbound_routes_honor_the_kill_switch(monkeypatch):
     assert client.post(f"/api/inbound/requests/{rid}/promote", headers=H).status_code == 503
     assert client.post(f"/api/inbound/requests/{rid}/draft-reply", headers=H).status_code == 503
     assert client.get("/api/inbound/requests", headers=H).status_code == 200
+
+
+def test_promote_route_holds_the_open_deal_lock(monkeypatch):
+    client = _wire(monkeypatch)
+    rid = _request(main.service_workflow)["id"]
+    real = ip.promote_to_deal
+    seen = []
+
+    def checked(*args, **kwargs):
+        seen.append(ip.OPEN_DEAL_LOCK.locked())
+        return real(*args, **kwargs)
+    monkeypatch.setattr(ip, "promote_to_deal", checked)
+    r = client.post(f"/api/inbound/requests/{rid}/promote", headers=H)
+    assert r.status_code == 200, r.text
+    assert seen == [True] and not ip.OPEN_DEAL_LOCK.locked()

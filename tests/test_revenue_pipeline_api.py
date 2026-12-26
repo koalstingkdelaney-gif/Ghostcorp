@@ -904,3 +904,96 @@ def test_supabase_revenue_store_full_scans_raise_past_the_cap(monkeypatch):
     fake.tables["gc_agency_replies"].append({"id": 11, "lead_id": 11, "from_addr": "", "label": "x"})
     with pytest.raises(RuntimeError, match="more than 10 rows"):
         revenue.replies_for_planner()
+
+
+# --------------------------------------------------------------------------
+# One open deal per lead (migration 20261226220000 + SQLite mirror)
+# --------------------------------------------------------------------------
+
+def test_sqlite_allows_one_open_deal_per_lead(tmp_path):
+    import sqlite3
+    from app.revenue_store import RevenueStoreError
+    revenue = SqliteRevenueStore(":memory:")
+    assert revenue.one_open_deal_enforced is True
+    first = revenue.upsert_deal(1, "replied", "AI Website", 499, 0)
+    with pytest.raises(sqlite3.IntegrityError):
+        revenue.conn.execute("INSERT INTO gc_agency_deals (lead_id, stage, created_at, updated_at)"
+                             " VALUES (1, 'new', 'x', 'x')")
+    revenue.set_deal_stage(first, "lost", "no budget")
+    second = revenue.upsert_deal(1, "replied", "AI Website", 499, 0)
+    assert second != first
+    with pytest.raises(RevenueStoreError, match="another open deal"):
+        revenue.set_deal_stage(first, "replied")  # reopening would make two open deals
+    assert revenue.deal(first)["stage"] == "lost"
+    # An older file that already holds two open deals still opens.
+    path = str(tmp_path / "legacy.db")
+    old = SqliteRevenueStore(path)
+    old.conn.execute("DROP INDEX gc_agency_deals_one_open_per_lead")
+    for _ in range(2):
+        old.conn.execute("INSERT INTO gc_agency_deals (lead_id, stage, created_at, updated_at)"
+                         " VALUES (5, 'new', 'x', 'x')")
+    old.close()
+    reopened = SqliteRevenueStore(path)
+    assert reopened.one_open_deal_enforced is False
+    assert reopened.open_deal_lead_ids() == {5}
+
+
+class _RacingDeals(FakePostgrest):
+    """Another host inserts the lead's open deal between our read and insert."""
+
+    def request(self, method, url, params=None, headers=None, json=None, timeout=None):
+        if method == "POST" and url.endswith("/gc_agency_deals"):
+            self.tables.setdefault("gc_agency_deals", []).append({
+                "id": 77, "lead_id": json["lead_id"], "stage": "demo_booked",
+                "package": "AI Front Desk", "upfront_usd": 299, "monthly_usd": 149})
+            return httpx.Response(409, json={"code": "23505", "message": "duplicate key"},
+                                  request=httpx.Request(method, url))
+        if method == "PATCH" and url.endswith("/gc_agency_deals") and json.get("stage") == "replied":
+            return httpx.Response(409, json={"code": "23505", "message": "duplicate key"},
+                                  request=httpx.Request(method, url))
+        return super().request(method, url, params=params, headers=headers, json=json,
+                               timeout=timeout)
+
+
+def test_supabase_upsert_deal_returns_the_race_winner_unchanged():
+    from app.revenue_store import RevenueStoreError
+    fake = _RacingDeals()
+    revenue = SupabaseRevenueStore("https://project.supabase.co", "service-role-test-key", client=fake)
+    assert revenue.upsert_deal(3, "replied", "AI Website", 499, 0) == 77
+    deals = fake.tables["gc_agency_deals"]
+    assert len(deals) == 1 and deals[0]["stage"] == "demo_booked"  # not overwritten
+    with pytest.raises(RevenueStoreError, match="another open deal"):
+        revenue.set_deal_stage(77, "replied")
+
+
+def test_deal_opening_routes_hold_the_process_lock(monkeypatch):
+    from app import inbound_pipeline as ip
+    client = _wire(monkeypatch)
+    lead_id = _lead("owner@acmehvac.com")
+    seen = []
+    real_open = main.revenue_store.open_deal_for_lead
+
+    def checked(lead):
+        seen.append(ip.OPEN_DEAL_LOCK.locked())
+        return real_open(lead)
+    monkeypatch.setattr(main.revenue_store, "open_deal_for_lead", checked)
+    r = client.post("/api/deals", headers=H, json={"lead_id": lead_id, "package": "AI Website"})
+    assert r.status_code == 200, r.text
+    assert seen and all(seen)
+    assert not ip.OPEN_DEAL_LOCK.locked()
+
+
+def test_one_open_deal_migration_is_additive_and_rollback_drops_only_its_index():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    up = (root / "supabase/migrations/20261226220000_revenue_one_open_deal.sql").read_text()
+    down = (root / "supabase/rollback/20261226220000_revenue_one_open_deal_down.sql").read_text()
+    code = "\n".join(line for line in up.splitlines() if not line.lstrip().startswith("--")).lower()
+    assert "create unique index if not exists gc_agency_deals_one_open_per_lead" in code
+    assert "where stage not in ('won', 'lost')" in code
+    for forbidden in ("drop ", "alter table", "delete ", "update ", "truncate", "grant ", "insert "):
+        assert forbidden not in code, forbidden
+    down_code = [line for line in down.splitlines() if line.strip() and not line.startswith("--")]
+    assert down_code == ["drop index if exists public.gc_agency_deals_one_open_per_lead;"]
+    from app.revenue_store import SQLITE_ONE_OPEN_DEAL_INDEX
+    assert "WHERE stage NOT IN ('won','lost')" in SQLITE_ONE_OPEN_DEAL_INDEX

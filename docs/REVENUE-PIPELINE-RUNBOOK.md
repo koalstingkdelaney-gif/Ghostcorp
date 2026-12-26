@@ -27,6 +27,7 @@ draft → daily health check.
 | Pipeline state in SQLite (`PipelineState`, default) | IMPLEMENTED · TESTED · NOT DEPLOYED |
 | Pipeline state in Supabase (`SupabasePipelineState`, opt-in via `GHOSTCORP_PIPELINE_STATE_BACKEND=supabase`) | IMPLEMENTED · TESTED (fake PostgREST + parity tests with SQLite) · NOT DEPLOYED |
 | Migration `20261226200000_revenue_pipeline_state.sql` (+ rollback) | IMPLEMENTED · TESTED on a throwaway local PostgreSQL 16 (both orders with `20261226180000`, rollback, reapply) · **NOT APPLIED live** |
+| Migration `20261226220000_revenue_one_open_deal.sql` (+ rollback): one open deal per lead | IMPLEMENTED · TESTED on a throwaway local PostgreSQL 16 after every earlier migration (refuses a 2nd open deal, duplicate pre-check, rollback, reapply) · **NOT APPLIED live** (live `gc_agency_deals` had 0 rows) |
 | Reading Gmail, creating Gmail drafts, sending | NOT IMPLEMENTED here, by design: your own tooling / you |
 | Hosted checkout for invoices | NOT IMPLEMENTED (separate, owner-approved step) |
 
