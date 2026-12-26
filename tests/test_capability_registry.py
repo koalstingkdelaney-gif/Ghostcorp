@@ -172,3 +172,18 @@ Scope: goals, decisions, scenarios and governance.
     assert item.name == "Discover executive strategy"
     assert item.evidence[0]["declared_status"] == "PLANNED"
     assert item.permissions == ["read_only"]
+
+
+def test_task_retrieval_is_bounded_and_never_authorizes_execution(tmp_path):
+    client, _, _ = setup(tmp_path)
+    item = client.post("/api/v1/capabilities", headers=auth(), json=payload()).json()
+    response = client.post("/api/v1/capabilities/retrieve", headers=auth(), json={
+        "query": "database backup recovery drill", "limit": 5,
+        "allowed_permissions": ["read_only"],
+    })
+    assert response.status_code == 200
+    assert response.json()["execution_enabled"] is False
+    found = response.json()["items"][0]
+    assert found["id"] == item["id"]
+    assert found["execution_allowed"] is False
+    assert found["status"] == "PROPOSED"
