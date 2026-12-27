@@ -603,3 +603,13 @@ freshly rerun or independently reverified in this update.
 - Integration status: the new provider contract, order state machine, webhook inbox, and double-entry ledger are not yet wired into the existing Gumroad Ping handler or a live checkout provider. Gumroad remains the existing read-only sale verifier; its raw amount unit is intentionally not converted or summed.
 - Runtime status: no production deployment, live provider credentials, real checkout, automatic fulfillment, refund execution, payout, Cash App transfer, or always-on worker has been verified. CI passing proves the tested code path, not production operation.
 - Next engineering gate: define an explicit product-permalink-to-internal-product mapping and a verified amount/currency contract, then build a reconciliation service with atomic failure handling before connecting the existing Gumroad sale verifier to the new order and ledger records.
+
+
+## GhostCorp Universal Forge milestone 1 (2026-12-22)
+
+- Opened draft PR #93: https://github.com/koalstingkdelaney-gif/Ghostcorp/pull/93.
+- Added owner-gated GitHub public repository metadata discovery, preliminary license/maintenance/archive triage, persistent capability records, approval-gated Docker test execution, and an owner-only dashboard UI/API.
+- Build requests remain awaiting approval until individually approved. Docker execution requires separately provisioned local images and a disposable worker; network access is disabled inside the test container.
+- Added unit tests for evaluator behavior, registry persistence, unsupported profiles, and build approval state.
+- **Not merged, not deployed, and not CI-verified in this session.** GitHub Actions returned no workflow runs/statuses for the inspected PR commits. A local test attempt could not clone the repository because this runtime could not resolve github.com. Re-run the repository's canonical Ruff and pytest commands in GitHub Actions before merge.
+- The evaluator is metadata-only and does not perform dependency vulnerability scanning, malware analysis, or legal compatibility review. Dashboard UI currently reads the owner-protected JSON API; discovery and Docker worker require runtime setup.
