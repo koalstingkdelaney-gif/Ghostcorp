@@ -25,7 +25,8 @@ def _synchronized(method):
 
 
 class AgentRuntime:
-    def __init__(self, db_path, max_attempts=5, max_payload_bytes=65536):
+    def __init__(self, db_path, max_attempts=5, max_payload_bytes=65536,
+                 max_active_tasks=10000, max_active_tasks_per_division=1000):
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
@@ -66,6 +67,11 @@ class AgentRuntime:
         self.conn.commit()
         self.max_attempts = max(1, min(int(max_attempts), 20))
         self.max_payload_bytes = max(1024, min(int(max_payload_bytes), 262144))
+        # Admission limits bound queued plus leased work during coordinated bursts.
+        self.max_active_tasks = max(1, min(int(max_active_tasks), 1000000))
+        self.max_active_tasks_per_division = max(
+            1, min(int(max_active_tasks_per_division), self.max_active_tasks)
+        )
 
     @_synchronized
     def authenticate(self, token):
@@ -83,7 +89,24 @@ class AgentRuntime:
         encoded = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
         if len(encoded.encode("utf-8")) > self.max_payload_bytes:
             raise ValueError("task payload exceeds configured size limit")
+        self.conn.execute("BEGIN IMMEDIATE")
         try:
+            # Count queued and leased tasks so a swarm cannot evade admission
+            # control by immediately claiming every newly queued item.
+            active = self.conn.execute(
+                "SELECT COUNT(*) FROM agent_tasks WHERE status IN ('queued','claimed')"
+            ).fetchone()[0]
+            if active >= self.max_active_tasks:
+                self.conn.rollback()
+                return "capacity_exceeded"
+            division_active = self.conn.execute(
+                """SELECT COUNT(*) FROM agent_tasks
+                   WHERE division_slug=? AND status IN ('queued','claimed')""",
+                (division,)
+            ).fetchone()[0]
+            if division_active >= self.max_active_tasks_per_division:
+                self.conn.rollback()
+                return "division_capacity_exceeded"
             self.conn.execute(
               """INSERT INTO agent_tasks(task_key,division_slug,required_role,task_type,
                  payload,created_at,updated_at,max_attempts) VALUES(?,?,?,?,?,?,?,?)""",
@@ -92,7 +115,11 @@ class AgentRuntime:
             self.conn.commit()
             return "queued"
         except sqlite3.IntegrityError:
+            self.conn.rollback()
             return "duplicate"
+        except Exception:
+            self.conn.rollback()
+            raise
 
     @_synchronized
     def claim(self, agent, lease_seconds=300):
@@ -194,4 +221,6 @@ class AgentRuntime:
         return {"mode":"DURABLE_QUEUE_NO_WORKERS_CONFIGURED",
                 "counts":counts,"tasks_total":sum(counts.values()),
                 "max_attempts":self.max_attempts,
-                "payload_limit_bytes":self.max_payload_bytes}
+                "payload_limit_bytes":self.max_payload_bytes,
+                "max_active_tasks":self.max_active_tasks,
+                "max_active_tasks_per_division":self.max_active_tasks_per_division}
