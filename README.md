@@ -44,10 +44,15 @@ as open source.
 - **Important limitation** — the discovery endpoint is an ingestion boundary,
   not a connected live search provider. No provider credentials or external
   search calls are included.
-- **Website audit** — URL and redirect checks, response size/time limits and
-  basic robots.txt handling. DNS is checked separately from the connection,
-  so DNS rebinding remains a security risk; use network egress controls and
-  do not expose this feature to untrusted users before remediation.
+- **Website audit** — URL and redirect checks, response size/time limits,
+  public-address validation, and connection-time DNS pinning: each redirect
+  is re-resolved and the socket connects to the validated numeric IP. The
+  transport ignores environment proxies and HTTPS verifies the original
+  hostname. Local transport tests cover rebinding, redirects, mixed public/
+  private DNS answers, proxy bypass, and TLS hostname verification. Network
+  egress controls remain defense in depth before untrusted public exposure.
+  robots.txt network/server failures now fail closed; 4xx unavailable responses
+  may be treated as allowed under RFC 9309 section 2.3.1.
 - **Proposals** — drafts generated only from the existing rate card. Drafts
   only; sending stays with the existing gated pipelines.
 - **Calling/SMS** — adapter interface present and **disabled by design**.

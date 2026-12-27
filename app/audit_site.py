@@ -125,9 +125,17 @@ def robots_allows(url: str) -> bool:
     try:
         status, _, body = fetch_public(robots_url)
     except Exception:
-        return True  # unreachable robots.txt is not a block; fetch itself is validated
-    if status != 200:
+        # RFC 9309 section 2.3.1.4: network/server failures mean complete
+        # disallow. Do not turn a DNS, TLS, timeout, or redirect failure into
+        # permission to crawl.
+        return False
+    if 400 <= status < 500:
+        # RFC 9309 section 2.3.1.3: an unavailable (4xx) robots.txt MAY be
+        # treated as allowing access.
         return True
+    if not 200 <= status < 300:
+        # Server errors (5xx) and unexpected/non-success responses fail closed.
+        return False
     text = body.decode("utf-8", "ignore")
     path = parsed.path or "/"
     agent_block = False
@@ -135,7 +143,8 @@ def robots_allows(url: str) -> bool:
     for line in text.splitlines():
         line = line.strip()
         if line.lower().startswith("user-agent:"):
-            agent_block = line.split(":", 1)[1].strip() in ("*", "GhostCorpAgencyAudit")
+            token = line.split(":", 1)[1].strip().casefold()
+            agent_block = token in ("*", "ghostcorpagencyaudit")
         elif agent_block and line.lower().startswith("disallow:"):
             disallows.append(line.split(":", 1)[1].strip())
     return not any(d and path.startswith(d) for d in disallows)
