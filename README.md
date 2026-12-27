@@ -16,6 +16,7 @@ in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdela
 
 - [What is implemented and what is not](docs/ai-intelligence/STATUS.md)
 - [Contributing and local development](CONTRIBUTING.md)
+- [Canonical idea-to-production governance standard](docs/IDEA-TO-PRODUCTION.md)
 - [Security and responsible disclosure](SECURITY.md)
 - [Open-source tools and a realistic revenue path](docs/OPEN-SOURCE-AND-REVENUE.md)
 - [Customer intake and payment operations](docs/NATIONAL-CUSTOMER-OPERATIONS.md)

@@ -22,6 +22,12 @@ Tests should use temporary SQLite databases and mocked external services.
 Do not use real credentials, private customer data, or paid services in tests.
 Do not commit `.env`, database files, generated model weights, or secrets.
 
+## Mandatory idea-to-production gate
+
+Follow the [canonical idea-to-production standard](docs/IDEA-TO-PRODUCTION.md) for every proposal from every hive. Before implementation, deduplicate and validate the idea, record its explicit disposition, map integration points, and complete security, legal, consent, and economic review. A PR or passing mock test is not proof of deployment or operational verification.
+
+Every new feature/idea issue must include the problem, evidence vs assumptions, affected repositories/components, lead and partner hives, dependencies, risks/permissions, cost ceiling, acceptance tests, rollback plan, and success metric. Use the lifecycle statuses defined in the standard and keep them evidence-based.
+
 ## Make a change
 
 1. Read [current AI status](docs/ai-intelligence/STATUS.md) and the relevant
