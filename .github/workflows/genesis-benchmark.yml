@@ -1,0 +1,35 @@
+name: GhostCorp Genesis benchmark smoke test
+
+on:
+  push:
+    paths:
+      - "scripts/genesis_benchmark.py"
+      - "tests/test_genesis_benchmark.py"
+      - "benchmarks/genesis-smoke-v1.json"
+      - ".github/workflows/genesis-benchmark.yml"
+  pull_request:
+    paths:
+      - "scripts/genesis_benchmark.py"
+      - "tests/test_genesis_benchmark.py"
+      - "benchmarks/genesis-smoke-v1.json"
+      - ".github/workflows/genesis-benchmark.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run deterministic benchmark harness tests
+        run: |
+          python -m pip install --disable-pip-version-check pytest
+          python -m pytest -q tests/test_genesis_benchmark.py
+      - name: Run synthetic benchmark fixture
+        run: python scripts/genesis_benchmark.py benchmarks/genesis-smoke-v1.json --minimum-score 100
