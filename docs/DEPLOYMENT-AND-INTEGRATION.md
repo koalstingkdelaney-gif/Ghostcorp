@@ -129,3 +129,14 @@ secrets or payment configuration was changed in this inspection.
 ## Muse custom connector
 
 The existing FastAPI app now includes a private, least-privilege Muse connector surface. See `docs/MUSE-CONNECTOR.md` for the OpenAPI schema, dedicated token setup, read-only verification, and explicit task-write gate. The connector is not live until a production backend is verified, the private token is configured, and the schema is imported into Muse. Task creation remains disabled by default (`MUSE_CONNECTOR_WRITE_ENABLED=0`).
+
+
+## Cloud-hosted browser operator (2026-12-21)
+
+A separate Cloudflare Worker source is available at
+`infra/cloudflare/ghostcorp-muse-browser/`. It is designed to use the
+Cloudflare Browser Run binding and a dedicated new credential KV namespace.
+It does not use the local Edge extension or the user's computer as a browser
+host. Deployment and Muse custom-connector registration are separate steps;
+neither is verified yet. See
+`docs/MUSE-CLOUD-BROWSER-OPERATOR.md` for its exact requirements and limits.

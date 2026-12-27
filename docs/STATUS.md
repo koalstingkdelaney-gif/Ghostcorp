@@ -1,5 +1,17 @@
 # Status — 2026-12-21 (Muse connector update)
 
+## Cloud-hosted Muse browser operator — current work
+
+- Isolated source is being added on `feat/cloud-muse-browser-operator`; the existing research-only Muse connector remains unchanged.
+- Dedicated Worker source: `infra/cloudflare/ghostcorp-muse-browser/`. It generates unique passwords, encrypts credential records before KV storage, and uses Cloudflare-hosted Browser Run only.
+- The Muse API receives metadata, not plaintext credentials or Live View bearer links. The owner-only `/owner` page obtains a temporary Live View link directly in the owner's browser.
+- Signup form completion is owner-reviewed and never auto-submitted. Login submission requires explicit confirmation. MFA and CAPTCHA are not bypassed.
+- **Not deployed or connected.** Cloudflare account authorization was not available during this setup, so no new Worker, KV namespace, secrets or Browser Run binding has been provisioned. Muse custom-connector import and end-to-end sign-in remain unverified.
+- The feature is not a replacement for or repurposing of either existing GhostCorp Worker. Do not describe it as live until deployment, configuration and hosted-browser testing succeed.
+
+---
+
+
 ## Muse custom connector bridge
 
 - Merged PR #89 to `main` as commit `eceef4c14851fa3df7e2c1b046b8dde350310800`.
