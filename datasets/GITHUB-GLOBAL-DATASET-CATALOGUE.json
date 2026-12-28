@@ -1,0 +1,250 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-28",
+  "title": "GhostCorp Global GitHub Dataset and Project Source Catalogue",
+  "purpose": "Discover public GitHub repositories from all owners and organizations that may contribute reusable datasets, research corpora, data catalogs, ETL tooling, or analytical capabilities to GhostCorp and its business.",
+  "scope": "Initial discovery sample from global GitHub repository search. This is not an exhaustive export of GitHub and does not imply that listed repositories or their underlying datasets are approved for download, redistribution, commercial use, or production integration.",
+  "collection_method": {
+    "platform": "GitHub",
+    "search_scope": "Global public repository search; not restricted to GhostCorp-owned repositories",
+    "query_families": [
+      "open data catalog dataset",
+      "public health research datasets",
+      "social science survey dataset",
+      "climate environmental data",
+      "government transparency public records",
+      "religion spirituality psychology research",
+      "science research data repository",
+      "privacy surveillance accountability research",
+      "geospatial population infrastructure open data",
+      "education labor housing economic data",
+      "awesome public datasets",
+      "open government data portal",
+      "open science datasets catalog",
+      "humanities social science datasets",
+      "psychology neuroscience open datasets"
+    ],
+    "captured_at": "2026-12-28",
+    "limitations": [
+      "Search relevance is query-dependent and does not enumerate every repository.",
+      "GitHub search has per-query result and rate limits; a finite search pass cannot inspect all repositories or all files.",
+      "Repository-level license metadata does not establish the license or consent basis for every dataset, file, dependency, image, or third-party source inside a repository.",
+      "Search result metadata is a discovery lead, not a quality, safety, accuracy, or commercial-use certification."
+    ]
+  },
+  "records": [
+    {
+      "id": "ghsrc-0001",
+      "repository": "awesomedata/awesome-public-datasets",
+      "url": "https://github.com/awesomedata/awesome-public-datasets",
+      "category": [
+        "cross-domain",
+        "dataset-catalogue"
+      ],
+      "source_type": "curated index of external datasets",
+      "description": "Topic-centric catalogue of open datasets across many subject areas.",
+      "repository_license": "MIT",
+      "license_status": "repository-license-reported; individual dataset terms unverified",
+      "last_updated": "2026-12-28",
+      "discovery_status": "candidate",
+      "commercial_use_status": "review each linked dataset independently",
+      "integration_status": "catalogue reference only",
+      "risk_notes": [
+        "Links may point to datasets with separate terms, personal data, access restrictions, or attribution requirements."
+      ]
+    },
+    {
+      "id": "ghsrc-0002",
+      "repository": "opengeos/geospatial-data-catalogs",
+      "url": "https://github.com/opengeos/geospatial-data-catalogs",
+      "category": [
+        "geospatial",
+        "earth-observation",
+        "environment"
+      ],
+      "source_type": "curated data-source catalogue",
+      "description": "Catalogue of geospatial datasets available through AWS, Earth Engine, Planetary Computer, NASA CMR, and STAC Index.",
+      "repository_license": "MIT",
+      "license_status": "repository-license-reported; provider and dataset terms unverified",
+      "last_updated": "2026-12-27",
+      "discovery_status": "candidate",
+      "commercial_use_status": "review provider and dataset terms",
+      "integration_status": "catalogue reference only",
+      "risk_notes": [
+        "Geospatial layers may have resolution, attribution, privacy, redistribution, or use constraints. Avoid repurposing sensitive location data to track individuals."
+      ]
+    },
+    {
+      "id": "ghsrc-0003",
+      "repository": "microsoft/data-for-society-catalog",
+      "url": "https://github.com/microsoft/data-for-society-catalog",
+      "category": [
+        "social-impact",
+        "public-interest",
+        "cross-domain"
+      ],
+      "source_type": "open data resource catalogue",
+      "description": "Resource center for datasets, resources, and tools relevant to social problems.",
+      "repository_license": "MIT",
+      "license_status": "repository-license-reported; each linked resource requires separate review",
+      "last_updated": "2026-12-05",
+      "discovery_status": "candidate",
+      "commercial_use_status": "review linked resource terms",
+      "integration_status": "catalogue reference only",
+      "risk_notes": [
+        "Check dataset documentation, population coverage, collection purpose, bias, and privacy conditions."
+      ]
+    },
+    {
+      "id": "ghsrc-0004",
+      "repository": "eegdash/EEGDash",
+      "url": "https://github.com/eegdash/EEGDash",
+      "category": [
+        "neuroscience",
+        "psychophysiology",
+        "biomedical-research"
+      ],
+      "source_type": "dataset catalogue and Python tooling",
+      "description": "Open data, tools, and compute resource cataloguing 700+ BIDS-first EEG, MEG, fNIRS, EMG, and intracranial EEG datasets, with PyTorch-oriented workflows.",
+      "repository_license": "BSD-3-Clause",
+      "license_status": "repository-license-reported; each dataset has separate access, consent, and reuse conditions",
+      "last_updated": "2026-12-21",
+      "discovery_status": "candidate-high-relevance",
+      "commercial_use_status": "not approved until dataset-specific consent, ethics, access, and license checks",
+      "integration_status": "research catalogue only",
+      "risk_notes": [
+        "Neural and physiological data can be highly sensitive. Do not attempt re-identification, individual diagnosis, trait inference, or surveillance. Use approved research datasets and applicable ethics safeguards."
+      ]
+    },
+    {
+      "id": "ghsrc-0005",
+      "repository": "wanghaisheng/Publicly-Available-Health-Research-Datasets",
+      "url": "https://github.com/wanghaisheng/Publicly-Available-Health-Research-Datasets",
+      "category": [
+        "public-health",
+        "biomedical-research"
+      ],
+      "source_type": "curated dataset list",
+      "description": "Repository presenting publicly available health research dataset references.",
+      "repository_license": "MIT",
+      "license_status": "repository-license-reported; underlying health datasets require independent terms and privacy review",
+      "last_updated": "2023-07-28",
+      "discovery_status": "candidate-stale-review-required",
+      "commercial_use_status": "not approved",
+      "integration_status": "manual review only",
+      "risk_notes": [
+        "Stale repository; verify links, dataset versions, consent, de-identification, and current access terms before use."
+      ]
+    },
+    {
+      "id": "ghsrc-0006",
+      "repository": "Chicago/open-data-etl-utility-kit",
+      "url": "https://github.com/Chicago/open-data-etl-utility-kit",
+      "category": [
+        "government-open-data",
+        "etl",
+        "data-engineering"
+      ],
+      "source_type": "data ingestion and transformation software",
+      "description": "ETL utility kit using Pentaho/Kettle to build processes for updating a Socrata open-data portal.",
+      "repository_license": "NOASSERTION",
+      "license_status": "license not established by repository metadata; do not reuse code until clarified",
+      "last_updated": "2026-12-18",
+      "discovery_status": "candidate-review-required",
+      "commercial_use_status": "not approved for code reuse",
+      "integration_status": "architecture reference only",
+      "risk_notes": [
+        "Inspect source, dependencies, documentation, and upstream portal terms before adapting."
+      ]
+    },
+    {
+      "id": "ghsrc-0007",
+      "repository": "scdenney/nlp_corpora",
+      "url": "https://github.com/scdenney/nlp_corpora",
+      "category": [
+        "humanities",
+        "language",
+        "computational-social-science"
+      ],
+      "source_type": "corpus index and research materials",
+      "description": "Curated Korean-language corpora spanning newspapers, magazines, textbooks, political speeches, media, and survey text.",
+      "repository_license": "NOASSERTION",
+      "license_status": "license not established by repository metadata; corpus item rights may vary",
+      "last_updated": "2026-11-14",
+      "discovery_status": "candidate-review-required",
+      "commercial_use_status": "not approved",
+      "integration_status": "manual review only",
+      "risk_notes": [
+        "Copyright, terms, personal-data and sensitive-content restrictions may differ for each corpus."
+      ]
+    },
+    {
+      "id": "ghsrc-0008",
+      "repository": "benedekrozemberczki/datasets",
+      "url": "https://github.com/benedekrozemberczki/datasets",
+      "category": [
+        "network-science",
+        "machine-learning",
+        "research"
+      ],
+      "source_type": "research dataset collection",
+      "description": "Collection of datasets for network science and machine-learning research.",
+      "repository_license": "MIT",
+      "license_status": "repository-license-reported; individual dataset provenance and terms unverified",
+      "last_updated": "2026-12-18",
+      "discovery_status": "candidate",
+      "commercial_use_status": "review each dataset and source",
+      "integration_status": "catalogue reference only",
+      "risk_notes": [
+        "Network datasets can encode personal relationships or enable re-identification; use only properly licensed, ethically sourced data and aggregate analysis."
+      ]
+    },
+    {
+      "id": "ghsrc-0009",
+      "repository": "usnistgov/oar-sdp",
+      "url": "https://github.com/usnistgov/oar-sdp",
+      "category": [
+        "science",
+        "research-data-infrastructure",
+        "metadata"
+      ],
+      "source_type": "research data portal software",
+      "description": "NIST Open Access to Research Science Data Portal software repository.",
+      "repository_license": "not declared in repository metadata checked",
+      "license_status": "license not established; do not reuse code until clarified",
+      "last_updated": "2026-12-22",
+      "discovery_status": "candidate-review-required",
+      "commercial_use_status": "not approved for code reuse",
+      "integration_status": "architecture reference only",
+      "risk_notes": [
+        "Review repository license, data-provider terms, and system security before adoption."
+      ]
+    }
+  ],
+  "required_review_before_ingestion": [
+    "Repository license and each dataset's own license/terms",
+    "Source provenance, creator, version, publication date, and retrieval date",
+    "Commercial-use and redistribution permission",
+    "Consent, privacy, sensitive-data and re-identification risk",
+    "Data quality, methodology, coverage, bias, missingness, and known limitations",
+    "Security scan of code, archives, dependencies, and notebooks before execution",
+    "Attribution, citation, share-alike, notice, and source-offer obligations",
+    "Retention, deletion, backup, and lawful purpose"
+  ],
+  "status_definitions": {
+    "candidate": "Discovered in global public repository search; not yet inspected in depth.",
+    "candidate-high-relevance": "Strong topical match; still requires dataset-level review.",
+    "candidate-stale-review-required": "Potentially useful but update history suggests extra freshness verification.",
+    "candidate-review-required": "Potentially useful, but license or provenance is unresolved.",
+    "approved": "Only after human-reviewed legal, privacy, security, quality, and business-use checks.",
+    "integrated": "Only after reproducible ingestion, tests, provenance, and operational controls are verified."
+  },
+  "data_handling_policy": {
+    "default": "Store metadata, citations, source links, and permitted public data only. Do not mirror full datasets until terms and technical controls are verified.",
+    "no_private_person_dossiers": true,
+    "no_unauthorized_surveillance_or_tracking": true,
+    "no_sensitive_trait_inference": true,
+    "no_unlicensed_code_or_dataset_copying": true,
+    "no_execution_of_untrusted_repository_code": true
+  }
+}
