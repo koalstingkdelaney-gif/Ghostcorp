@@ -77,3 +77,16 @@ separate implementation gates.
 - Publishing is channel-scoped, opt-in, auditable and tested in sandbox mode.
 - CI covers malicious filenames, malformed timestamps, oversized payloads,
   duplicate jobs, worker crashes, and deletion/retention behavior.
+
+
+## Local FFmpeg renderer (increment 2)
+
+`app/clipper_render.py` adds a shell-free local-media adapter. It probes local
+files with ffprobe, validates source duration and clip bounds, builds an
+argument-list FFmpeg command for vertical H.264/AAC MP4 output, and rejects
+network URLs, symlink sources, output collisions and non-MP4 destinations.
+Rendering is an explicit function call, not a background worker. It does not
+burn captions, perform face-aware reframing, publish, or upload files. A real
+media fixture and installed FFmpeg/ffprobe are still required for end-to-end
+render verification. Unit tests validate command construction without
+requiring FFmpeg.
