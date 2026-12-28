@@ -1,0 +1,1410 @@
+{
+  "schema_version": "0.2.0",
+  "catalogue_id": "ghostcorp.external-project-research",
+  "generated_at": "2026-12-28",
+  "scope": {
+    "objective": "Use independently authored public GitHub projects as research inputs for original GhostCorp capabilities.",
+    "exclusion": "Repositories owned by koalstingkdelaney-gif are excluded from external-source records.",
+    "coverage": "Initial inspected sample from global GitHub topic searches; not an exhaustive census.",
+    "review_depth": "README, root tree, selected source-directory trees, selected source files and root license files were inspected where stated.",
+    "limitations": [
+      "GitHub search is query-based and does not enumerate every repository or every idea.",
+      "Selected source files do not establish complete source-code understanding, security or production readiness.",
+      "Repository licenses do not automatically license linked datasets, model weights, assets, documentation, trademarks or third-party dependencies.",
+      "No external source code was copied, executed or imported in this milestone."
+    ]
+  },
+  "review_states": {
+    "discovered": "Search result or metadata only.",
+    "readme_reviewed": "README and purpose reviewed.",
+    "structure_reviewed": "README plus root and relevant source-directory structure reviewed.",
+    "source_sample_reviewed": "Selected source files and license inspected; not a full audit.",
+    "license_reviewed": "Root license inspected; third-party assets and dependencies remain separate.",
+    "approved_for_adoption": "Requires compatibility, security, legal, maintenance and business-fit review.",
+    "integrated": "Requires a GhostCorp commit, tests and evidence."
+  },
+  "external_projects": [
+    {
+      "id": "ext-nanobot",
+      "repository": "HKUDS/nanobot",
+      "url": "https://github.com/HKUDS/nanobot",
+      "owner_type": "community_project",
+      "category": [
+        "agent-runtime",
+        "multi-agent",
+        "developer-tools"
+      ],
+      "default_branch": "main",
+      "license": "MIT",
+      "license_evidence": "Root LICENSE inspected",
+      "review_state": "source_sample_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "nanobot/",
+        "nanobot/agent/",
+        "nanobot/security/",
+        "nanobot/execution/",
+        "nanobot/agent/execution_policy.py",
+        "nanobot/agent/subagent.py"
+      ],
+      "observed_designs": [
+        "Agent context, memory, skills, tools and model runtime are separate modules",
+        "Subagent lifecycle has explicit queued/running/done/incomplete/error/cancelled/interrupted states",
+        "Subagent admission and active-task limits are explicit",
+        "Workspace scope and execution policy are first-class concepts",
+        "Security package separates workspace, network and sandbox controls"
+      ],
+      "GhostCorp_application": "Reference for bounded Jarvis worker lifecycle, task admission, per-agent workspace scopes, cancellation and execution-policy interfaces.",
+      "adoption_decision": "Reimplement compatible concepts against GhostCorp durable jobs, audit and permission contracts. No code transplant without dependency and API review.",
+      "risks": [
+        "Selected source sample only",
+        "MIT notice and attribution required if covered code is copied",
+        "Sandbox/network policy needs independent review"
+      ],
+      "github_metadata": {
+        "repository_id": 1147094660,
+        "description": "Your lightweight open-source personal agent.",
+        "stars": 51048,
+        "forks": 8861,
+        "primary_language": "Python",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-28T08:06:33Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "agent-framework",
+          "ai-agent",
+          "multi-agent",
+          "local-llm",
+          "mcp",
+          "self-hosted",
+          "workflow-automation"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-n8n",
+      "repository": "n8n-io/n8n",
+      "url": "https://github.com/n8n-io/n8n",
+      "owner_type": "company_project",
+      "category": [
+        "workflow-automation",
+        "integrations",
+        "ai-workflows"
+      ],
+      "default_branch": "master",
+      "license": "Sustainable Use License plus Enterprise License for designated files",
+      "license_evidence": "LICENSE.md inspected; branch and file-path restrictions documented",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE.md",
+        "packages/",
+        "packages/core/src/",
+        "packages/core/src/credentials.ts"
+      ],
+      "observed_designs": [
+        "Visual workflow canvas and reusable integration nodes",
+        "Core package separated from workflow model, frontend, CLI and node integrations",
+        "Credential data encrypted through a dedicated cipher abstraction",
+        "Human approval and observability described as workflow capabilities"
+      ],
+      "GhostCorp_application": "Reference for workflow graph, typed connector, approval and credential separation in existing integration layer.",
+      "adoption_decision": "Do not copy or vendor code without license-specific review. Prefer independent implementation or use under product terms.",
+      "risks": [
+        "Not a permissive open-source license",
+        "Enterprise-only files must not be copied",
+        "Self-hosting transfers maintenance and security responsibilities"
+      ],
+      "github_metadata": {
+        "repository_id": 193215554,
+        "description": "Fair-code workflow automation platform with native AI capabilities.",
+        "stars": 215793,
+        "forks": 62018,
+        "primary_language": "TypeScript",
+        "api_license_spdx": "NOASSERTION",
+        "pushed_at": "2026-12-28T08:10:35Z",
+        "default_branch": "master",
+        "selected_topics": [
+          "ai",
+          "automation",
+          "integration-framework",
+          "mcp",
+          "self-hosted",
+          "workflow-automation"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-threejs",
+      "repository": "mrdoob/three.js",
+      "url": "https://github.com/mrdoob/three.js",
+      "owner_type": "community_project",
+      "category": [
+        "3d-rendering",
+        "web-graphics",
+        "vr-foundation"
+      ],
+      "default_branch": "dev",
+      "license": "MIT",
+      "license_evidence": "LICENSE inspected",
+      "review_state": "source_sample_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "src/",
+        "src/renderers/WebGLRenderer.js"
+      ],
+      "observed_designs": [
+        "General-purpose 3D scene and rendering library",
+        "Renderer delegates to focused subsystems for capabilities, state, textures, geometry, programs and WebXR"
+      ],
+      "GhostCorp_application": "Evaluate for web/VR rendering, scene objects, asset loading and renderer capability checks.",
+      "adoption_decision": "Evaluate as a dependency in existing website/VR repo after package, bundle and Quest browser performance review.",
+      "risks": [
+        "MIT notice required for copied code",
+        "Models, textures and external assets have separate licenses",
+        "Quest performance needs device testing"
+      ],
+      "github_metadata": {
+        "repository_id": 576201,
+        "description": "JavaScript 3D Library.",
+        "stars": 123122,
+        "forks": 37572,
+        "primary_language": "JavaScript",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-28T07:18:59Z",
+        "default_branch": "dev",
+        "selected_topics": [
+          "3d",
+          "augmented-reality",
+          "virtual-reality",
+          "webgl",
+          "webgpu",
+          "webxr"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-aframe",
+      "repository": "aframevr/aframe",
+      "url": "https://github.com/aframevr/aframe",
+      "owner_type": "community_project",
+      "category": [
+        "webxr",
+        "vr-components",
+        "interaction"
+      ],
+      "default_branch": "master",
+      "license": "MIT",
+      "license_evidence": "LICENSE inspected",
+      "review_state": "source_sample_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "src/",
+        "src/components/",
+        "src/components/hand-controls.js"
+      ],
+      "observed_designs": [
+        "Declarative component and system architecture for browser-based 3D/AR/VR",
+        "Controller adapters translate vendor input into semantic events",
+        "Hand controls manage connection lifecycle, button state and model animation"
+      ],
+      "GhostCorp_application": "Reference for Quest-friendly interaction components, input abstraction and composable VR systems.",
+      "adoption_decision": "Prototype a small WebXR scene in the existing website repo; avoid a parallel VR stack unless compatibility testing requires it.",
+      "risks": [
+        "MIT notice required for copied code",
+        "Quest controller/browser support must be tested",
+        "Assets and models have separate licensing"
+      ],
+      "github_metadata": {
+        "repository_id": 42488903,
+        "description": "Web framework for building virtual reality experiences.",
+        "stars": 17757,
+        "forks": 4418,
+        "primary_language": "JavaScript",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-07-13T15:27:11Z",
+        "default_branch": "master",
+        "selected_topics": [
+          "3d",
+          "ecs",
+          "metaverse",
+          "virtual-reality",
+          "webxr"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-cesium",
+      "repository": "CesiumGS/cesium",
+      "url": "https://github.com/CesiumGS/cesium",
+      "owner_type": "company_and_community_project",
+      "category": [
+        "geospatial",
+        "3d-globe",
+        "mapping",
+        "data-visualization"
+      ],
+      "default_branch": "main",
+      "license": "Apache-2.0",
+      "license_evidence": "LICENSE.md and README license statement inspected",
+      "review_state": "readme_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE.md"
+      ],
+      "observed_designs": [
+        "Browser 3D globe and 2D map library",
+        "Open-format interoperability",
+        "Dynamic data visualization and 3D Tiles support",
+        "Optional commercial content platform is distinct from open-source engine"
+      ],
+      "GhostCorp_application": "Evaluate for public geospatial datasets, environmental/civic layers and event mapping.",
+      "adoption_decision": "Compare against current site map needs and evaluate data-source terms separately.",
+      "risks": [
+        "Hosted content terms differ from engine license",
+        "Tiles, imagery and data layers have their own terms",
+        "Avoid sensitive location tracking and private-person profiling"
+      ],
+      "github_metadata": {
+        "repository_id": 3606738,
+        "description": "An open-source JavaScript library for world-class 3D globes and maps.",
+        "stars": 16145,
+        "forks": 3945,
+        "primary_language": "JavaScript",
+        "api_license_spdx": "Apache-2.0",
+        "pushed_at": "2026-12-25T05:54:19Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "3d-globe",
+          "3d-tiles",
+          "geospatial",
+          "gis"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-lightrag",
+      "repository": "HKUDS/LightRAG",
+      "url": "https://github.com/HKUDS/LightRAG",
+      "owner_type": "research_and_community_project",
+      "category": [
+        "retrieval-augmented-generation",
+        "knowledge-graph",
+        "document-search"
+      ],
+      "default_branch": "main",
+      "license": "MIT",
+      "license_evidence": "LICENSE inspected",
+      "review_state": "source_sample_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "lightrag/",
+        "lightrag/api/",
+        "lightrag/api/input_limits.py"
+      ],
+      "observed_designs": [
+        "Graph and vector retrieval-oriented knowledge system",
+        "API separates authentication, admission, body limits, input limits and metrics",
+        "Canonical serialized conversation input is measured against a shared budget"
+      ],
+      "GhostCorp_application": "Reference for source-grounded research retrieval, document scopes, query budgets, ingestion validation and retrieval evaluation.",
+      "adoption_decision": "Keep GhostCorp provenance and permissions authoritative; prototype behind existing API boundaries before selecting dependencies.",
+      "risks": [
+        "MIT notice required for copied code",
+        "RAG quality and citation correctness need independent evaluation",
+        "Human-subject data requires privacy and consent review"
+      ],
+      "github_metadata": {
+        "repository_id": 866513204,
+        "description": "[EMNLP2025] LightRAG: Simple and Fast Retrieval-Augmented Generation",
+        "stars": 41346,
+        "forks": 6007,
+        "primary_language": "Python",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-25T09:16:20Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "genai",
+          "graphrag",
+          "knowledge-graph",
+          "rag",
+          "retrieval-augmented-generation"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-cognee",
+      "repository": "topoteretes/cognee",
+      "url": "https://github.com/topoteretes/cognee",
+      "owner_type": "company_and_community_project",
+      "category": [
+        "agent-memory",
+        "knowledge-graph",
+        "data-pipelines"
+      ],
+      "default_branch": "main",
+      "license": "Apache-2.0",
+      "license_evidence": "LICENSE inspected",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "cognee/",
+        "cognee/pipelines/",
+        "cognee/pipelines/types.py"
+      ],
+      "observed_designs": [
+        "Memory and infrastructure separated into modules",
+        "Dedicated data pipelines and database migration components",
+        "Pipeline task types include explicit filtering/drop behavior",
+        "Evaluation and tests are first-class project areas"
+      ],
+      "GhostCorp_application": "Reference for versioned knowledge ingestion, transformation pipelines, provenance-aware memory and evaluation.",
+      "adoption_decision": "Build adapters around GhostCorp record schema and data-class permissions; compare retrieval and pipeline quality first.",
+      "risks": [
+        "Apache NOTICE and license obligations apply to copied code",
+        "Database and connector dependencies need review",
+        "No private or sensitive source material without authority"
+      ],
+      "github_metadata": {
+        "repository_id": 679343504,
+        "description": "Cognee: AI Memory for Agents",
+        "stars": 34238,
+        "forks": 3659,
+        "primary_language": "Python",
+        "api_license_spdx": "Apache-2.0",
+        "pushed_at": "2026-12-27T18:07:20Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "agent-memory",
+          "ai-agents",
+          "cognitive-architecture",
+          "graph-rag",
+          "knowledge-graph",
+          "vector-database"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-erpnext",
+      "repository": "frappe/erpnext",
+      "url": "https://github.com/frappe/erpnext",
+      "owner_type": "company_and_community_project",
+      "category": [
+        "erp",
+        "accounting",
+        "inventory",
+        "manufacturing",
+        "crm"
+      ],
+      "default_branch": "develop",
+      "license": "GPL-3.0",
+      "license_evidence": "erpnext/license.txt inspected",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "license.txt",
+        "erpnext/accounts/",
+        "erpnext/buying/",
+        "erpnext/manufacturing/",
+        "erpnext/stock/",
+        "erpnext/projects/",
+        "erpnext/tests/"
+      ],
+      "observed_designs": [
+        "Business domains separated into accounts, buying, selling, stock, manufacturing, projects, assets and support",
+        "Framework and application are separate layers",
+        "Tests exist alongside domain modules"
+      ],
+      "GhostCorp_application": "Reference domain coverage for ledger, inventory, customer operations and division model.",
+      "adoption_decision": "Prefer independent domain contracts or evaluate as separate service. Derivative code requires GPL-3.0 review.",
+      "risks": [
+        "Copyleft obligations may affect derivative distribution",
+        "Large framework and operational footprint",
+        "Avoid duplicating existing commerce/accounting foundations without gap analysis"
+      ],
+      "github_metadata": {
+        "repository_id": 1864233,
+        "description": "Free and Open Source Enterprise Resource Planning (ERP)",
+        "stars": 42560,
+        "forks": 13935,
+        "primary_language": "Python",
+        "api_license_spdx": "GPL-3.0",
+        "pushed_at": "2026-12-28T07:14:20Z",
+        "default_branch": "develop",
+        "selected_topics": [
+          "accounting",
+          "asset-management",
+          "crm",
+          "erp",
+          "manufacturing",
+          "project-management"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-frappe-lms",
+      "repository": "frappe/lms",
+      "url": "https://github.com/frappe/lms",
+      "owner_type": "company_and_community_project",
+      "category": [
+        "education",
+        "learning-management",
+        "course-delivery"
+      ],
+      "default_branch": "develop",
+      "license": "AGPL-3.0",
+      "license_evidence": "license.txt inspected",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "license.txt",
+        "frontend/",
+        "lms/",
+        "e2e/",
+        "playwright.config.ts"
+      ],
+      "observed_designs": [
+        "Courses organized into chapters and lessons",
+        "Batches and live classes",
+        "Quizzes, assignments and certificates",
+        "Separate frontend, backend and end-to-end test areas"
+      ],
+      "GhostCorp_application": "Reference for GhostCorp Academy, agent onboarding, learning pathways, skills assessments and training evidence.",
+      "adoption_decision": "Build independent lightweight module or evaluate complete project as separate service. Review AGPL-3.0 before derivative distribution or network deployment.",
+      "risks": [
+        "AGPL obligations need legal review",
+        "Live class integrations and hosting require external services",
+        "Course content licenses are separate"
+      ],
+      "github_metadata": {
+        "repository_id": 338984146,
+        "description": "Easy to Use, 100% Open Source Learning Management System",
+        "stars": 3582,
+        "forks": 1663,
+        "primary_language": "Python",
+        "api_license_spdx": "AGPL-3.0",
+        "pushed_at": "2026-12-28T05:23:13Z",
+        "default_branch": "develop",
+        "selected_topics": [
+          "education",
+          "learning-management-system",
+          "online-learning",
+          "courses-management-system"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-public-api-lists",
+      "repository": "public-api-lists/public-api-lists",
+      "url": "https://github.com/public-api-lists/public-api-lists",
+      "owner_type": "community_project",
+      "category": [
+        "api-discovery",
+        "developer-resources",
+        "data-sources"
+      ],
+      "default_branch": "master",
+      "license": "MIT",
+      "license_evidence": "LICENSE.md inspected",
+      "review_state": "readme_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE.md"
+      ],
+      "observed_designs": [
+        "Curated index of public APIs and data-service endpoints"
+      ],
+      "GhostCorp_application": "Discovery seed for documented provider APIs; verify each provider's current terms, authentication and rate limits.",
+      "adoption_decision": "Store source URLs and per-provider evidence; never assume an API is free or unrestricted.",
+      "risks": [
+        "Catalogue is not proof of provider permission",
+        "Each API has independent terms and availability"
+      ],
+      "github_metadata": {
+        "repository_id": 231972503,
+        "description": "A curated list of free public APIs — searchable, community-maintained, with a free JSON API.",
+        "stars": 16690,
+        "forks": 2253,
+        "primary_language": null,
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-09-14T07:19:57Z",
+        "default_branch": "master",
+        "selected_topics": [
+          "api",
+          "open-data",
+          "public-api",
+          "rest-api"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-public-datasets",
+      "repository": "awesomedata/awesome-public-datasets",
+      "url": "https://github.com/awesomedata/awesome-public-datasets",
+      "owner_type": "community_project",
+      "category": [
+        "dataset-discovery",
+        "open-data",
+        "research"
+      ],
+      "default_branch": "master",
+      "license": "MIT repository catalogue; underlying dataset terms unverified",
+      "license_evidence": "Repository metadata from prior global search; underlying payloads not reviewed",
+      "review_state": "readme_reviewed",
+      "inspected_paths": [
+        "Repository metadata and catalogue README reference from prior discovery"
+      ],
+      "observed_designs": [
+        "Topic-oriented discovery index for public datasets"
+      ],
+      "GhostCorp_application": "Discovery index only; resolve each dataset to publisher and inspect dataset-specific license, consent, provenance, freshness and format.",
+      "adoption_decision": "No bulk ingestion from catalogue alone.",
+      "risks": [
+        "Repository license does not license datasets listed inside it",
+        "Entries may be stale",
+        "Human-subject and location datasets require heightened review"
+      ],
+      "github_metadata": {
+        "repository_id": 26898879,
+        "description": "A topic-centric list of HQ open datasets.",
+        "stars": 81236,
+        "forks": 12035,
+        "primary_language": null,
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-27T16:20:01Z",
+        "default_branch": "master",
+        "selected_topics": [
+          "datasets",
+          "opendata",
+          "awesome-public-datasets"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-meteostat",
+      "repository": "meteostat/meteostat",
+      "url": "https://github.com/meteostat/meteostat",
+      "owner_type": "community_project",
+      "category": [
+        "weather-data",
+        "climate-data",
+        "research"
+      ],
+      "default_branch": "main",
+      "license": "MIT (repository code)",
+      "license_evidence": "Root LICENSE inspected; underlying weather-data terms still require separate review",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "api/",
+        "cli/",
+        "python/",
+        "webapp/",
+        "python/meteostat/",
+        "python/tests/"
+      ],
+      "observed_designs": [
+        "Weather observations from national services and station networks are normalized into time series",
+        "Python package, JSON API, CLI, web app and documentation are separate components",
+        "Tests and citation metadata are present"
+      ],
+      "GhostCorp_application": "Candidate source for public weather and climate context in the mapping and global intelligence layers.",
+      "adoption_decision": "Use official provider endpoints or permitted data downloads only after dataset-level license, attribution, freshness and rate-limit review.",
+      "risks": [
+        "MIT code license does not automatically license all underlying weather records",
+        "Station coverage and measurement quality vary",
+        "Do not infer private-person behavior from location/weather correlations"
+      ],
+      "github_metadata": {
+        "repository_id": 285335799,
+        "description": "Access and analyze historical weather and climate data.",
+        "stars": 672,
+        "forks": 87,
+        "primary_language": "Python",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-27T10:02:54Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "climate",
+          "climate-data",
+          "open-data",
+          "statistics"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-earthaccess",
+      "repository": "earthaccess-dev/earthaccess",
+      "url": "https://github.com/earthaccess-dev/earthaccess",
+      "owner_type": "research_and_community_project",
+      "category": [
+        "open-science",
+        "earth-observation",
+        "data-access"
+      ],
+      "default_branch": "main",
+      "license": "MIT (client library)",
+      "license_evidence": "Root LICENSE.txt inspected; NASA dataset terms are separate",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE.txt",
+        "earthaccess/",
+        "earthaccess/auth.py",
+        "earthaccess/search.py",
+        "earthaccess/results.py",
+        "tests/"
+      ],
+      "observed_designs": [
+        "Client library separates authentication, search, results, data access and storage",
+        "Supports search, download or streaming of NASA Earth science data",
+        "Authentication is an explicit part of access flow"
+      ],
+      "GhostCorp_application": "Reference for provider-specific, documented access to public Earth observation and environmental datasets.",
+      "adoption_decision": "Only access datasets under their official NASA/provider terms and user-authorized credentials; no credential bypass or private account automation.",
+      "risks": [
+        "Some resources require NASA Earthdata authentication",
+        "Dataset licenses and restrictions vary by collection",
+        "Do not store provider credentials in research records"
+      ],
+      "github_metadata": {
+        "repository_id": 399867529,
+        "description": "Python Library for NASA Earthdata APIs",
+        "stars": 663,
+        "forks": 169,
+        "primary_language": "Python",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-21T17:31:08Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "climate-data",
+          "cloud-computing",
+          "gis",
+          "nasa-api",
+          "open-science"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-flower",
+      "repository": "flwrlabs/flower",
+      "url": "https://github.com/flwrlabs/flower",
+      "owner_type": "research_and_company_project",
+      "category": [
+        "federated-learning",
+        "distributed-ai",
+        "edge-compute"
+      ],
+      "default_branch": "main",
+      "license": "Apache-2.0",
+      "license_evidence": "Root LICENSE inspected",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "agent/",
+        "baselines/",
+        "benchmarks/",
+        "datasets/",
+        "framework/",
+        "framework/py/",
+        "framework/kotlin/",
+        "framework/swift/"
+      ],
+      "observed_designs": [
+        "Framework-agnostic federated AI design",
+        "Python, Kotlin and Swift framework areas",
+        "Separate agent, benchmark, baseline and dataset areas",
+        "Supports research and experimentation across distributed participants"
+      ],
+      "GhostCorp_application": "Research input for opt-in contributor nodes and federated model/analytics experiments where raw user data remains on the contributor device.",
+      "adoption_decision": "Do not assume distributed compute is free or authorized. Prototype only with explicit host consent, signed identities, strict resource quotas and privacy evaluation.",
+      "risks": [
+        "Federated learning does not automatically guarantee privacy",
+        "Model updates may leak information and require threat analysis",
+        "Participant devices must be revocable and independently consented"
+      ],
+      "github_metadata": {
+        "repository_id": 241095326,
+        "description": "Flower: A Friendly Federated AI Framework",
+        "stars": 7255,
+        "forks": 1286,
+        "primary_language": "Python",
+        "api_license_spdx": "Apache-2.0",
+        "pushed_at": "2026-12-27T08:26:35Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "federated-learning",
+          "federated-analytics",
+          "fleet-intelligence",
+          "edge-compute"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-rethink-app",
+      "repository": "celzero/rethink-app",
+      "url": "https://github.com/celzero/rethink-app",
+      "owner_type": "community_project",
+      "category": [
+        "android",
+        "privacy",
+        "network-control"
+      ],
+      "default_branch": "main",
+      "license": "Apache-2.0",
+      "license_evidence": "Root LICENSE inspected",
+      "review_state": "readme_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "app/",
+        "app/src/",
+        "app/src/main/",
+        "app/src/test/",
+        "app/src/androidTest/"
+      ],
+      "observed_designs": [
+        "Android DNS privacy and firewall client",
+        "User-configured DNS over HTTPS, DNS over TLS and DNSCrypt",
+        "Per-app network access controls and user-visible connection tracking",
+        "Multiple build flavors and test source sets"
+      ],
+      "GhostCorp_application": "Reference for user-controlled privacy settings, local network protection and consent-based Android node controls in Spectre.",
+      "adoption_decision": "Use as a reference or independently integrate a clearly scoped local privacy feature; never convert connection data into covert tracking or people profiling.",
+      "risks": [
+        "Network metadata is sensitive",
+        "VPN/firewall permissions require clear user consent",
+        "Apache notice and dependency review required for copied code"
+      ],
+      "github_metadata": {
+        "repository_id": 270683546,
+        "description": "DNS over HTTPS / DNS over Tor / DNSCrypt client, WireGuard proxifier, firewall, and connection tracker for Android.",
+        "stars": 6205,
+        "forks": 415,
+        "primary_language": "Kotlin",
+        "api_license_spdx": "Apache-2.0",
+        "pushed_at": "2026-12-26T16:30:53Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "android",
+          "android-firewall",
+          "anti-surveillance",
+          "dns",
+          "dns-over-https"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-bbs-go",
+      "repository": "mlogclub/bbs-go",
+      "url": "https://github.com/mlogclub/bbs-go",
+      "owner_type": "community_project",
+      "category": [
+        "community-platform",
+        "forum",
+        "knowledge-base"
+      ],
+      "default_branch": "master",
+      "license": "GPL-3.0",
+      "license_evidence": "Root LICENSE inspected",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.en-US.md",
+        "README.md",
+        "LICENSE",
+        "cmd/",
+        "internal/handlers/",
+        "internal/middleware/",
+        "internal/models/",
+        "internal/permissions/",
+        "internal/repositories/",
+        "internal/services/",
+        "web/"
+      ],
+      "observed_designs": [
+        "Forum and Q&A platform with posts, comments, tags, search and moderation",
+        "Separates handlers, middleware, models, permissions, repositories and services",
+        "Includes community engagement features and deployment workflows"
+      ],
+      "GhostCorp_application": "Reference for GhostCorp Community content model, moderation, permissions and Q&A knowledge base.",
+      "adoption_decision": "Prefer independent feature design or separate service evaluation; review GPL-3.0 before copying or distributing derivative code.",
+      "risks": [
+        "Copyleft obligations need review",
+        "Community moderation and privacy policies must be designed",
+        "Do not adopt engagement mechanics that reward harassment or misinformation"
+      ],
+      "github_metadata": {
+        "repository_id": 193425521,
+        "description": "A lightweight community and Q&A platform for forums, knowledge bases, and discussions.",
+        "stars": 3512,
+        "forks": 701,
+        "primary_language": "TypeScript",
+        "api_license_spdx": "GPL-3.0",
+        "pushed_at": "2026-12-21T11:17:43Z",
+        "default_branch": "master",
+        "selected_topics": [
+          "community",
+          "community-platform",
+          "forum",
+          "q-and-a"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-mujoco",
+      "repository": "google-deepmind/mujoco",
+      "url": "https://github.com/google-deepmind/mujoco",
+      "owner_type": "research_and_company_project",
+      "category": [
+        "physics-simulation",
+        "robotics",
+        "3d-simulation"
+      ],
+      "default_branch": "main",
+      "license": "Apache-2.0",
+      "license_evidence": "Root LICENSE inspected",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "include/",
+        "mjx/",
+        "model/",
+        "plugin/",
+        "python/",
+        "simulate/",
+        "src/",
+        "src/engine/",
+        "src/render/",
+        "src/xml/"
+      ],
+      "observed_designs": [
+        "General-purpose physics engine for articulated bodies and contact dynamics",
+        "C and Python interfaces with browser and desktop visualization",
+        "Engine, rendering, UI, XML and user components are separated",
+        "Simulation and benchmark areas are part of the repository"
+      ],
+      "GhostCorp_application": "Candidate for safe physics and robotics simulation in the VR world and agent sandbox, not for controlling real vehicles or machinery.",
+      "adoption_decision": "Evaluate as an isolated simulation dependency after performance and license review; keep simulation disconnected from physical actuation.",
+      "risks": [
+        "Apache license and third-party dependency obligations apply",
+        "Simulation is not evidence of real-world safety",
+        "No connection to vehicle brakes, lights or other real-world controls"
+      ],
+      "github_metadata": {
+        "repository_id": 400501136,
+        "description": "Multi-Joint dynamics with Contact. A general purpose physics simulator.",
+        "stars": 19342,
+        "forks": 2309,
+        "primary_language": "C++",
+        "api_license_spdx": "Apache-2.0",
+        "pushed_at": "2026-12-23T21:22:57Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "physics",
+          "robotics",
+          "simulation"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    }
+  ],
+  "conversation_capability_domains": [
+    {
+      "id": "capability-01",
+      "domain": "Jarvis and governed multi-agent workforce",
+      "ideas": [
+        "Model-independent orchestrator",
+        "Specialist departments and task handoffs",
+        "Agent lifecycle, quotas and isolated workspaces",
+        "Approval gates, audit, pause and revocation"
+      ],
+      "research_inputs": [
+        "ext-nanobot",
+        "ext-n8n",
+        "ext-cognee"
+      ],
+      "target_repositories": "Ghostcorp",
+      "priority": "critical"
+    },
+    {
+      "id": "capability-02",
+      "domain": "Open and local AI model fleet",
+      "ideas": [
+        "Model catalogue and license registry",
+        "Local inference adapters",
+        "Capability and hardware matching",
+        "Quality, latency and cost benchmarks",
+        "No silent cloud fallback"
+      ],
+      "research_inputs": [
+        "ext-nanobot",
+        "ext-lightrag"
+      ],
+      "target_repositories": "Ghostcorp",
+      "priority": "critical"
+    },
+    {
+      "id": "capability-03",
+      "domain": "Global research, source discovery and memory",
+      "ideas": [
+        "Public source discovery",
+        "Provenance and freshness",
+        "Document parsing and retrieval",
+        "Knowledge graph and vector retrieval",
+        "Contradiction and citation checks"
+      ],
+      "research_inputs": [
+        "ext-lightrag",
+        "ext-cognee",
+        "ext-public-datasets",
+        "ext-public-api-lists"
+      ],
+      "target_repositories": "Ghostcorp; ghostcorp-ideas",
+      "priority": "critical"
+    },
+    {
+      "id": "capability-04",
+      "domain": "Software factory and repository operations",
+      "ideas": [
+        "Repository inventory",
+        "Issue-to-plan-to-branch-to-test workflow",
+        "Sandboxed builds",
+        "Dependency and license review",
+        "CI, release and rollback evidence"
+      ],
+      "research_inputs": [
+        "ext-n8n",
+        "ext-nanobot"
+      ],
+      "target_repositories": "Ghostcorp",
+      "priority": "critical"
+    },
+    {
+      "id": "capability-05",
+      "domain": "Business and commerce operating system",
+      "ideas": [
+        "Accounting and balanced ledger",
+        "Customer and order workflows",
+        "Inventory and asset records",
+        "Projects and profitability",
+        "Division-level reporting"
+      ],
+      "research_inputs": [
+        "ext-erpnext",
+        "ext-n8n"
+      ],
+      "target_repositories": "Ghostcorp",
+      "priority": "high"
+    },
+    {
+      "id": "capability-06",
+      "domain": "VR corporate world and Quest client",
+      "ideas": [
+        "WebXR scenes and interaction",
+        "Corporate rooms and department spaces",
+        "Developer workbench",
+        "Agent presence and task dashboards",
+        "Private owner zone and separate public areas"
+      ],
+      "research_inputs": [
+        "ext-threejs",
+        "ext-aframe"
+      ],
+      "target_repositories": "ghostcorpnet-site",
+      "priority": "high"
+    },
+    {
+      "id": "capability-07",
+      "domain": "Mapping and public geospatial intelligence",
+      "ideas": [
+        "2D/3D globe",
+        "Public geospatial layers",
+        "Civic and environmental data",
+        "Temporal event maps",
+        "Source and uncertainty display"
+      ],
+      "research_inputs": [
+        "ext-cesium"
+      ],
+      "target_repositories": "ghostcorpnet-site; Ghostcorp",
+      "priority": "high"
+    },
+    {
+      "id": "capability-08",
+      "domain": "Learning and skills",
+      "ideas": [
+        "Course and lesson structure",
+        "Agent training",
+        "Assessments and certifications",
+        "Skills and documentation catalogue"
+      ],
+      "research_inputs": [
+        "ext-frappe-lms"
+      ],
+      "target_repositories": "ghostcorpnet-site; Ghostcorp",
+      "priority": "medium"
+    },
+    {
+      "id": "capability-09",
+      "domain": "Privacy, identity, consent and data rights",
+      "ideas": [
+        "Purpose and consent records",
+        "Data minimization",
+        "Access and deletion workflows",
+        "Provenance and retention controls",
+        "No covert tracking or sensitive-person profiling"
+      ],
+      "research_inputs": [
+        "ext-n8n",
+        "ext-lightrag"
+      ],
+      "target_repositories": "Ghostcorp",
+      "priority": "critical"
+    },
+    {
+      "id": "capability-10",
+      "domain": "Authorized cybersecurity and resilience",
+      "ideas": [
+        "Asset inventory with owner authorization",
+        "Dependency and advisory monitoring",
+        "Sandbox isolation",
+        "Audit and incident response",
+        "No unauthorized access or surveillance"
+      ],
+      "research_inputs": [
+        "ext-nanobot",
+        "ext-lightrag"
+      ],
+      "target_repositories": "Ghostcorp; ghostcorp-authorized-network-inventory",
+      "priority": "critical"
+    },
+    {
+      "id": "capability-11",
+      "domain": "Citizen Power and institutional accountability",
+      "ideas": [
+        "Public records discovery",
+        "Official-source evidence",
+        "Procurement and spending analysis",
+        "Correction and right-of-reply process",
+        "Organization-level accountability"
+      ],
+      "research_inputs": [
+        "ext-public-api-lists",
+        "ext-public-datasets"
+      ],
+      "target_repositories": "Ghostcorp",
+      "priority": "high"
+    },
+    {
+      "id": "capability-12",
+      "domain": "Social Conditioning and Public Awareness Observatory",
+      "ideas": [
+        "Claim registry",
+        "Funding and incentive analysis",
+        "Historical context",
+        "Counterevidence",
+        "Alternatives and tradeoff evaluation"
+      ],
+      "research_inputs": [
+        "ext-public-datasets",
+        "ext-lightrag",
+        "ext-cognee"
+      ],
+      "target_repositories": "Ghostcorp",
+      "priority": "high"
+    },
+    {
+      "id": "capability-13",
+      "domain": "Religion, spirituality, ritual and psychophysiology research",
+      "ideas": [
+        "Separate lived experience from causal claims",
+        "Research physiological and psychological outcomes",
+        "Preserve cultural context",
+        "Human-subject ethics and consent"
+      ],
+      "research_inputs": [
+        "ext-public-datasets",
+        "ext-lightrag"
+      ],
+      "target_repositories": "Ghostcorp",
+      "priority": "medium"
+    },
+    {
+      "id": "capability-14",
+      "domain": "Creative production and media systems",
+      "ideas": [
+        "Campaign and product creative",
+        "3D assets and environments",
+        "Video and audio workflows",
+        "Brand and content operations"
+      ],
+      "research_inputs": [
+        "ext-threejs",
+        "ext-aframe",
+        "ext-n8n"
+      ],
+      "target_repositories": "ghostcorpnet-site; Ghostcorp",
+      "priority": "medium"
+    },
+    {
+      "id": "capability-15",
+      "domain": "Community and cooperative alternatives",
+      "ideas": [
+        "Community publishing",
+        "Cooperative business directory",
+        "Community submissions with consent",
+        "Moderation and corrections"
+      ],
+      "research_inputs": [
+        "ext-public-api-lists",
+        "ext-public-datasets",
+        "ext-n8n"
+      ],
+      "target_repositories": "ghostcorpnet-site; Ghostcorp",
+      "priority": "medium"
+    },
+    {
+      "id": "capability-16",
+      "domain": "Federated payments and treasury",
+      "ideas": [
+        "Fiat and crypto payment adapters",
+        "Double-entry ledger",
+        "Approval for refunds and payouts",
+        "Provider verification and reconciliation"
+      ],
+      "research_inputs": [
+        "ext-erpnext",
+        "ext-n8n"
+      ],
+      "target_repositories": "Ghostcorp",
+      "priority": "critical"
+    },
+    {
+      "id": "capability-17",
+      "domain": "Spectre Android, contributor nodes and device clients",
+      "ideas": [
+        "Scoped device identity",
+        "Consent-based node enrollment",
+        "Heartbeat and health status",
+        "Bounded resource sharing",
+        "Revocation and privacy"
+      ],
+      "research_inputs": [
+        "ext-nanobot",
+        "ext-n8n"
+      ],
+      "target_repositories": "Ghostcorp; ghostcorpnet-site",
+      "priority": "high"
+    },
+    {
+      "id": "capability-18",
+      "domain": "Agent simulation and business sandbox",
+      "ideas": [
+        "Persistent agent profiles",
+        "Simulated business processes",
+        "World state and event history",
+        "Separate simulation from real-money operations"
+      ],
+      "research_inputs": [
+        "ext-nanobot",
+        "ext-threejs",
+        "ext-aframe",
+        "ext-cognee"
+      ],
+      "target_repositories": "Ghostcorp; ghostcorpnet-site",
+      "priority": "high"
+    },
+    {
+      "id": "capability-19",
+      "domain": "Global dataset catalogue and lawful ingestion",
+      "ideas": [
+        "Topic-diverse dataset discovery",
+        "Publisher and license verification",
+        "Quarantine and quality checks",
+        "Dataset version and freshness tracking",
+        "No blind copying of raw data"
+      ],
+      "research_inputs": [
+        "ext-public-datasets",
+        "ext-public-api-lists",
+        "ext-lightrag"
+      ],
+      "target_repositories": "Ghostcorp",
+      "priority": "critical"
+    },
+    {
+      "id": "capability-20",
+      "domain": "Federated compute and privacy-preserving collaboration",
+      "ideas": [
+        "Opt-in contributor nodes",
+        "Federated learning and analytics",
+        "Local data stays on participant device where possible",
+        "Revocable identity and resource quotas"
+      ],
+      "research_inputs": [
+        "ext-flower",
+        "ext-rethink-app"
+      ],
+      "target_repositories": [
+        "Ghostcorp",
+        "ghostcorpnet-site"
+      ],
+      "priority": "high"
+    },
+    {
+      "id": "capability-21",
+      "domain": "Climate, weather and Earth observation",
+      "ideas": [
+        "Historical weather and climate data",
+        "Earth observation and environmental layers",
+        "Data quality and station coverage",
+        "Cited public environmental maps"
+      ],
+      "research_inputs": [
+        "ext-meteostat",
+        "ext-earthaccess",
+        "ext-cesium"
+      ],
+      "target_repositories": [
+        "Ghostcorp",
+        "ghostcorpnet-site"
+      ],
+      "priority": "high"
+    },
+    {
+      "id": "capability-22",
+      "domain": "Robotics and physics simulation",
+      "ideas": [
+        "Physics-based sandbox",
+        "Agent and robot simulation",
+        "3D articulated models",
+        "Simulation-only experiments separated from real devices"
+      ],
+      "research_inputs": [
+        "ext-mujoco",
+        "ext-threejs",
+        "ext-aframe"
+      ],
+      "target_repositories": [
+        "Ghostcorp",
+        "ghostcorpnet-site"
+      ],
+      "priority": "medium"
+    },
+    {
+      "id": "capability-23",
+      "domain": "Community discussion and knowledge sharing",
+      "ideas": [
+        "Forums and Q&A",
+        "Posts, comments, tags and search",
+        "Moderation and permissions",
+        "Knowledge-base curation and correction"
+      ],
+      "research_inputs": [
+        "ext-bbs-go",
+        "ext-cognee"
+      ],
+      "target_repositories": [
+        "ghostcorpnet-site",
+        "Ghostcorp"
+      ],
+      "priority": "medium"
+    }
+  ],
+  "adoption_pipeline": [
+    "Discover external repository with global, cross-owner GitHub queries.",
+    "Record canonical repository identity, owner type, branch, timestamp and query.",
+    "Inspect README, root tree, relevant source trees, selected implementation files, tests and security policy.",
+    "Inspect root license and third-party notices; identify separate licenses for data, models, assets and dependencies.",
+    "Extract a design pattern supported by inspected evidence, not a marketing claim.",
+    "Map pattern to an existing GhostCorp module and identify duplication, security and data-boundary risks.",
+    "Choose independent implementation, dependency adoption, separate service, reference-only or reject.",
+    "Implement in an isolated branch with tests, SBOM/license notes and source attribution where required.",
+    "Run tests and security review; record exact commit and verification results.",
+    "Refresh upstream project and license status."
+  ],
+  "next_research_batches": [
+    "Database engines, queues, durable workflow orchestration and observability",
+    "CRM, customer support, commerce, accounting and inventory",
+    "Open science datasets across climate, public health, psychology, education, economics and history",
+    "Mapping, remote sensing, transport and environmental data",
+    "Agent security, sandboxing, identity, secrets, policy engines and evaluation",
+    "Android, WebXR, accessibility, offline-first and edge computing",
+    "Community governance, cooperative platforms and public-records tooling",
+    "Creative production, 3D assets, simulation and game-engine architecture"
+  ],
+  "policy": {
+    "source_use": "Prefer independent implementation of documented patterns. Copy code only after license compatibility and notice obligations are reviewed.",
+    "execution": "Do not run third-party code during discovery. Quarantine and statically inspect first.",
+    "data": "Do not ingest private, sensitive, unlawfully obtained or consent-restricted data. Check dataset terms separately from repository terms.",
+    "security": "No unauthorized access, covert surveillance, personal dossiers, sensitive-trait inference, weaponization or critical-infrastructure intrusion.",
+    "claims": "Discovery, review, approval, integration, testing, deployment and live verification are distinct states."
+  },
+  "discovery_provenance": {
+    "platform": "GitHub public repository search and repository REST metadata",
+    "retrieved_at": "2026-12-28",
+    "queries": [
+      "topic:agent-framework stars:>500",
+      "topic:virtual-reality stars:>500",
+      "topic:workflow-automation stars:>500",
+      "topic:open-data stars:>500",
+      "topic:privacy stars:>500",
+      "topic:cybersecurity stars:>500",
+      "topic:geospatial stars:>500",
+      "topic:knowledge-graph stars:>500",
+      "topic:learning-management-system stars:>500",
+      "topic:erp stars:>500",
+      "topic:open-science stars:>100",
+      "topic:climate-data stars:>100",
+      "topic:robotics stars:>500",
+      "topic:federated-learning stars:>500",
+      "topic:privacy-enhancing-technologies stars:>100",
+      "topic:community-platform stars:>500"
+    ],
+    "metadata_fields": [
+      "repository_id",
+      "description",
+      "stars",
+      "forks",
+      "primary_language",
+      "API license SPDX identifier",
+      "pushed_at",
+      "default_branch",
+      "selected_topics"
+    ],
+    "caveat": "Star/fork counts and repository metadata are time-sensitive snapshots. Search ranking and stars are discovery signals, not quality, security, licensing or suitability evidence.",
+    "repositories_added_in_this_batch": [
+      "meteostat/meteostat",
+      "earthaccess-dev/earthaccess",
+      "flwrlabs/flower",
+      "celzero/rethink-app",
+      "mlogclub/bbs-go",
+      "google-deepmind/mujoco"
+    ],
+    "note": "Six additional projects were reviewed across README, root license, root tree and relevant source-directory structure; underlying datasets and third-party assets remain unreviewed."
+  }
+}
