@@ -18,6 +18,7 @@ on:
       - "app/**"
       - "scripts/**"
       - "tests/**"
+      - "marketplace/**"
       - "requirements.txt"
       - "requirements-dev.txt"
       - "requirements-meshtastic.txt"
