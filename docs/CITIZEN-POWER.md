@@ -218,3 +218,67 @@ Do not measure success by harassment, threats, partisan outcomes, unverified acc
 ## 11. Operational status
 
 This is a proposed product specification. No feature is considered operational until code, tests, access controls, source validation, and any required deployment are verified. GhostCorp Citizen Power is a civic tool for lawful public accountability, not an authority that can compel government action.
+
+## 12. Independent investigations and protected disclosures
+
+GhostCorp Citizen Power should support rigorous, evidence-led scrutiny of government conduct, including matters that are not voluntarily disclosed. It must distinguish legitimate secrecy (for example, protected personal information, active investigations, security-sensitive material, or legally classified information) from unlawful concealment, improper withholding, conflicts of interest, waste, abuse, or misconduct. Secrecy alone is not proof of wrongdoing.
+
+### 12.1 Lawful investigative sources
+- Public records and lawful records-request releases.
+- Inspector general reports, audits, court filings, regulator findings, legislative oversight records, and public procurement material.
+- Official whistleblower and protected-disclosure channels.
+- Voluntarily supplied documents from sources who have authority to disclose them or are using a legally protected reporting channel.
+- Reputable journalism and public-interest research, with attribution and independent corroboration where possible.
+- Publicly accessible datasets and licensed material with documented provenance and permitted use.
+
+Do not hack government systems, steal credentials, intercept communications, bypass access controls, purchase stolen records, or solicit unauthorized classified or restricted material. If a source offers potentially classified, privileged, or unlawfully obtained material, do not ingest or redistribute it automatically; quarantine access, avoid unnecessary copying, and refer the source to qualified legal counsel or an appropriate protected reporting channel.
+
+### 12.2 Secure source intake
+Provide a protected-disclosure intake path that:
+- Explains that GhostCorp is not a government whistleblower authority, lawyer, or guaranteed anonymous dropbox.
+- Warns sources not to submit classified, privileged, or unlawfully accessed material through ordinary upload channels.
+- Collects only the minimum information needed to assess a report.
+- Separates source identity and contact details from the investigative evidence workspace.
+- Uses encryption, restricted access, access logging, retention limits, and a documented incident-response process.
+- Allows a source to request contact through a safe method without promising anonymity or immunity.
+- Offers links to relevant official whistleblower offices, inspectors general, regulators, ombudsman offices, or legal-support resources by jurisdiction.
+
+### 12.3 Investigation workflow
+1. Record the allegation as an allegation, not a finding.
+2. Identify the jurisdiction, agency, conduct, date range, and potential oversight authority.
+3. Preserve the original submission and provenance in restricted storage.
+4. Assess authenticity, chain of custody, completeness, and potential legal restrictions.
+5. Seek independent corroboration from lawful sources.
+6. Identify exculpatory evidence, alternative explanations, and missing context.
+7. Request comment or response from the relevant institution when safe and appropriate.
+8. Obtain legal, privacy, and editorial review before publication or referral.
+9. Publish only substantiated, necessary information, with clear labels for findings, allegations, uncertainty, and limitations.
+10. Maintain corrections, response statements, and appeal records.
+
+### 12.4 No automated verdicts
+AI may find inconsistencies, map relationships, compare statements with records, summarize evidence, and recommend questions for human review. It must not declare a person guilty, label an official corrupt, or publish an accusation based solely on a model score, correlation, anonymous allegation, or unverified file.
+
+### 12.5 Oversight and accountability directory
+Maintain jurisdiction-specific, verified directories for:
+- Inspectors general and audit institutions.
+- Public-access counselors and information commissioners.
+- Ombudsman offices.
+- Anti-corruption and ethics commissions.
+- Data-protection and civil-rights regulators.
+- Legislative oversight committees.
+- Courts and administrative appeal bodies.
+- Official whistleblower protection offices.
+
+For each channel, record jurisdiction, remit, eligibility, submission method, confidentiality limits, deadlines, source links, and last verification date. Do not promise that a referral will trigger an investigation or protect a source.
+
+### 12.6 Publication and source protection gate
+Before public release, require independent human review of authenticity, public interest, privacy, legal restrictions, potential harm, source safety, right of reply, and whether redaction is sufficient. Do not reveal source identity, personal contact details, home addresses, private family information, or unrelated personal data. Keep source protection separate from any public-facing claim.
+
+### 12.7 Acceptance tests
+- Private source identity cannot be accessed through public search, exports, or ordinary analyst roles.
+- Every access to protected source material is logged.
+- Unverified allegations cannot be rendered as established facts.
+- The system refuses to ingest prohibited material through normal public upload workflows.
+- Publication cannot proceed without documented human review.
+- Reports preserve contrary evidence and corrections.
+- The jurisdiction directory clearly states confidentiality limits and does not promise immunity or anonymity.
