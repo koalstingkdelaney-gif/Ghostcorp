@@ -346,3 +346,8 @@ Proposed capabilities:
 - Residents can access core information and services without being forced to use a smartphone or create unnecessary accounts.
 - Community alternatives are presented with evidence, trade-offs, and continuity risks rather than ideological assumptions.
 - Institutions' public commitments, disclosure duties, and responses can be independently audited.
+
+
+## 14. Social conditioning, public narratives, and everyday autonomy
+
+Citizen Power links to the [Social Conditioning and Public Awareness Observatory](SOCIAL-CONDITIONING-OBSERVATORY.md), which examines how institutional practices, markets, media, technology, and social norms affect public understanding and everyday autonomy. Findings must be evidence-led, politically neutral, open to counter-evidence, and paired with practical alternatives and transition-impact analysis. The platform informs independent judgment; it does not direct citizens toward a prescribed ideology.
