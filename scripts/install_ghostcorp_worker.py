@@ -131,6 +131,7 @@ def install() -> None:
     }
     ENV_FILE.write_text("".join(f"{key}={systemd_quote(value)}\n"
                                 for key, value in values.items()), encoding="utf-8")
+    ENV_FILE.chmod(0o600)
     worker_gid = __import__("grp").getgrnam("ghostcorp-worker").gr_gid
     os.chown(ENV_DIR, 0, worker_gid)
     os.chown(ENV_FILE, 0, worker_gid)
