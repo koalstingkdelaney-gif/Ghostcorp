@@ -10,11 +10,10 @@ def candidate():
     return Candidate(12.5, 42.5, 4.2, "A useful clip", ("complete thought",))
 
 
-def test_ffmpeg_command_is_argument_list_and_vertical():
-    source = Path("source file.mp4")
-    # The command builder validates a real local file; create a tiny fixture.
+def test_ffmpeg_command_is_argument_list_and_vertical(tmp_path):
+    source = tmp_path / "source file.mp4"
     source.write_bytes(b"fixture")
-    output = Path("out file.mp4")
+    output = tmp_path / "out file.mp4"
     command = build_ffmpeg_command(source, output, candidate())
     assert isinstance(command, list)
     assert "-ss" in command and "12.500" in command
