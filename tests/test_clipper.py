@@ -1,6 +1,6 @@
 import pytest
 
-from app.clipper import Segment, rank_candidates, render_plan
+from app.clipper import Segment, rank_candidates, render_plan, segments_to_srt
 
 
 def sample_segments():
@@ -50,3 +50,29 @@ def test_invalid_segments_and_platforms_are_rejected():
     candidate = rank_candidates(sample_segments(), min_seconds=20, max_seconds=60)[0]
     with pytest.raises(ValueError):
         render_plan(candidate, title="Clip", platforms=["unknown_platform"])
+
+
+
+def test_segments_to_srt_formats_timestamps_and_speaker_labels():
+    result = segments_to_srt([
+        Segment(1.25, 3.5, "A clear opening thought.", "Speaker 1"),
+        Segment(4, 7, "Then the second thought."),
+    ])
+    assert "1\n00:00:01,250 --> 00:00:03,500\nSpeaker 1: A clear opening thought." in result
+    assert "2\n00:00:04,000 --> 00:00:07,000" in result
+
+
+def test_segments_to_srt_rejects_invalid_or_empty_captions():
+    with pytest.raises(ValueError):
+        segments_to_srt([Segment(float("nan"), 2, "Invalid time")])
+    with pytest.raises(ValueError):
+        segments_to_srt([Segment(1, 2, "   ")])
+
+
+def test_segments_to_srt_wraps_long_text_and_validates_width():
+    text = "This is a longer caption that should wrap onto multiple readable lines."
+    result = segments_to_srt([Segment(0, 5, text)], line_width=24)
+    cue_text = result.split("\n\n", 1)[0].split("\n", 2)[2]
+    assert len(cue_text.splitlines()) > 1
+    with pytest.raises(ValueError):
+        segments_to_srt([Segment(0, 5, text)], line_width=10)
