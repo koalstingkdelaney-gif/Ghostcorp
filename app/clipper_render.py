@@ -83,8 +83,8 @@ def build_ffmpeg_command(
         raise RenderError("clip exceeds the 180-second render limit")
     if dst.suffix.lower() != ".mp4":
         raise RenderError("output must use the .mp4 extension")
-    if dst.exists():
-        raise RenderError("output already exists")
+    if dst.exists() or dst.is_symlink():
+        raise RenderError("output already exists or is a symlink")
     return [
         ffmpeg, "-nostdin", "-hide_banner", "-v", "error", "-n",
         "-i", str(src.resolve()), "-ss", f"{candidate.start:.3f}",
