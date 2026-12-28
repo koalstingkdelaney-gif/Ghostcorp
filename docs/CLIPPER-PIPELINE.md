@@ -96,3 +96,11 @@ that is not H.264 at exactly 1080x1920 or whose duration differs from the
 requested window by more than one second. FFmpeg is invoked with no-overwrite
 semantics, and non-finite clip timestamps are rejected before execution. This
 is still a local render primitive, not a complete ingest/transcribe/queue flow.
+
+## Timestamped caption formatting (increment 3)
+
+`segments_to_srt` converts supplied transcript segments into deterministic
+SubRip captions, retaining optional speaker labels and wrapping long lines.
+It validates finite timestamps, chronological ordering, non-empty text and
+line-width bounds. It is a formatter only: no speech recognition, word-level
+alignment, transcription accuracy check, or caption burn-in is implemented.
