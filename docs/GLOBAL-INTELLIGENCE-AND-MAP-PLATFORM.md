@@ -198,8 +198,8 @@ A visually dense map is not a quality metric. A map that is attractive but canno
 
 ## 10. Current implementation status
 
-At document creation:
-- **Implemented:** no new global-intelligence feature is claimed by this document.
-- **Partially reusable:** existing GhostCorp backend, owner authentication, durable task/worker foundations, public advisory collector, and separate WebXR site exist in the repository, but are not yet an integrated world-monitoring platform.
-- **Not verified:** a live geospatial event service, licensed global basemap provider, 3D globe, event-source integrations, Quest performance, or production deployment.
-- **Next engineering action:** inspect the website repository's current map/WebXR implementation and the backend's existing storage/API patterns, then implement M1 without creating a parallel database or replacing existing components.
+At the initial repository inspection:
+- **Implemented in the separate website repository:** a bounded Three.js renderer for verified, published building-address labels in vr/world-addresses.js; the existing vr/index.html loads that layer; vr/world-buildings.json defines its feed contract but currently has an empty building list. The renderer is capped at 500 records and leaves the VR scene usable when the feed is unavailable.
+- **Partially reusable:** the existing backend, owner authentication, durable task/worker foundations, public advisory collector, and WebXR client are available as separate components. They are not yet an integrated global event-monitoring platform.
+- **Not connected or verified:** a real-world geocoder/address provider, global road/building dataset, geographic-to-world coordinate service, streamed world tiles, event-source integrations, populated building feed, Quest performance, and production deployment.
+- **Next engineering action:** extend the existing VR building/address feed contract and backend patterns rather than creating a replacement map or parallel database. Add the evidence-backed event core as a separate bounded data layer, then connect a read-only map/list view to approved sources.
