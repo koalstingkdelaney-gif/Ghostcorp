@@ -595,6 +595,341 @@
         ],
         "retrieved_at": "2026-12-28"
       }
+    },
+    {
+      "id": "ext-meteostat",
+      "repository": "meteostat/meteostat",
+      "url": "https://github.com/meteostat/meteostat",
+      "owner_type": "community_project",
+      "category": [
+        "weather-data",
+        "climate-data",
+        "research"
+      ],
+      "default_branch": "main",
+      "license": "MIT (repository code)",
+      "license_evidence": "Root LICENSE inspected; underlying weather-data terms still require separate review",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "api/",
+        "cli/",
+        "python/",
+        "webapp/",
+        "python/meteostat/",
+        "python/tests/"
+      ],
+      "observed_designs": [
+        "Weather observations from national services and station networks are normalized into time series",
+        "Python package, JSON API, CLI, web app and documentation are separate components",
+        "Tests and citation metadata are present"
+      ],
+      "GhostCorp_application": "Candidate source for public weather and climate context in the mapping and global intelligence layers.",
+      "adoption_decision": "Use official provider endpoints or permitted data downloads only after dataset-level license, attribution, freshness and rate-limit review.",
+      "risks": [
+        "MIT code license does not automatically license all underlying weather records",
+        "Station coverage and measurement quality vary",
+        "Do not infer private-person behavior from location/weather correlations"
+      ],
+      "github_metadata": {
+        "repository_id": 285335799,
+        "description": "Access and analyze historical weather and climate data.",
+        "stars": 672,
+        "forks": 87,
+        "primary_language": "Python",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-27T10:02:54Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "climate",
+          "climate-data",
+          "open-data",
+          "statistics"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-earthaccess",
+      "repository": "earthaccess-dev/earthaccess",
+      "url": "https://github.com/earthaccess-dev/earthaccess",
+      "owner_type": "research_and_community_project",
+      "category": [
+        "open-science",
+        "earth-observation",
+        "data-access"
+      ],
+      "default_branch": "main",
+      "license": "MIT (client library)",
+      "license_evidence": "Root LICENSE.txt inspected; NASA dataset terms are separate",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE.txt",
+        "earthaccess/",
+        "earthaccess/auth.py",
+        "earthaccess/search.py",
+        "earthaccess/results.py",
+        "tests/"
+      ],
+      "observed_designs": [
+        "Client library separates authentication, search, results, data access and storage",
+        "Supports search, download or streaming of NASA Earth science data",
+        "Authentication is an explicit part of access flow"
+      ],
+      "GhostCorp_application": "Reference for provider-specific, documented access to public Earth observation and environmental datasets.",
+      "adoption_decision": "Only access datasets under their official NASA/provider terms and user-authorized credentials; no credential bypass or private account automation.",
+      "risks": [
+        "Some resources require NASA Earthdata authentication",
+        "Dataset licenses and restrictions vary by collection",
+        "Do not store provider credentials in research records"
+      ],
+      "github_metadata": {
+        "repository_id": 399867529,
+        "description": "Python Library for NASA Earthdata APIs",
+        "stars": 663,
+        "forks": 169,
+        "primary_language": "Python",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-21T17:31:08Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "climate-data",
+          "cloud-computing",
+          "gis",
+          "nasa-api",
+          "open-science"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-flower",
+      "repository": "flwrlabs/flower",
+      "url": "https://github.com/flwrlabs/flower",
+      "owner_type": "research_and_company_project",
+      "category": [
+        "federated-learning",
+        "distributed-ai",
+        "edge-compute"
+      ],
+      "default_branch": "main",
+      "license": "Apache-2.0",
+      "license_evidence": "Root LICENSE inspected",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "agent/",
+        "baselines/",
+        "benchmarks/",
+        "datasets/",
+        "framework/",
+        "framework/py/",
+        "framework/kotlin/",
+        "framework/swift/"
+      ],
+      "observed_designs": [
+        "Framework-agnostic federated AI design",
+        "Python, Kotlin and Swift framework areas",
+        "Separate agent, benchmark, baseline and dataset areas",
+        "Supports research and experimentation across distributed participants"
+      ],
+      "GhostCorp_application": "Research input for opt-in contributor nodes and federated model/analytics experiments where raw user data remains on the contributor device.",
+      "adoption_decision": "Do not assume distributed compute is free or authorized. Prototype only with explicit host consent, signed identities, strict resource quotas and privacy evaluation.",
+      "risks": [
+        "Federated learning does not automatically guarantee privacy",
+        "Model updates may leak information and require threat analysis",
+        "Participant devices must be revocable and independently consented"
+      ],
+      "github_metadata": {
+        "repository_id": 241095326,
+        "description": "Flower: A Friendly Federated AI Framework",
+        "stars": 7255,
+        "forks": 1286,
+        "primary_language": "Python",
+        "api_license_spdx": "Apache-2.0",
+        "pushed_at": "2026-12-27T08:26:35Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "federated-learning",
+          "federated-analytics",
+          "fleet-intelligence",
+          "edge-compute"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-rethink-app",
+      "repository": "celzero/rethink-app",
+      "url": "https://github.com/celzero/rethink-app",
+      "owner_type": "community_project",
+      "category": [
+        "android",
+        "privacy",
+        "network-control"
+      ],
+      "default_branch": "main",
+      "license": "Apache-2.0",
+      "license_evidence": "Root LICENSE inspected",
+      "review_state": "readme_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "app/",
+        "app/src/",
+        "app/src/main/",
+        "app/src/test/",
+        "app/src/androidTest/"
+      ],
+      "observed_designs": [
+        "Android DNS privacy and firewall client",
+        "User-configured DNS over HTTPS, DNS over TLS and DNSCrypt",
+        "Per-app network access controls and user-visible connection tracking",
+        "Multiple build flavors and test source sets"
+      ],
+      "GhostCorp_application": "Reference for user-controlled privacy settings, local network protection and consent-based Android node controls in Spectre.",
+      "adoption_decision": "Use as a reference or independently integrate a clearly scoped local privacy feature; never convert connection data into covert tracking or people profiling.",
+      "risks": [
+        "Network metadata is sensitive",
+        "VPN/firewall permissions require clear user consent",
+        "Apache notice and dependency review required for copied code"
+      ],
+      "github_metadata": {
+        "repository_id": 270683546,
+        "description": "DNS over HTTPS / DNS over Tor / DNSCrypt client, WireGuard proxifier, firewall, and connection tracker for Android.",
+        "stars": 6205,
+        "forks": 415,
+        "primary_language": "Kotlin",
+        "api_license_spdx": "Apache-2.0",
+        "pushed_at": "2026-12-26T16:30:53Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "android",
+          "android-firewall",
+          "anti-surveillance",
+          "dns",
+          "dns-over-https"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-bbs-go",
+      "repository": "mlogclub/bbs-go",
+      "url": "https://github.com/mlogclub/bbs-go",
+      "owner_type": "community_project",
+      "category": [
+        "community-platform",
+        "forum",
+        "knowledge-base"
+      ],
+      "default_branch": "master",
+      "license": "GPL-3.0",
+      "license_evidence": "Root LICENSE inspected",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.en-US.md",
+        "README.md",
+        "LICENSE",
+        "cmd/",
+        "internal/handlers/",
+        "internal/middleware/",
+        "internal/models/",
+        "internal/permissions/",
+        "internal/repositories/",
+        "internal/services/",
+        "web/"
+      ],
+      "observed_designs": [
+        "Forum and Q&A platform with posts, comments, tags, search and moderation",
+        "Separates handlers, middleware, models, permissions, repositories and services",
+        "Includes community engagement features and deployment workflows"
+      ],
+      "GhostCorp_application": "Reference for GhostCorp Community content model, moderation, permissions and Q&A knowledge base.",
+      "adoption_decision": "Prefer independent feature design or separate service evaluation; review GPL-3.0 before copying or distributing derivative code.",
+      "risks": [
+        "Copyleft obligations need review",
+        "Community moderation and privacy policies must be designed",
+        "Do not adopt engagement mechanics that reward harassment or misinformation"
+      ],
+      "github_metadata": {
+        "repository_id": 193425521,
+        "description": "A lightweight community and Q&A platform for forums, knowledge bases, and discussions.",
+        "stars": 3512,
+        "forks": 701,
+        "primary_language": "TypeScript",
+        "api_license_spdx": "GPL-3.0",
+        "pushed_at": "2026-12-21T11:17:43Z",
+        "default_branch": "master",
+        "selected_topics": [
+          "community",
+          "community-platform",
+          "forum",
+          "q-and-a"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
+    },
+    {
+      "id": "ext-mujoco",
+      "repository": "google-deepmind/mujoco",
+      "url": "https://github.com/google-deepmind/mujoco",
+      "owner_type": "research_and_company_project",
+      "category": [
+        "physics-simulation",
+        "robotics",
+        "3d-simulation"
+      ],
+      "default_branch": "main",
+      "license": "Apache-2.0",
+      "license_evidence": "Root LICENSE inspected",
+      "review_state": "structure_reviewed",
+      "inspected_paths": [
+        "README.md",
+        "LICENSE",
+        "include/",
+        "mjx/",
+        "model/",
+        "plugin/",
+        "python/",
+        "simulate/",
+        "src/",
+        "src/engine/",
+        "src/render/",
+        "src/xml/"
+      ],
+      "observed_designs": [
+        "General-purpose physics engine for articulated bodies and contact dynamics",
+        "C and Python interfaces with browser and desktop visualization",
+        "Engine, rendering, UI, XML and user components are separated",
+        "Simulation and benchmark areas are part of the repository"
+      ],
+      "GhostCorp_application": "Candidate for safe physics and robotics simulation in the VR world and agent sandbox, not for controlling real vehicles or machinery.",
+      "adoption_decision": "Evaluate as an isolated simulation dependency after performance and license review; keep simulation disconnected from physical actuation.",
+      "risks": [
+        "Apache license and third-party dependency obligations apply",
+        "Simulation is not evidence of real-world safety",
+        "No connection to vehicle brakes, lights or other real-world controls"
+      ],
+      "github_metadata": {
+        "repository_id": 400501136,
+        "description": "Multi-Joint dynamics with Contact. A general purpose physics simulator.",
+        "stars": 19342,
+        "forks": 2309,
+        "primary_language": "C++",
+        "api_license_spdx": "Apache-2.0",
+        "pushed_at": "2026-12-23T21:22:57Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "physics",
+          "robotics",
+          "simulation"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     }
   ],
   "conversation_capability_domains": [
@@ -920,6 +1255,84 @@
       ],
       "target_repositories": "Ghostcorp",
       "priority": "critical"
+    },
+    {
+      "id": "capability-20",
+      "domain": "Federated compute and privacy-preserving collaboration",
+      "ideas": [
+        "Opt-in contributor nodes",
+        "Federated learning and analytics",
+        "Local data stays on participant device where possible",
+        "Revocable identity and resource quotas"
+      ],
+      "research_inputs": [
+        "ext-flower",
+        "ext-rethink-app"
+      ],
+      "target_repositories": [
+        "Ghostcorp",
+        "ghostcorpnet-site"
+      ],
+      "priority": "high"
+    },
+    {
+      "id": "capability-21",
+      "domain": "Climate, weather and Earth observation",
+      "ideas": [
+        "Historical weather and climate data",
+        "Earth observation and environmental layers",
+        "Data quality and station coverage",
+        "Cited public environmental maps"
+      ],
+      "research_inputs": [
+        "ext-meteostat",
+        "ext-earthaccess",
+        "ext-cesium"
+      ],
+      "target_repositories": [
+        "Ghostcorp",
+        "ghostcorpnet-site"
+      ],
+      "priority": "high"
+    },
+    {
+      "id": "capability-22",
+      "domain": "Robotics and physics simulation",
+      "ideas": [
+        "Physics-based sandbox",
+        "Agent and robot simulation",
+        "3D articulated models",
+        "Simulation-only experiments separated from real devices"
+      ],
+      "research_inputs": [
+        "ext-mujoco",
+        "ext-threejs",
+        "ext-aframe"
+      ],
+      "target_repositories": [
+        "Ghostcorp",
+        "ghostcorpnet-site"
+      ],
+      "priority": "medium"
+    },
+    {
+      "id": "capability-23",
+      "domain": "Community discussion and knowledge sharing",
+      "ideas": [
+        "Forums and Q&A",
+        "Posts, comments, tags and search",
+        "Moderation and permissions",
+        "Knowledge-base curation and correction"
+      ],
+      "research_inputs": [
+        "ext-bbs-go",
+        "ext-cognee"
+      ],
+      "target_repositories": [
+        "ghostcorpnet-site",
+        "Ghostcorp"
+      ],
+      "priority": "medium"
     }
   ],
   "adoption_pipeline": [
@@ -964,7 +1377,13 @@
       "topic:geospatial stars:>500",
       "topic:knowledge-graph stars:>500",
       "topic:learning-management-system stars:>500",
-      "topic:erp stars:>500"
+      "topic:erp stars:>500",
+      "topic:open-science stars:>100",
+      "topic:climate-data stars:>100",
+      "topic:robotics stars:>500",
+      "topic:federated-learning stars:>500",
+      "topic:privacy-enhancing-technologies stars:>100",
+      "topic:community-platform stars:>500"
     ],
     "metadata_fields": [
       "repository_id",
@@ -977,6 +1396,15 @@
       "default_branch",
       "selected_topics"
     ],
-    "caveat": "Star/fork counts and repository metadata are time-sensitive snapshots. Search ranking and stars are discovery signals, not quality, security, licensing or suitability evidence."
+    "caveat": "Star/fork counts and repository metadata are time-sensitive snapshots. Search ranking and stars are discovery signals, not quality, security, licensing or suitability evidence.",
+    "repositories_added_in_this_batch": [
+      "meteostat/meteostat",
+      "earthaccess-dev/earthaccess",
+      "flwrlabs/flower",
+      "celzero/rethink-app",
+      "mlogclub/bbs-go",
+      "google-deepmind/mujoco"
+    ],
+    "note": "Six additional projects were reviewed across README, root license, root tree and relevant source-directory structure; underlying datasets and third-party assets remain unreviewed."
   }
 }
