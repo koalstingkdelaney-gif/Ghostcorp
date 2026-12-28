@@ -282,3 +282,67 @@ Before public release, require independent human review of authenticity, public 
 - Publication cannot proceed without documented human review.
 - Reports preserve contrary evidence and corrections.
 - The jurisdiction directory clearly states confidentiality limits and does not promise immunity or anonymity.
+
+
+## 13. Institution-First and Community Self-Governance Doctrine
+
+### 13.1 Foundational principle
+
+Public institutions exist to serve the people and communities from which public authority and public funding derive. The default relationship should not require residents to discover every service, repeatedly prove ordinary eligibility, chase routine disclosures, or navigate avoidable administrative barriers. Institutions should proactively explain their actions, publish information, deliver services, and seek the appropriate public authorization before actions for which law or democratic procedure requires it.
+
+This doctrine is a policy and product direction, not a claim that every public action legally requires individual consent or that all collective institutions can be eliminated.
+
+### 13.2 Institution-first duties
+
+Citizen Power should support policy proposals and monitoring for institutions to:
+
+- Publish budgets, contracts, procurement decisions, policies, performance measures, meeting materials, and legally disclosable decisions proactively in accessible formats.
+- Notify affected people of material decisions, deadlines, rights, reasons, and appeal routes without requiring them to discover the information themselves.
+- Proactively inform residents of public services and benefits for which they may qualify, while minimizing data collection and providing clear ways to decline optional contact or uses.
+- Ask for public input, consultation, votes, or other authorization when required by law, charter, contract, or democratic process, and publish how that input was considered.
+- Explain the legal authority, evidence, cost, alternatives, and expected effects behind significant decisions.
+- Maintain auditable records showing compliance with legal duties, service standards, procurement rules, and public commitments.
+- Publish service failures, missed commitments, corrections, and remediation plans.
+- Provide accessible human assistance and non-digital routes so that people are not excluded by technology.
+
+### 13.3 Community capacity and voluntary alternatives
+
+Support communities and individuals who want to organize lawful alternatives or complementary services, including:
+
+- Cooperatives, mutual-aid networks, community-owned services, and local associations.
+- Community energy, broadband, transport, food, childcare, and other locally governed initiatives where lawful and feasible.
+- Participatory budgeting, citizen assemblies, neighborhood councils, and public oversight boards.
+- Open educational resources, independent research, local media, and community knowledge repositories.
+- Transparent comparisons of public, nonprofit, cooperative, and private service models, including costs, accessibility, reliability, and accountability.
+
+Citizen Power must not imply that essential services can be replaced without resources, expertise, safeguards, or continuity planning. It should help communities evaluate options and build capacity without coercing people to abandon services they rely on.
+
+### 13.4 Authorization and consent boundaries
+
+Distinguish clearly between:
+- **Individual consent:** required where applicable for personal-data processing, optional participation, or other legally protected individual choices.
+- **Collective public authorization:** elections, referenda, public hearings, legislative approval, budget processes, or other legally prescribed mechanisms.
+- **Institutional authority:** powers lawfully delegated by constitutions, statutes, regulations, court orders, or valid local governance instruments.
+- **Public accountability:** the continuing right to inspect, question, challenge, appeal, and seek independent review of institutional action.
+
+The platform must not suggest that one individual can veto every lawful public decision, or that a private platform can itself grant or withdraw government authority. It should make the relevant authorization process visible and usable.
+
+### 13.5 Proactive public-service interface
+
+Proposed capabilities:
+- A resident-controlled public-service inbox for notices, deadlines, consultations, and service updates.
+- A public obligations register showing what each agency must disclose, deliver, explain, or review, with legal source and due date.
+- A proactive eligibility information service using minimal data and user-controlled settings; no benefits application or sensitive disclosure is submitted without explicit user authorization.
+- A public consultation and authorization tracker showing who requested input, the legal basis, the affected population, participation method, results, and institutional response.
+- A community alternatives directory for cooperatives, public options, nonprofit services, and locally governed projects.
+- An institution-to-public request register for formal consultations, public approvals, procurement notices, and other requests institutions make of residents.
+
+### 13.6 Acceptance tests
+
+- Publicly disclosable information can be published proactively without a resident first filing a records request, where the institution has the legal authority and duty to publish it.
+- Service notices and eligibility information disclose their source, date, criteria, and limitations.
+- Optional personal-data uses have clear consent and withdrawal paths where applicable.
+- Public authorization workflows identify the actual legal decision-maker and do not misrepresent informal feedback as a binding vote.
+- Residents can access core information and services without being forced to use a smartphone or create unnecessary accounts.
+- Community alternatives are presented with evidence, trade-offs, and continuity risks rather than ideological assumptions.
+- Institutions' public commitments, disclosure duties, and responses can be independently audited.
