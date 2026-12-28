@@ -43,3 +43,12 @@ test("rejects paths that escape the repository", () => {
   assert.throws(() => inspectRepository(root, { changelog: "../outside.md" }), /inside the repository/);
   assert.throws(() => writeOutputs({ checks: [], warnings: [], passed: true }, "../report.json", root), /inside the repository/);
 });
+
+test("rejects symlink paths that escape the repository", () => {
+  const root = fixture();
+  const outside = fixture();
+  fs.writeFileSync(path.join(outside, "secret.md"), "private");
+  fs.symlinkSync(outside, path.join(root, "external"), "dir");
+  assert.throws(() => inspectRepository(root, { changelog: "external/secret.md" }), /outside the repository/);
+  assert.throws(() => writeOutputs({ checks: [], warnings: [], passed: true }, "external/report.json", root), /outside the repository/);
+});
