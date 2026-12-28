@@ -90,3 +90,9 @@ burn captions, perform face-aware reframing, publish, or upload files. A real
 media fixture and installed FFmpeg/ffprobe are still required for end-to-end
 render verification. Unit tests validate command construction without
 requiring FFmpeg.
+
+The renderer now probes the produced MP4 after FFmpeg exits and rejects output
+that is not H.264 at exactly 1080x1920 or whose duration differs from the
+requested window by more than one second. FFmpeg is invoked with no-overwrite
+semantics, and non-finite clip timestamps are rejected before execution. This
+is still a local render primitive, not a complete ingest/transcribe/queue flow.
