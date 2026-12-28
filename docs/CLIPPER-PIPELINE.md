@@ -1,0 +1,79 @@
+# GhostCorp Automated Clipper
+
+## Goal
+
+Turn owner-authorized long-form media into a repeatable short-form production
+pipeline for YouTube Shorts, TikTok and Instagram Reels. The pipeline should
+produce multiple independently editable 9:16 clips, accurate captions, platform
+metadata and an owner-review queue.
+
+## Pipeline
+
+1. **Ingest** — accept an owner-uploaded file or an explicitly authorized media
+   URL. Record source owner, license/permission basis, source hash, duration,
+   language, and retention deadline. Reject unsupported or oversized media.
+2. **Transcribe** — create a timestamped transcript with speaker labels where
+   available. Keep transcript provenance linked to the source asset.
+3. **Find moments** — rank windows using hook strength, completeness, specificity,
+   contrast, speech density, and context. Never rely on virality scores alone.
+4. **Editorial checks** — detect cut-off sentences, missing context, duplicate
+   moments, sensitive/private information, copyrighted music, and claims that
+   need fact-checking. Route uncertain clips to review.
+5. **Render** — produce 1080x1920 H.264/AAC MP4, safe-zone-aware captions,
+   normalized audio, readable title cards, and a clean no-caption variant when
+   requested. Preserve source audio unless the editor explicitly selects a
+   licensed replacement.
+6. **Package** — create per-platform title, description, hashtags and thumbnail
+   suggestions. Do not invent endorsements, claims or performance guarantees.
+7. **Review** — owner can approve, reject, trim, retitle, or request a rerender.
+   Keep a provenance record for every edit.
+8. **Publish** — only after an explicit per-channel authorization and a verified
+   connected account. Default is draft/export only. Never auto-publish from an
+   ingest event.
+
+## Quality gates
+
+- Every clip has source ID/hash, source time range, transcript excerpt, model or
+  rule version, render settings, and reviewer decision.
+- Captions are aligned to speech and checked for names, numbers and punctuation.
+- No clip may silently remove context in a way that changes the speaker's claim.
+- De-duplicate overlapping candidates and avoid repeated clips from the same
+  source in one batch.
+- Keep a human review step for uncertain speech, medical/legal/financial claims,
+  private people, minors, and rights ambiguity.
+- Respect platform limits and content rights. Do not scrape private accounts or
+  bypass platform access controls.
+
+## Architecture and cost controls
+
+- Keep the planner provider-neutral. Transcription and render adapters are
+  optional and disabled until configured.
+- Prefer local FFmpeg for deterministic rendering where available; use remote
+  AI services only behind explicit provider configuration and spend limits.
+- Queue work with stable idempotency keys, leases, bounded retries and dead
+  letters. Record each transition in the existing audit system.
+- Apply per-source duration, file-size, clip-count, worker-time and storage caps.
+- Retain original media only for the configured period; support owner deletion.
+- No API keys, OAuth tokens, media URLs containing credentials, or raw private
+  transcripts in logs.
+
+## Initial implementation
+
+`app/clipper.py` provides deterministic transcript-window ranking and a
+platform render-plan builder. It does not ingest, transcribe, render, publish,
+or create background workers. Integration into FastAPI, persistent clip job
+storage, FFmpeg execution, provider adapters, UI and end-to-end tests remain
+separate implementation gates.
+
+## Acceptance criteria for the complete flow
+
+- Upload/import works with authorization, size limits and provenance.
+- A transcript is generated and stored with source linkage.
+- Candidate ranking is deterministic and tested against fixtures.
+- Render worker produces valid files and verifies codec, dimensions, duration,
+  caption timing and audio levels.
+- Retry behavior is idempotent; failures are visible and recoverable.
+- Owner review is required before publication.
+- Publishing is channel-scoped, opt-in, auditable and tested in sandbox mode.
+- CI covers malicious filenames, malformed timestamps, oversized payloads,
+  duplicate jobs, worker crashes, and deletion/retention behavior.
