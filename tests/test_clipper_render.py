@@ -72,3 +72,16 @@ def test_verify_rendered_media_rejects_bad_output(monkeypatch, streams, duration
     })
     with pytest.raises(RenderError):
         verify_rendered_media("render.mp4", 30)
+
+
+def test_rejects_symlink_output_destination(tmp_path):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"fixture")
+    outside = tmp_path / "outside.mp4"
+    destination = tmp_path / "linked.mp4"
+    try:
+        destination.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks are unavailable on this platform")
+    with pytest.raises(RenderError):
+        build_ffmpeg_command(source, destination, candidate())
