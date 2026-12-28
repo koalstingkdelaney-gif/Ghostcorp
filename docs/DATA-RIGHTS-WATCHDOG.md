@@ -336,3 +336,75 @@ Acceptance tests must verify:
 - A completed private filing cannot be selected as an input to public template generation.
 - Deleting a private filing does not delete or alter an independently sourced public template.
 - Public corrections and withdrawals do not modify private filing originals.
+
+
+## 12. Global disclosure and all-domain observatory
+
+GhostCorp Watchdog is intended to grow beyond commercial data markets into a broad, cross-disciplinary public-interest observatory. Its subject catalogue may cover any field that materially affects human life, public safety, rights, scientific progress, the environment, economies, institutions, or the exercise of public and private power. The catalogue is open-ended: new domains may be added through documented scope review rather than being excluded because they are unfamiliar or emerging.
+
+### 12.1 Domain catalogue
+
+Initial domains include, but are not limited to:
+
+- **Warfare and defense:** military policy, budgets, procurement, research programs, arms transfers, autonomous systems, military AI, conflict impacts, international humanitarian law, and documented treaty compliance.
+- **Chemical and biological research:** chemical safety, toxicology, biological research, pathogens, laboratory oversight, biosafety, biosecurity, public-health preparedness, historical programs, and treaty or regulatory compliance.
+- **Surveillance and tracking:** facial and voice recognition, location-data markets, mobile and carrier metadata, biometrics, public camera systems, automated monitoring, data brokers, and the legal and social impacts of mass-surveillance programs.
+- **Science and emerging technology:** space, nuclear science, energy, AI, robotics, genetics, neuroscience, nanotechnology, computing, materials science, and other emerging disciplines.
+- **Government and intelligence oversight:** classified-program oversight, public budgets, intelligence and security institutions, procurement, regulatory decisions, public-records restrictions, audits, and documented accountability findings.
+- **Corporate and financial systems:** ownership, supply chains, data markets, lobbying, contracts, capital flows, labor practices, environmental disclosures, and institutional influence.
+- **Health and human welfare:** medicine, pharmaceuticals, public-health policy, food systems, occupational safety, pollution, and population-level outcomes.
+- **Environment and infrastructure:** climate, water, energy, transport, communications, resource extraction, disaster response, resilience, and public infrastructure governance.
+- **Human rights and social conditions:** civil liberties, discrimination, forced labor, displacement, censorship, detention, privacy, and documented abuses.
+- **Additional and emerging domains:** any other field approved through the same evidence, legal, privacy, and safety review.
+
+### 12.2 Disclosure and evidence model
+
+For each subject, the observatory should distinguish:
+
+- Publicly disclosed and independently verified information.
+- Officially classified or legally restricted information described through lawful public oversight records.
+- Non-public information lawfully released through public-records processes, court proceedings, regulators, audits, or protected reporting channels.
+- Reputable secondary reporting and research that still requires attribution and corroboration.
+- Unverified claims, unknowns, and unresolved questions.
+
+The system must not treat secrecy, classification, redaction, or lack of disclosure as proof of illegality. It should document the stated legal basis for withholding where available, the oversight process, evidence of compliance or non-compliance, and competing explanations. It must distinguish an absence of evidence from evidence of absence.
+
+### 12.3 High-risk domain safeguards
+
+Research may document the existence, history, policy, funding, governance, safety, effects, and oversight of dangerous technologies. The platform must not turn this research into operational instructions that enable harm.
+
+In particular:
+
+- **Warfare:** analyze public policy, procurement, history, humanitarian impact, arms control, and oversight. Do not provide attack planning, targeting, weapon construction, or tactical instructions.
+- **Chemical and biological subjects:** analyze safety standards, public-health risks, historical incidents, governance, prevention, and treaty compliance. Do not provide agent synthesis, pathogen engineering, dispersal, weaponization, or optimization instructions.
+- **Surveillance and tracking:** assess systems, vendors, laws, contracts, aggregate impacts, accuracy, retention, and oversight. Do not identify, locate, follow, or build dossiers on private people; do not enable covert monitoring or unauthorized camera, device, or network access.
+- **Cyber and infrastructure:** study public vulnerabilities, defensive controls, incident reporting, resilience, and authorized assessments. Do not exploit systems, bypass access controls, disrupt services, or provide instructions to compromise critical infrastructure.
+- **Human-subject and sensitive research:** apply consent, privacy, data minimization, ethics review, and restrictions on sensitive inference. Do not infer or expose private traits or identities from indirect data.
+
+### 12.4 Research workflow for every domain
+
+Each domain must have:
+1. A defined public-interest question and scope.
+2. A jurisdiction and applicable legal or treaty framework.
+3. A source registry with provenance, access basis, licence, collection method, and freshness.
+4. A risk classification covering privacy, safety, dual-use potential, and potential harm.
+5. A methodology that separates facts, attributed claims, analysis, and uncertainty.
+6. Independent corroboration and counter-evidence review for material claims.
+7. Human review appropriate to the risk before publication or referral.
+8. A corrections, right-of-reply, and source-protection process.
+9. A retention and access policy proportionate to the sensitivity of the material.
+10. A clear status showing whether the work is proposed, in progress, verified, published, or blocked.
+
+### 12.5 Open-ended capability registry
+
+Maintain a versioned domain and capability registry rather than a fixed list presented as exhaustive. Each entry should include its purpose, subdomains, permitted sources, prohibited activities, jurisdictional considerations, risk tier, required expertise, validation criteria, owner, and implementation status. New domains may be proposed at any time, but ingestion and publication remain subject to the safeguards above.
+
+### 12.6 Acceptance tests
+
+- The catalogue supports new domains without weakening common governance controls.
+- Each high-risk domain has documented dual-use and privacy safeguards before ingestion workflows are enabled.
+- Public reports distinguish verified disclosures, attributed reporting, allegations, and unknowns.
+- No workflow supports private-person tracking, covert surveillance, weaponization, pathogen engineering, or unauthorized system access.
+- Classified or restricted material is not solicited or accepted through ordinary upload channels.
+- Every published claim has traceable sources, a review record, and a correction path.
+- Domain coverage is not represented as complete merely because a catalogue entry exists.
