@@ -28,4 +28,4 @@ def test_api_base_rejects_unsafe_origins(value):
 def test_systemd_environment_quoting_escapes_quotes_and_backslashes():
     assert systemd_quote('token"with\\slash') == '"token\\\"with\\\\slash"'
     with pytest.raises(ValueError):
-        systemd_quote("two\\nlines")
+        systemd_quote("two\nlines")
