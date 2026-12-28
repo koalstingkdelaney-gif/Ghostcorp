@@ -18,6 +18,10 @@ function resolveWorkspacePath(root, relative, label) {
   if (!inside(rootReal, resolved) || resolved === rootReal) {
     throw new Error(`${label} path must stay inside the repository`);
   }
+  let ancestor = resolved;
+  while (!fs.existsSync(ancestor) && ancestor !== rootReal) ancestor = path.dirname(ancestor);
+  const realAncestor = fs.realpathSync(ancestor);
+  if (!inside(rootReal, realAncestor)) throw new Error(`${label} path resolves outside the repository`);
   if (fs.existsSync(resolved)) {
     const real = fs.realpathSync(resolved);
     if (!inside(rootReal, real)) throw new Error(`${label} path resolves outside the repository`);
