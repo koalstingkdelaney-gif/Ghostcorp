@@ -5,6 +5,7 @@ No network URLs, shell interpolation, or automatic publishing are supported.
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -57,7 +58,8 @@ def probe_media(source: str | Path, *, timeout: int = 20) -> dict:
         streams = metadata.get("streams", [])
     except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
         raise RenderError("ffprobe returned incomplete media metadata") from exc
-    if duration <= 0 or size <= 0 or not any(s.get("codec_type") == "video" for s in streams):
+    if (not math.isfinite(duration) or duration <= 0 or size <= 0
+            or not any(s.get("codec_type") == "video" for s in streams)):
         raise RenderError("source must contain a non-empty video stream")
     return {"duration_seconds": duration, "size_bytes": size, "streams": streams}
 
@@ -74,7 +76,8 @@ def build_ffmpeg_command(
     dst = Path(output).expanduser()
     if not src.is_file() or src.is_symlink():
         raise RenderError("source must be an existing regular local file")
-    if candidate.start < 0 or candidate.end <= candidate.start:
+    if (not math.isfinite(candidate.start) or not math.isfinite(candidate.end)
+            or candidate.start < 0 or candidate.end <= candidate.start):
         raise RenderError("clip time range is invalid")
     if candidate.end - candidate.start > 180:
         raise RenderError("clip exceeds the 180-second render limit")
@@ -83,8 +86,8 @@ def build_ffmpeg_command(
     if dst.exists():
         raise RenderError("output already exists")
     return [
-        ffmpeg, "-nostdin", "-hide_banner", "-v", "error", "-y",
-        "-ss", f"{candidate.start:.3f}", "-i", str(src.resolve()),
+        ffmpeg, "-nostdin", "-hide_banner", "-v", "error", "-n",
+        "-i", str(src.resolve()), "-ss", f"{candidate.start:.3f}",
         "-t", f"{candidate.end - candidate.start:.3f}",
         "-map", "0:v:0", "-map", "0:a?",
         "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
@@ -92,6 +95,20 @@ def build_ffmpeg_command(
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
         "-movflags", "+faststart", str(dst),
     ]
+
+
+def verify_rendered_media(output: str | Path, expected_duration: float) -> dict:
+    """Reject a successful FFmpeg exit if the resulting MP4 is not fit for use."""
+    metadata = probe_media(output)
+    video = next((s for s in metadata["streams"] if s.get("codec_type") == "video"), None)
+    if not video or video.get("codec_name") != "h264":
+        raise RenderError("rendered file does not contain H.264 video")
+    if video.get("width") != 1080 or video.get("height") != 1920:
+        raise RenderError("rendered file is not 1080x1920")
+    duration = metadata["duration_seconds"]
+    if not math.isfinite(expected_duration) or abs(duration - expected_duration) > 1.0:
+        raise RenderError("rendered duration does not match the requested clip")
+    return metadata
 
 
 def render_clip(
@@ -119,9 +136,18 @@ def render_clip(
     if result.returncode != 0 or not target.is_file() or target.stat().st_size == 0:
         target.unlink(missing_ok=True)
         raise RenderError("FFmpeg render failed")
+    try:
+        rendered = verify_rendered_media(target, candidate.end - candidate.start)
+    except RenderError:
+        target.unlink(missing_ok=True)
+        raise
     return {
         "output_path": str(target),
         "size_bytes": target.stat().st_size,
+        "duration_seconds": rendered["duration_seconds"],
+        "width": 1080,
+        "height": 1920,
+        "video_codec": "h264",
         "source_start": candidate.start,
         "source_end": candidate.end,
         "requires_human_review": True,
