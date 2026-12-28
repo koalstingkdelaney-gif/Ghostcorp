@@ -195,3 +195,104 @@ All records require source provenance, jurisdiction, time period, review state, 
 ## 12. Definition of operational
 
 A catalogue entry or design document is not an operational feature. A feature is operational only after implementation in the canonical repository, passing tests, verified access controls and audit behavior, and independent confirmation of any required deployment. Until then, status must remain proposed, in progress, blocked, or unverified.
+
+
+## 13. Religion, spirituality, ritual, belief, and embodied experience
+
+### 13.1 Research scope and scientific terminology
+
+Create a dedicated interdisciplinary workstream provisionally titled **Religion, Spirituality, Ritual, and Human Physiology**. Relevant fields include:
+
+- Psychophysiology and health psychology.
+- Psychoneuroimmunology and psychoneuroendocrinology.
+- Neuroscience of religion, sometimes called neurotheology.
+- Placebo and nocebo research, expectancy, suggestion, and conditioning.
+- Psychosomatic medicine and behavioral medicine.
+- Medical anthropology, cultural psychiatry, and the anthropology of healing.
+- Sociology and psychology of religion.
+- Consciousness studies, sleep research, and the science of altered states.
+- Ethnobotany and history of medicine, subject to strict safety and legal review.
+
+The research must distinguish organized religion, personal spirituality, nonreligious meaning systems, ritual practice, folk healing, occult or esoteric traditions, and claims of magic. These categories overlap but are not interchangeable. Do not assume that every practitioner understands them in the same way.
+
+### 13.2 Core research questions
+
+Investigate how belief, expectation, ritual, community, and spiritual experience may relate to measurable physical responses, including:
+
+- Autonomic nervous system activity, heart rate, heart-rate variability, breathing, and blood pressure.
+- Stress response, including cortisol and other endocrine measures.
+- Immune and inflammatory markers, including C-reactive protein and relevant cytokines.
+- Pain perception, symptom expectation, placebo and nocebo responses.
+- Sleep, attention, emotion regulation, memory, and behavior.
+- Brain activity and connectivity during prayer, meditation, chanting, music, ritual, and reported mystical experiences.
+- Social connection, isolation, belonging, caregiving, and their potential effects on health.
+- Health behaviors, treatment decisions, adherence, fasting, dietary rules, substance use, and willingness to seek medical care.
+- Harmful experiences such as religious trauma, coercive control, spiritual abuse, guilt, fear, ostracism, and religious or spiritual struggle.
+
+Track both potentially beneficial and harmful associations. Do not assume a practice is beneficial because it is religious, or harmful because it is unfamiliar.
+
+### 13.3 Ritual and practice catalogue
+
+Document practices across traditions and nonreligious settings, including prayer, meditation, contemplation, chanting, singing, rhythmic movement, dance, pilgrimage, communal worship, confession, fasting, feasting, sensory practices, breath practices, healing ceremonies, and rites of passage.
+
+For each practice, record its cultural context, participant-defined meaning, consent requirements, duration and intensity as reported in published research, measured outcomes, comparison conditions, adverse events, and evidence quality. Avoid extracting sacred or restricted knowledge without permission from the relevant community.
+
+### 13.4 Claims about magic, supernatural healing, and extraordinary effects
+
+Treat claims of magic, energy healing, distant prayer effects, curses, possession, prophecy, miracles, or other supernatural mechanisms as claims to investigate, not as established explanations and not as claims to dismiss without examination.
+
+Separate:
+1. The participant's reported experience.
+2. The observable physical or behavioral outcome.
+3. The proposed mechanism.
+4. Whether the outcome can be independently measured and replicated.
+5. Whether expectancy, suggestion, social context, known physiology, selection effects, bias, or other explanations have been assessed.
+6. What remains unknown.
+
+A measurable bodily response during a ritual does not, by itself, establish a supernatural cause. Conversely, identifying a plausible psychological or physiological mechanism does not invalidate the personal meaning of an experience. The observatory must not claim that science has proved or disproved a metaphysical proposition when the available methods cannot test it.
+
+### 13.5 Research design and evidence safeguards
+
+- Prefer preregistered studies, systematic reviews, meta-analyses, adequately powered trials, longitudinal cohorts, and independently replicated findings.
+- Distinguish observational association from causal evidence.
+- Record operational definitions: religiosity, spirituality, belief, practice, attendance, coping, and spiritual struggle must not be collapsed into one variable.
+- Record confounders such as age, socioeconomic conditions, baseline health, social support, health behaviors, access to care, and selection effects.
+- Separate subjective reports from physiological measurements and clinical outcomes.
+- Record null results, contradictory findings, adverse effects, and publication-bias risks.
+- Do not present a biomarker association as proof that a religion, doctrine, ritual, or supernatural explanation is true.
+- Do not present neuroimaging correlations as a complete explanation of subjective experience.
+- Do not use this research to diagnose individuals, infer their beliefs, or make treatment decisions.
+
+### 13.6 Human safety and ethics
+
+- Participation in interviews, observation, or experiments must be voluntary and based on informed consent.
+- Do not encourage stopping medication, delaying emergency care, fasting to dangerous levels, sleep deprivation, breath-holding challenges, toxic ingestion, or other hazardous rituals.
+- Do not reproduce harmful rites or attempt to induce extreme altered states for platform content.
+- Provide clear adverse-event reporting and independent ethics review for human-subject research.
+- Protect minors and people with impaired capacity through appropriate additional safeguards.
+- Respect freedom of religion, freedom from religion, cultural rights, and the right to decline participation.
+- Never use the research to manipulate, shame, recruit, deconvert, or target people.
+
+### 13.7 Initial evidence leads for literature review
+
+These are starting points, not settled conclusions:
+
+- A 2018 meta-analysis reported a statistically significant but small overall association between religiosity/spirituality and physiological health markers, with findings involving blood pressure, C-reactive protein, and cardiovascular measures. Review its methods and heterogeneity before drawing conclusions: https://pubmed.ncbi.nlm.nih.gov/29978269/
+- A 2025 systematic review examined religiosity/spirituality and cardiovascular reactivity to acute stress. It reported mostly attenuated responses in included studies, while religious/spiritual struggle was associated with exaggerated responses in some studies; it also noted limitations in separating religiosity from spirituality: https://pubmed.ncbi.nlm.nih.gov/40381733/
+- A 2024 study using MIDUS cohort data examined multiple dimensions of religiosity/spirituality and inflammatory markers IL-6 and CRP. Its cross-sectional design limits causal interpretation: https://pubmed.ncbi.nlm.nih.gov/38913861/
+- A review of pathways from religion to health discusses social support, health behaviors, coping, and physiological pathways: https://pmc.ncbi.nlm.nih.gov/articles/PMC5397113/
+- A 2025 review of the neuroscience of religion discusses the field's scope and limitations: https://pmc.ncbi.nlm.nih.gov/articles/PMC12401687/
+
+The literature review must independently retrieve and assess each paper, check publication status and corrections, and add newer or contradictory evidence. These references do not establish that supernatural mechanisms have been demonstrated.
+
+### 13.8 Acceptance tests
+
+- The system distinguishes religious affiliation, personal spirituality, ritual participation, belief, and spiritual struggle as separate constructs.
+- Every scientific claim links to its study design, population, date, outcome, limitations, and evidence grade.
+- Correlation is never displayed as causation.
+- Participant reports are not silently converted into verified physical findings.
+- Metaphysical claims are not represented as established scientific facts.
+- Null findings, adverse effects, and contradictory evidence are visible.
+- No individual belief profiles or vulnerability scores are created.
+- No health advice or treatment substitution is generated from religious or spiritual research.
+- Community consultation and consent rules are documented for culturally sensitive material.
