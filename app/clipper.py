@@ -6,7 +6,9 @@ an explicitly configured media worker.
 """
 from __future__ import annotations
 
+import math
 import re
+import textwrap
 from dataclasses import dataclass
 from typing import Iterable
 
@@ -26,8 +28,9 @@ class Segment:
     speaker: str = ""
 
     def validate(self) -> None:
-        if self.start < 0 or self.end <= self.start:
-            raise ValueError("segment timestamps must be positive and increasing")
+        if (not math.isfinite(self.start) or not math.isfinite(self.end)
+                or self.start < 0 or self.end <= self.start):
+            raise ValueError("segment timestamps must be finite, positive and increasing")
         if self.end - self.start > 120:
             raise ValueError("a transcript segment cannot exceed 120 seconds")
         if len(self.text) > 4000:
@@ -144,3 +147,41 @@ def render_plan(candidate: Candidate, *, title: str, platforms: Iterable[str]) -
         "requires_human_review": True,
         "auto_publish": False,
     }
+
+
+def _srt_timestamp(seconds: float) -> str:
+    milliseconds = round(seconds * 1000)
+    hours, remainder = divmod(milliseconds, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    whole_seconds, millis = divmod(remainder, 1000)
+    return f"{hours:02d}:{minutes:02d}:{whole_seconds:02d},{millis:03d}"
+
+
+def segments_to_srt(segments: Iterable[Segment], *, line_width: int = 42) -> str:
+    """Convert timestamped transcript segments into deterministic SubRip text.
+
+    This formats an existing transcript only; it does not perform speech
+    recognition or claim that transcript wording has been verified.
+    """
+    if not 20 <= line_width <= 80:
+        raise ValueError("line_width must be between 20 and 80")
+    items = list(segments)
+    for item in items:
+        item.validate()
+        if not item.text.strip():
+            raise ValueError("caption segments must contain text")
+    if any(items[i].start < items[i - 1].start for i in range(1, len(items))):
+        raise ValueError("caption segments must be chronologically ordered")
+
+    cues = []
+    for index, item in enumerate(items, start=1):
+        text = " ".join(item.text.split())
+        if item.speaker.strip():
+            text = f"{item.speaker.strip()}: {text}"
+        lines = textwrap.wrap(text, width=line_width, break_long_words=True,
+                              break_on_hyphens=False, replace_whitespace=True)
+        cues.append(
+            f"{index}\n{_srt_timestamp(item.start)} --> {_srt_timestamp(item.end)}"
+            f"\n" + "\n".join(lines)
+        )
+    return "\n\n".join(cues) + ("\n" if cues else "")
