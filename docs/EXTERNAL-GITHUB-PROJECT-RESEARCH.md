@@ -35,6 +35,12 @@ A source-sample review is not a full code audit, security certification, product
 | [Frappe Learning](https://github.com/frappe/lms) | Course structure, batches, assessments and certificates | Design GhostCorp Academy and agent training |
 | [Public API Lists](https://github.com/public-api-lists/public-api-lists) | Curated public API discovery | Seed documented-provider discovery, then verify each provider |
 | [Awesome Public Datasets](https://github.com/awesomedata/awesome-public-datasets) | Topic-based dataset discovery index | Use as a lead source only; verify publisher and dataset-specific terms |
+| [Meteostat](https://github.com/meteostat/meteostat) | Weather observations normalized into time series; package, API, CLI and web app | Evaluate public weather/climate data after dataset terms review |
+| [earthaccess](https://github.com/earthaccess-dev/earthaccess) | NASA Earthdata search, authentication, results and data access client | Use documented NASA access with authorized credentials only |
+| [Flower](https://github.com/flwrlabs/flower) | Framework-agnostic federated AI with Python, Kotlin and Swift areas | Research opt-in federated learning and contributor-node architecture |
+| [Rethink](https://github.com/celzero/rethink-app) | Android DNS privacy, firewall and user-visible connection controls | Reference user-controlled privacy features, not covert monitoring |
+| [bbs-go](https://github.com/mlogclub/bbs-go) | Forum, Q&A, moderation, permission and service layers | Evaluate GhostCorp Community features under GPL-3.0 obligations |
+| [MuJoCo](https://github.com/google-deepmind/mujoco) | Physics simulation with C/Python interfaces and modular engine/rendering | Evaluate safe VR/robotics simulation only, disconnected from physical actuation |
 
 ## Adoption rules
 
@@ -50,7 +56,7 @@ A source-sample review is not a full code audit, security certification, product
 ## Build sequence
 
 ### Stage 1: Research registry
-This milestone. Establish machine-readable external-project records, idea-domain mapping, inspection depth, licensing status and adoption decisions.
+This milestone. Establish machine-readable external-project records, idea-domain mapping, inspection depth, licensing status and adoption decisions. The registry now contains 17 external projects across 23 capability domains.
 
 ### Stage 2: Repeatable discovery and review
 Add query families and paginated discovery runs. Deduplicate by canonical repository ID/URL. Record when each source was last seen and reviewed. Add per-category coverage counts and stale-source queues.
