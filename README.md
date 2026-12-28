@@ -15,6 +15,7 @@ provider, autonomous operations or revenue. The website and VR application live
 in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdelaney-gif/ghostcorpnet-site).
 
 - [What is implemented and what is not](docs/ai-intelligence/STATUS.md)
+- [Automated short-form clipper pipeline](docs/CLIPPER-PIPELINE.md)
 - [Contributing and local development](CONTRIBUTING.md)
 - [Security and responsible disclosure](SECURITY.md)
 - [Open-source tools and a realistic revenue path](docs/OPEN-SOURCE-AND-REVENUE.md)
