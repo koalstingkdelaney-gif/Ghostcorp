@@ -6,6 +6,7 @@ on:
       - "app/**"
       - "scripts/**"
       - "tests/**"
+      - "marketplace/**"
       - "requirements.txt"
       - "requirements-dev.txt"
       - "requirements-meshtastic.txt"
@@ -17,6 +18,7 @@ on:
       - "app/**"
       - "scripts/**"
       - "tests/**"
+      - "marketplace/**"
       - "requirements.txt"
       - "requirements-dev.txt"
       - "requirements-meshtastic.txt"
@@ -47,6 +49,8 @@ jobs:
         run: python -m ruff check --select F821,F822,F823 app tests scripts
       - name: Run tests
         run: python -m pytest -q
+      - name: Test GhostCorp Marketplace action
+        run: node --test marketplace/release-readiness-action/test/*.test.js
       - name: Build backend container
         run: docker build --tag ghostcorp-backend:test .
       - name: Smoke-test container with persistent data mount

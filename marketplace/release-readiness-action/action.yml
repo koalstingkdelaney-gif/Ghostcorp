@@ -1,0 +1,33 @@
+name: GhostCorp Release Readiness
+description: Checks release metadata, CI workflow presence, and dependency lockfile evidence
+author: GhostCorp
+inputs:
+  changelog:
+    description: Path to the changelog relative to the repository root
+    required: false
+    default: CHANGELOG.md
+  workflow-dir:
+    description: Path to GitHub Actions workflows relative to the repository root
+    required: false
+    default: .github/workflows
+  fail-on-warnings:
+    description: Fail the action when any warning is reported
+    required: false
+    default: "false"
+  report-path:
+    description: Relative path for the JSON report artifact
+    required: false
+    default: ghostcorp-release-readiness.json
+outputs:
+  passed:
+    description: Whether all required checks passed
+  warning-count:
+    description: Number of non-blocking warnings
+  report-path:
+    description: Path to the generated JSON report
+runs:
+  using: node20
+  main: index.js
+branding:
+  icon: check-circle
+  color: purple
