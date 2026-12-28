@@ -61,7 +61,27 @@
         "Selected source sample only",
         "MIT notice and attribution required if covered code is copied",
         "Sandbox/network policy needs independent review"
-      ]
+      ],
+      "github_metadata": {
+        "repository_id": 1147094660,
+        "description": "Your lightweight open-source personal agent.",
+        "stars": 51048,
+        "forks": 8861,
+        "primary_language": "Python",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-28T08:06:33Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "agent-framework",
+          "ai-agent",
+          "multi-agent",
+          "local-llm",
+          "mcp",
+          "self-hosted",
+          "workflow-automation"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     },
     {
       "id": "ext-n8n",
@@ -96,7 +116,26 @@
         "Not a permissive open-source license",
         "Enterprise-only files must not be copied",
         "Self-hosting transfers maintenance and security responsibilities"
-      ]
+      ],
+      "github_metadata": {
+        "repository_id": 193215554,
+        "description": "Fair-code workflow automation platform with native AI capabilities.",
+        "stars": 215793,
+        "forks": 62018,
+        "primary_language": "TypeScript",
+        "api_license_spdx": "NOASSERTION",
+        "pushed_at": "2026-12-28T08:10:35Z",
+        "default_branch": "master",
+        "selected_topics": [
+          "ai",
+          "automation",
+          "integration-framework",
+          "mcp",
+          "self-hosted",
+          "workflow-automation"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     },
     {
       "id": "ext-threejs",
@@ -128,7 +167,26 @@
         "MIT notice required for copied code",
         "Models, textures and external assets have separate licenses",
         "Quest performance needs device testing"
-      ]
+      ],
+      "github_metadata": {
+        "repository_id": 576201,
+        "description": "JavaScript 3D Library.",
+        "stars": 123122,
+        "forks": 37572,
+        "primary_language": "JavaScript",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-28T07:18:59Z",
+        "default_branch": "dev",
+        "selected_topics": [
+          "3d",
+          "augmented-reality",
+          "virtual-reality",
+          "webgl",
+          "webgpu",
+          "webxr"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     },
     {
       "id": "ext-aframe",
@@ -162,7 +220,25 @@
         "MIT notice required for copied code",
         "Quest controller/browser support must be tested",
         "Assets and models have separate licensing"
-      ]
+      ],
+      "github_metadata": {
+        "repository_id": 42488903,
+        "description": "Web framework for building virtual reality experiences.",
+        "stars": 17757,
+        "forks": 4418,
+        "primary_language": "JavaScript",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-07-13T15:27:11Z",
+        "default_branch": "master",
+        "selected_topics": [
+          "3d",
+          "ecs",
+          "metaverse",
+          "virtual-reality",
+          "webxr"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     },
     {
       "id": "ext-cesium",
@@ -195,7 +271,24 @@
         "Hosted content terms differ from engine license",
         "Tiles, imagery and data layers have their own terms",
         "Avoid sensitive location tracking and private-person profiling"
-      ]
+      ],
+      "github_metadata": {
+        "repository_id": 3606738,
+        "description": "An open-source JavaScript library for world-class 3D globes and maps.",
+        "stars": 16145,
+        "forks": 3945,
+        "primary_language": "JavaScript",
+        "api_license_spdx": "Apache-2.0",
+        "pushed_at": "2026-12-25T05:54:19Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "3d-globe",
+          "3d-tiles",
+          "geospatial",
+          "gis"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     },
     {
       "id": "ext-lightrag",
@@ -229,7 +322,25 @@
         "MIT notice required for copied code",
         "RAG quality and citation correctness need independent evaluation",
         "Human-subject data requires privacy and consent review"
-      ]
+      ],
+      "github_metadata": {
+        "repository_id": 866513204,
+        "description": "[EMNLP2025] LightRAG: Simple and Fast Retrieval-Augmented Generation",
+        "stars": 41346,
+        "forks": 6007,
+        "primary_language": "Python",
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-25T09:16:20Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "genai",
+          "graphrag",
+          "knowledge-graph",
+          "rag",
+          "retrieval-augmented-generation"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     },
     {
       "id": "ext-cognee",
@@ -264,7 +375,26 @@
         "Apache NOTICE and license obligations apply to copied code",
         "Database and connector dependencies need review",
         "No private or sensitive source material without authority"
-      ]
+      ],
+      "github_metadata": {
+        "repository_id": 679343504,
+        "description": "Cognee: AI Memory for Agents",
+        "stars": 34238,
+        "forks": 3659,
+        "primary_language": "Python",
+        "api_license_spdx": "Apache-2.0",
+        "pushed_at": "2026-12-27T18:07:20Z",
+        "default_branch": "main",
+        "selected_topics": [
+          "agent-memory",
+          "ai-agents",
+          "cognitive-architecture",
+          "graph-rag",
+          "knowledge-graph",
+          "vector-database"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     },
     {
       "id": "ext-erpnext",
@@ -303,7 +433,26 @@
         "Copyleft obligations may affect derivative distribution",
         "Large framework and operational footprint",
         "Avoid duplicating existing commerce/accounting foundations without gap analysis"
-      ]
+      ],
+      "github_metadata": {
+        "repository_id": 1864233,
+        "description": "Free and Open Source Enterprise Resource Planning (ERP)",
+        "stars": 42560,
+        "forks": 13935,
+        "primary_language": "Python",
+        "api_license_spdx": "GPL-3.0",
+        "pushed_at": "2026-12-28T07:14:20Z",
+        "default_branch": "develop",
+        "selected_topics": [
+          "accounting",
+          "asset-management",
+          "crm",
+          "erp",
+          "manufacturing",
+          "project-management"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     },
     {
       "id": "ext-frappe-lms",
@@ -339,7 +488,24 @@
         "AGPL obligations need legal review",
         "Live class integrations and hosting require external services",
         "Course content licenses are separate"
-      ]
+      ],
+      "github_metadata": {
+        "repository_id": 338984146,
+        "description": "Easy to Use, 100% Open Source Learning Management System",
+        "stars": 3582,
+        "forks": 1663,
+        "primary_language": "Python",
+        "api_license_spdx": "AGPL-3.0",
+        "pushed_at": "2026-12-28T05:23:13Z",
+        "default_branch": "develop",
+        "selected_topics": [
+          "education",
+          "learning-management-system",
+          "online-learning",
+          "courses-management-system"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     },
     {
       "id": "ext-public-api-lists",
@@ -367,7 +533,24 @@
       "risks": [
         "Catalogue is not proof of provider permission",
         "Each API has independent terms and availability"
-      ]
+      ],
+      "github_metadata": {
+        "repository_id": 231972503,
+        "description": "A curated list of free public APIs — searchable, community-maintained, with a free JSON API.",
+        "stars": 16690,
+        "forks": 2253,
+        "primary_language": null,
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-09-14T07:19:57Z",
+        "default_branch": "master",
+        "selected_topics": [
+          "api",
+          "open-data",
+          "public-api",
+          "rest-api"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     },
     {
       "id": "ext-public-datasets",
@@ -395,7 +578,23 @@
         "Repository license does not license datasets listed inside it",
         "Entries may be stale",
         "Human-subject and location datasets require heightened review"
-      ]
+      ],
+      "github_metadata": {
+        "repository_id": 26898879,
+        "description": "A topic-centric list of HQ open datasets.",
+        "stars": 81236,
+        "forks": 12035,
+        "primary_language": null,
+        "api_license_spdx": "MIT",
+        "pushed_at": "2026-12-27T16:20:01Z",
+        "default_branch": "master",
+        "selected_topics": [
+          "datasets",
+          "opendata",
+          "awesome-public-datasets"
+        ],
+        "retrieved_at": "2026-12-28"
+      }
     }
   ],
   "conversation_capability_domains": [
@@ -751,5 +950,33 @@
     "data": "Do not ingest private, sensitive, unlawfully obtained or consent-restricted data. Check dataset terms separately from repository terms.",
     "security": "No unauthorized access, covert surveillance, personal dossiers, sensitive-trait inference, weaponization or critical-infrastructure intrusion.",
     "claims": "Discovery, review, approval, integration, testing, deployment and live verification are distinct states."
+  },
+  "discovery_provenance": {
+    "platform": "GitHub public repository search and repository REST metadata",
+    "retrieved_at": "2026-12-28",
+    "queries": [
+      "topic:agent-framework stars:>500",
+      "topic:virtual-reality stars:>500",
+      "topic:workflow-automation stars:>500",
+      "topic:open-data stars:>500",
+      "topic:privacy stars:>500",
+      "topic:cybersecurity stars:>500",
+      "topic:geospatial stars:>500",
+      "topic:knowledge-graph stars:>500",
+      "topic:learning-management-system stars:>500",
+      "topic:erp stars:>500"
+    ],
+    "metadata_fields": [
+      "repository_id",
+      "description",
+      "stars",
+      "forks",
+      "primary_language",
+      "API license SPDX identifier",
+      "pushed_at",
+      "default_branch",
+      "selected_topics"
+    ],
+    "caveat": "Star/fork counts and repository metadata are time-sensitive snapshots. Search ranking and stars are discovery signals, not quality, security, licensing or suitability evidence."
   }
 }
