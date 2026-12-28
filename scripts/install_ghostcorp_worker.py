@@ -52,7 +52,10 @@ def get_json(url: str, timeout: int = 8) -> dict:
     with urllib.request.urlopen(request, timeout=timeout) as response:
         if response.status != 200:
             raise RuntimeError(f"HTTP {response.status}")
-        result = json.loads(response.read(1_000_001))
+        raw = response.read(1_000_001)
+    if len(raw) > 1_000_000:
+        raise ValueError("health response too large")
+    result = json.loads(raw)
     if not isinstance(result, dict):
         raise ValueError("expected a JSON object")
     return result
