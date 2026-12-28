@@ -289,3 +289,50 @@ The system will not:
 ## 10. Definition of operational
 
 A feature is operational only when its code exists in the canonical repository, relevant tests pass, access controls and audit behavior are verified, and any required deployment is independently confirmed. A design document, mock, catalogue entry, or passing unit test alone is not proof of production operation.
+
+## 11. Public blank-form library and private filing separation
+
+GhostCorp may generate and publish reusable blank forms from government form documents only when the source is lawfully public or GhostCorp has explicit authority to reproduce and redistribute the form. The system must never use a private person's completed application, filing, correspondence, or case record as a source for a public template.
+
+Maintain two separately controlled storage domains:
+
+### 11.1 Private filing vault
+
+Store user-specific originals, completed forms, supporting evidence, identity documents, signatures, case numbers, correspondence, receipts, and submission status in a private, tenant-scoped vault.
+
+Required controls:
+- Private by default, encrypted in transit and at rest where supported.
+- Strict per-user and per-case authorization, with least-privilege staff and agent access.
+- No indexing into the public search catalogue, public embeddings, public caches, or public analytics.
+- No use for model training or unrelated personalization.
+- Explicit user authorization before an agent reads, edits, exports, or submits a filing.
+- Retention and deletion controls, with legal holds handled separately and transparently.
+- Access and export audit events.
+- Malware scanning and quarantine for uploaded files.
+
+### 11.2 Public blank-form library
+
+Publish only reusable templates whose publication rights and source have been verified. A public template must be generated from an official blank form or another authorized public source, not by merely redacting a private completed record.
+
+Required controls:
+- Preserve the official source URL, issuing agency, form identifier, jurisdiction, version, retrieval date, and licence or reuse basis.
+- Remove personal entries only when transforming an authorized public form that was itself distributed with example or pre-filled content; never assume redaction alone grants redistribution rights.
+- Remove hidden or residual content, including PDF metadata, annotations, form values, attachments, embedded files, OCR text layers, thumbnails, and revision remnants.
+- Validate that no personal data, signatures, case identifiers, or private correspondence remain.
+- Compare layout, instructions, field labels, checkboxes, and required disclosures against the authorized source.
+- Label recreated copies as unofficial reproductions unless official status is verified; link to the authoritative agency version.
+- Track version changes and withdraw or mark superseded forms when the issuing agency changes them.
+- Require automated privacy scanning plus human review before first publication or when a conversion is uncertain.
+
+### 11.3 Publication gate and separation tests
+
+A file cannot move from the private filing vault to the public library through a normal user or agent workflow. Public publication requires a separately sourced authorized template and a publication review record.
+
+Acceptance tests must verify:
+- Private files and metadata never appear in public search, APIs, exports, or caches.
+- Public templates contain no user-specific values or hidden PDF content.
+- Tenant A cannot access Tenant B's documents.
+- Public conversion fails closed when source rights or provenance are unclear.
+- A completed private filing cannot be selected as an input to public template generation.
+- Deleting a private filing does not delete or alter an independently sourced public template.
+- Public corrections and withdrawals do not modify private filing originals.
