@@ -82,6 +82,19 @@ Explicit owner approval is required before:
 
 Do not ask the owner to repeat decisions already recorded. Ask only when a genuine account, legal, financial, identity, security, or production authorization boundary is reached.
 
+## First product prototype status (2026-12-28)
+
+A first deterministic Action prototype now exists at `marketplace/release-readiness-action/` in this repository:
+
+- Root metadata for the isolated package is present as `action.yml`.
+- The Node.js implementation checks changelog presence/non-empty content, workflow YAML presence, and lockfile evidence for supported package manifests.
+- It emits a JSON report, GitHub Actions outputs, and a step summary.
+- It uses Node built-ins only, makes no network calls, reads no credentials, and does not mutate dependencies or publish releases.
+- Unit tests cover clean, warning, skipped-manifest, traversal, and symlink-escape cases.
+- CI has been wired to run the Node test suite when the package changes.
+
+This is a prototype inside the backend repository, not yet a standalone Marketplace repository. The CI result must be checked before calling it tested. It does not check actual workflow run conclusions, dependency vulnerabilities, changelog correctness, or reproducible builds. The next step is to validate the prototype, then extract it into a dedicated public Action repository only after the repository/license and release approach are resolved.
+
 ## Current prerequisites and honest status
 
 - Canonical backend: `koalstingkdelaney-gif/Ghostcorp`.
