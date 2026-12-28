@@ -408,3 +408,8 @@ Maintain a versioned domain and capability registry rather than a fixed list pre
 - Classified or restricted material is not solicited or accepted through ordinary upload channels.
 - Every published claim has traceable sources, a review record, and a correction path.
 - Domain coverage is not represented as complete merely because a catalogue entry exists.
+
+
+## 13. Social conditioning and public awareness
+
+GhostCorp Watchdog links to the dedicated [Social Conditioning and Public Awareness Observatory](SOCIAL-CONDITIONING-OBSERVATORY.md). The observatory examines how public narratives, markets, institutions, technologies, and social norms shape everyday choices, using evidence classification, counter-evidence, alternative explanations, transparent funding disclosures, and practical alternatives. It must not create ideological or psychological profiles, infer coordinated manipulation without evidence, or replace public inquiry with persuasion.
