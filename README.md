@@ -23,6 +23,11 @@ in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdela
 - [Public camera intelligence and ALPR catalogue](docs/PUBLIC-CAMERA-INTELLIGENCE.md)
 - [Architecture and operational limits](docs/ai-intelligence/repository-inventory.md)
 - [Repository ecosystem and integration status](docs/REPOSITORY-ECOSYSTEM.md)
+- [Global collaboration network and contributor governance](docs/GLOBAL-COLLABORATION-NETWORK.md)
+- [GitHub-native business operating model](docs/GITHUB-NATIVE-BUSINESS-OPERATING-MODEL.md)
+- [External project intake registry and creator attribution](docs/EXTERNAL-PROJECT-INTAKE-REGISTRY.md)
+- [Governed workflow, business integration, Nexus evidence graph and public class access foundation](docs/GHOSTCORP-OPERATING-FOUNDATION.md)
+- [Free-first Android cloud hosting research and evidence register](docs/ANDROID-CLOUD-HOSTING-RESEARCH.md)
 
 This repository currently has no declared license; do not assume public code is
 licensed for reuse. The owner must choose a license before it can be represented
@@ -103,7 +108,12 @@ execute inference; see its [status](docs/ai-intelligence/STATUS.md).
 
 ## Jarvis
 
+- [`docs/JARVIS-ACCOUNT-OPERATOR-AND-API-ADOPTION.md`](docs/JARVIS-ACCOUNT-OPERATOR-AND-API-ADOPTION.md): authorized account operation, provider OAuth, secure credential custody, API discovery, adapter generation, account-node registry and approval boundaries. This is a target contract, not a claim that generic account connections are live.
+- [`docs/JARVIS-SERVICE-LIBRARY-AND-CONNECTOR-EXPANSION.md`](docs/JARVIS-SERVICE-LIBRARY-AND-CONNECTOR-EXPANSION.md): persistent official-site bookmarks, Google sign-in/developer portals, connector inventory, and the workflow for expanding existing ChatGPT connectors into separately authorized GhostCorp-native integrations.
+- [`docs/JARVIS-VISIBLE-BROWSER-OPERATOR.md`](docs/JARVIS-VISIBLE-BROWSER-OPERATOR.md): owner-visible browser workspace, direct sign-in handoff, durable session lifecycle, redacted action timeline, safe agent-control modes, domain restrictions and consequential-action approval. Session and policy APIs are implemented; live browser runtime and visual stream remain planned.
+
 - [`docs/JARVIS-MASTER-SPEC.md`](docs/JARVIS-MASTER-SPEC.md): canonical master specification for Jarvis as GhostCorp's model-independent AI operating system, governed agent workforce, memory, tools, security, VR integration, business operations and phased delivery.
+- [`docs/JARVIS-UNIVERSAL-DEVICE-AND-MODEL-ADAPTERS.md`](docs/JARVIS-UNIVERSAL-DEVICE-AND-MODEL-ADAPTERS.md): universal Jarvis device and model adapters for Alexa, Siri, Android, ChatGPT, Claude, smart-home systems, desktops and supported vehicle interfaces.
 
 ## Expanded platform architecture
 
