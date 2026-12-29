@@ -1609,6 +1609,10 @@ from fastapi import Request
 
 agent_runtime = AgentRuntime(settings.db_path)
 
+# Owner-only, privacy-minimized operational metrics for the existing runtime.
+from .ops_metrics import build_ops_metrics_router
+app.include_router(build_ops_metrics_router(agent_runtime, settings.db_path, require_federation_admin))
+
 # Private, least-privilege Muse custom connector. Writes are opt-in and bounded.
 from .muse_connector import create_muse_connector_router
 app.include_router(create_muse_connector_router(
