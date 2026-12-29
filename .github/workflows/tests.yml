@@ -161,7 +161,7 @@ jobs:
           }
           Path("build").mkdir(exist_ok=True)
           Path("build/ci-evidence.json").write_text(
-              json.dumps(evidence, indent=2, sort_keys=True) + "\\n",
+              json.dumps(evidence, indent=2, sort_keys=True) + "\n",
               encoding="utf-8",
           )
           PY
