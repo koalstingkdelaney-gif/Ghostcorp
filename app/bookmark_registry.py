@@ -5,6 +5,7 @@ provider connection and never store credentials or session material.
 """
 from __future__ import annotations
 
+import ipaddress
 import re
 import threading
 from urllib.parse import urlsplit, urlunsplit
@@ -35,7 +36,15 @@ def _canonical_public_https(value: str, field: str) -> str:
     if parsed.username or parsed.password or port not in (None, 443):
         raise BookmarkError(f"{field} must not contain credentials or a custom port")
     host = parsed.hostname.rstrip(".").lower()
-    if host == "localhost" or host.endswith(".localhost") or "." not in host:
+    if (host == "localhost" or host.endswith((".localhost", ".local", ".lan",
+                                               ".internal", ".home.arpa"))
+            or "." not in host):
+        raise BookmarkError(f"{field} must identify a public host")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
         raise BookmarkError(f"{field} must identify a public host")
     return urlunsplit(("https", host, parsed.path or "/", parsed.query, ""))
 
