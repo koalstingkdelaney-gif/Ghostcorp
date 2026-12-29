@@ -74,6 +74,63 @@ def normalize_bookmark(item: dict) -> dict:
     }
 
 
+DEFAULT_BOOKMARKS = (
+    ("google-account", "Google Account", "Google", "sign_in", "https://myaccount.google.com/",
+     "Account security and sign-in settings", ["google", "identity"]),
+    ("google-signin", "Google Sign-In", "Google", "sign_in", "https://accounts.google.com/",
+     "Official Google authentication entry point", ["google", "identity"]),
+    ("google-cloud-console", "Google Cloud Console", "Google", "dashboard", "https://console.cloud.google.com/",
+     "Cloud projects, APIs and resource administration", ["google", "cloud"]),
+    ("google-cloud-free", "Google Cloud Free Program", "Google", "quota_pricing", "https://cloud.google.com/free",
+     "Published free-tier terms and quotas", ["google", "cloud", "pricing"]),
+    ("google-developers", "Google for Developers", "Google", "developer_portal", "https://developers.google.com/",
+     "Official developer documentation index", ["google", "developers"]),
+    ("google-ai-studio", "Google AI Studio", "Google", "dashboard", "https://aistudio.google.com/",
+     "Gemini model experimentation and API setup", ["google", "ai"]),
+    ("google-ai-docs", "Google AI for Developers", "Google", "api_docs", "https://ai.google.dev/",
+     "Gemini API documentation", ["google", "ai", "api"]),
+    ("google-calendar-api", "Google Calendar API", "Google", "api_docs", "https://developers.google.com/calendar/api",
+     "Calendar API documentation and integration reference", ["google", "calendar", "api"]),
+    ("github", "GitHub", "GitHub", "sign_in", "https://github.com/",
+     "Source control and repository account", ["github", "engineering"]),
+    ("github-marketplace", "GitHub Marketplace", "GitHub", "marketplace", "https://github.com/marketplace",
+     "Discover GitHub Apps and developer integrations", ["github", "apps"]),
+    ("github-developer-settings", "GitHub Developer Settings", "GitHub", "dashboard", "https://github.com/settings/developers",
+     "Manage OAuth apps and developer settings", ["github", "oauth"]),
+    ("cloudflare-dashboard", "Cloudflare Dashboard", "Cloudflare", "dashboard", "https://dash.cloudflare.com/",
+     "Cloudflare account and service administration", ["cloudflare", "infrastructure"]),
+    ("cloudflare-docs", "Cloudflare Developers", "Cloudflare", "api_docs", "https://developers.cloudflare.com/",
+     "Cloudflare API and product documentation", ["cloudflare", "api"]),
+    ("vercel-dashboard", "Vercel Dashboard", "Vercel", "dashboard", "https://vercel.com/dashboard",
+     "Vercel projects and deployments", ["vercel", "hosting"]),
+    ("vercel-docs", "Vercel Documentation", "Vercel", "api_docs", "https://vercel.com/docs",
+     "Vercel platform and API documentation", ["vercel", "api"]),
+    ("supabase-dashboard", "Supabase Dashboard", "Supabase", "dashboard", "https://supabase.com/dashboard",
+     "Supabase projects and database administration", ["supabase", "database"]),
+    ("supabase-docs", "Supabase Documentation", "Supabase", "api_docs", "https://supabase.com/docs",
+     "Supabase platform and API documentation", ["supabase", "api"]),
+    ("render-dashboard", "Render Dashboard", "Render", "dashboard", "https://dashboard.render.com/",
+     "Render service and deployment administration", ["render", "hosting"]),
+    ("render-docs", "Render Documentation", "Render", "api_docs", "https://render.com/docs",
+     "Render platform documentation", ["render", "api"]),
+    ("huggingface", "Hugging Face", "Hugging Face", "repository", "https://huggingface.co/",
+     "Model and dataset hub", ["models", "datasets"]),
+    ("ollama", "Ollama", "Ollama", "reference", "https://ollama.com/",
+     "Local model runtime and model library", ["models", "local-inference"]),
+    ("openrouter", "OpenRouter", "OpenRouter", "dashboard", "https://openrouter.ai/",
+     "Model routing provider and API entry point", ["models", "api"]),
+    ("qdrant-docs", "Qdrant Documentation", "Qdrant", "api_docs", "https://qdrant.tech/documentation/",
+     "Vector search and database documentation", ["memory", "vector"]),
+    ("langfuse-docs", "Langfuse Documentation", "Langfuse", "api_docs", "https://langfuse.com/docs",
+     "LLM tracing, evaluation and observability documentation", ["observability", "evaluation"]),
+)
+
+
+def _now_iso() -> str:
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).isoformat()
+
+
 class BookmarkRegistry:
     def __init__(self, connection, lock=None):
         self.conn = connection
@@ -96,6 +153,22 @@ class BookmarkRegistry:
             )
         """)
         self.conn.commit()
+
+    @locked
+    def seed_defaults(self) -> int:
+        """Insert curated public entry points without overwriting owner edits."""
+        inserted = 0
+        for bookmark_id, title, provider, category, url, purpose, tags in DEFAULT_BOOKMARKS:
+            cur = self.conn.execute("""
+                INSERT OR IGNORE INTO service_bookmarks
+                (bookmark_id,title,provider,category,url,purpose,source_url,verified_at,
+                 tags,connection_state,created_at,updated_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+            """, (bookmark_id, title, provider, category, url, purpose, url, "",
+                  __import__("json").dumps(tags), "BOOKMARK_ONLY", _now_iso(), _now_iso()))
+            inserted += cur.rowcount
+        self.conn.commit()
+        return inserted
 
     @locked
     def upsert(self, item: dict) -> dict:
