@@ -5,8 +5,11 @@ on:
     paths:
       - "app/clipper.py"
       - "app/clipper_render.py"
+      - "app/clipper_api.py"
+      - "app/main.py"
       - "tests/test_clipper.py"
       - "tests/test_clipper_render.py"
+      - "tests/test_clipper_api.py"
       - ".github/workflows/clipper-tests.yml"
   push:
     branches:
@@ -36,4 +39,4 @@ jobs:
       - name: Install project test dependencies
         run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
       - name: Run clipper unit tests
-        run: python -m pytest -q tests/test_clipper.py tests/test_clipper_render.py
+        run: python -m pytest -q tests/test_clipper.py tests/test_clipper_render.py tests/test_clipper_api.py
