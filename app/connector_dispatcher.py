@@ -14,6 +14,7 @@ TASK_TYPE = "connector_routine"
 ALLOWED_ROUTINE_IDS = frozenset({
     "infra_health_15m", "connector_health_60m", "work_queue_15m",
     "security_daily", "access_weekly", "backup_weekly",
+    "github_repository_inventory_15m",
 })
 ALLOWED_READ_CAPABILITIES = frozenset({"health_read", "inventory_read"})
 _IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9._:-]{8,160}$")
