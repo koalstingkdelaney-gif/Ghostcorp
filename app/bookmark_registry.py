@@ -136,6 +136,14 @@ class BookmarkRegistry:
         return item
 
     @locked
+    def delete(self, bookmark_id: str) -> bool:
+        cur = self.conn.execute(
+            "DELETE FROM service_bookmarks WHERE bookmark_id=?", (bookmark_id,)
+        )
+        self.conn.commit()
+        return cur.rowcount == 1
+
+    @locked
     def search(self, query: str = "", provider: str = "",
                category: str = "", limit: int = 100) -> list[dict]:
         import json
