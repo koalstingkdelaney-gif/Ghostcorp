@@ -31,7 +31,7 @@ The unit tests cover module hashing, exact test-file presence, non-inference of 
 
 ## Commit-linked CI evidence
 
-After the `test`, `meshtastic-contract` and `dependency-audit` jobs all succeed, the workflow creates and uploads a `ghostcorp-ci-evidence-<commit SHA>` artifact containing `ci-evidence.json`. The manifest records the exact repository, commit SHA, ref, workflow run ID and URL, run attempt, successful job results, and the checks included in that run. The artifact is retained for 30 days.
+After the `test`, `meshtastic-contract` and `dependency-audit` jobs all succeed, `scripts/build_ci_evidence.py` validates the required run metadata, full commit SHA, numeric run identifiers and successful job results before the workflow uploads a `ghostcorp-ci-evidence-<commit SHA>` artifact containing `ci-evidence.json`. Unit tests cover missing metadata, malformed commit SHAs, failed prerequisite jobs, commit linkage and CLI JSON output. The manifest records the exact repository, commit SHA, ref, workflow run ID and URL, run attempt, successful job results, and the checks included in that run. The artifact is retained for 30 days.
 
 The evidence job is gated on all three required jobs succeeding. A failed or skipped prerequisite prevents publication. This is a run-specific CI record, not a permanent attestation: verify it against the corresponding GitHub Actions run and exact commit. It does not certify production deployment, runtime health, or security beyond the checks explicitly listed.
 
