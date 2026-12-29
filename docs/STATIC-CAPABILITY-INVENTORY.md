@@ -12,19 +12,22 @@ python scripts/build_capability_inventory.py --output build/capability-inventory
 ```
 
 The generator currently records:
-- each top-level Python module in `app/` and its SHA-256 source hash;
+- each top-level regular Python file in `app/` and its SHA-256 source hash (or an explicit read-error marker);
 - whether an exact-name `tests/test_<module>.py` file exists;
-- literal FastAPI-style `app.<method>("/path")` decorators found in `app/main.py`.
+- literal FastAPI-style `app.<method>("/path")` decorators found in `app/main.py`;
+- static `app.include_router(...)` registrations, including the router expression, literal prefix when present, and source line.
 
 ## Truth and limitations
 
-The generator deliberately sets both verification and deployment status to `NOT_EVALUATED`. A test filename is not evidence that tests pass or provide meaningful coverage. Static route extraction may miss dynamically registered routes. The inventory does not inspect deployment state, secrets, live provider connections, runtime configuration, actual worker execution or health.
+The generator deliberately sets both verification and deployment status to `NOT_EVALUATED`. A test filename is not evidence that tests pass or provide meaningful coverage.
+
+Literal route decorators and router registrations are separate evidence sets. The generator does not expand router endpoint definitions into a complete route map, resolve dynamic router expressions, or inspect route declarations outside `app/main.py`. A route parse failure is represented by `route_extraction_status: "parse_error"` and its exception class, rather than being silently reported as a successful zero-route scan. Missing `main.py` is reported as `missing`.
 
 It does not execute repository code, import application modules, access networks, modify application data, or infer operational status. The output is deterministic for the same source tree.
 
 ## Validation
 
-The unit tests cover module hashing, exact test-file presence, non-inference of deployment, literal route extraction, deterministic output and CLI file writing. CI is responsible for executing these tests; do not describe them as passing until a run confirms it.
+The unit tests cover module hashing, exact test-file presence, non-inference of deployment, literal route and router-registration extraction, parse-failure reporting, skipping non-file module entries, deterministic output and CLI file writing. CI is responsible for executing these tests; do not describe them as passing until a run confirms it.
 
 ## Next increment
 
