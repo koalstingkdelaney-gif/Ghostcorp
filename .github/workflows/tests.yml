@@ -2,29 +2,7 @@ name: GhostCorp agency tests
 
 on:
   push:
-    paths:
-      - "app/**"
-      - "scripts/**"
-      - "tests/**"
-      - ".devcontainer/**"
-      - "requirements.txt"
-      - "requirements-dev.txt"
-      - "requirements-meshtastic.txt"
-      - "Dockerfile"
-      - ".dockerignore"
-      - ".github/workflows/tests.yml"
   pull_request:
-    paths:
-      - "app/**"
-      - "scripts/**"
-      - "tests/**"
-      - ".devcontainer/**"
-      - "requirements.txt"
-      - "requirements-dev.txt"
-      - "requirements-meshtastic.txt"
-      - "Dockerfile"
-      - ".dockerignore"
-      - ".github/workflows/tests.yml"
   schedule:
     - cron: "41 5 * * *" # Daily regression and dependency audit.
   workflow_dispatch:
