@@ -31,7 +31,7 @@ The UI must show a clear control-owner indicator and a persistent pause/stop con
 - Downloads are quarantined and scanned before use. Uploads are disabled unless the owner approves a specific file and destination.
 - Browser worker must run separately from the public API, with a narrow authenticated control channel, resource limits, egress policy and per-session isolation. Do not expose a raw debugging port or arbitrary shell.
 
-## Implemented policy foundation
+## Implemented session and policy foundation
 
 app/browser_policy.py currently provides:
 - public HTTPS destination validation, including local/private IP and hostname rejection;
@@ -39,7 +39,11 @@ app/browser_policy.py currently provides:
 - separate owner-handoff and agent-control modes;
 - an allowlist for safe browser actions;
 - explicit owner approval gates for consequential actions;
-- fail-closed behavior for paused, closed, unknown and unlisted actions.
+- fail-closed behavior for paused, closed, unknown and unlisted actions;
+- durable session creation, owner-scoped lookup, bounded expiry, pause/resume, close and timeline retrieval;
+- owner-only browser action metadata recording during OWNER_HANDOFF, without recording typed values or page contents.
+
+The owner APIs are `POST /api/browser/sessions`, `GET /api/browser/sessions`, `GET /api/browser/sessions/{id}`, `POST /api/browser/sessions/{id}/mode`, `POST /api/browser/sessions/{id}/owner-actions`, `GET /api/browser/sessions/{id}/timeline`, and `POST /api/browser/sessions/{id}/close`. These manage state and audit metadata only; they do not yet launch or control a browser.
 
 Automated unit tests cover these policy decisions. This is not yet a browser engine, screenshot stream, live visual interface, or provider login integration.
 
