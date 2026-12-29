@@ -7,16 +7,16 @@ It does not ingest remote URLs, transcribe, queue background work, or publish.
 from __future__ import annotations
 
 import math
-import os
 import re
 import shutil
+import stat
 from pathlib import Path
 from typing import Callable
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .clipper import Segment, rank_candidates, render_plan, segments_to_srt
+from .clipper import Candidate, Segment, rank_candidates, render_plan, segments_to_srt
 from .clipper_render import RenderError, probe_media, render_clip
 
 
@@ -56,15 +56,24 @@ def _resolve_source(root: Path | None, source_name: str) -> Path:
         root_info = root.lstat()
     except OSError as exc:
         raise HTTPException(503, "clipper source directory is unavailable") from exc
-    if not root.is_dir() or root.is_symlink():
-        raise HTTPException(503, "clipper source directory must be a real directory")
-    path = root.joinpath(*parts)
+    if (not stat.S_ISDIR(root_info.st_mode) or stat.S_ISLNK(root_info.st_mode)
+            or stat.S_IMODE(root_info.st_mode) & 0o077):
+        raise HTTPException(503, "clipper source directory must be a private real directory")
+    current = root
     try:
-        info = path.lstat()
-        resolved = path.resolve(strict=True)
-    except OSError as exc:
+        for index, part in enumerate(parts):
+            current = current / part
+            info = current.lstat()
+            if stat.S_ISLNK(info.st_mode):
+                raise HTTPException(422, "source path must not contain symlinks")
+            if index < len(parts) - 1 and not stat.S_ISDIR(info.st_mode):
+                raise HTTPException(422, "source path parent must be a directory")
+        resolved = current.resolve(strict=True)
+    except FileNotFoundError as exc:
         raise HTTPException(404, "source media was not found") from exc
-    if path.is_symlink() or not path.is_file() or not resolved.is_relative_to(root.resolve()):
+    except OSError as exc:
+        raise HTTPException(422, "source path could not be opened safely") from exc
+    if not stat.S_ISREG(info.st_mode) or not resolved.is_relative_to(root.resolve()):
         raise HTTPException(422, "source must be a regular file inside the clipper source directory")
     if info.st_nlink != 1:
         raise HTTPException(422, "source media must not be hard-linked")
@@ -84,8 +93,16 @@ def build_clipper_router(
 
     @router.get("/status")
     def clipper_status():
-        source_ready = bool(source_dir and source_dir.is_dir() and not source_dir.is_symlink())
-        output_ready = bool(output_dir and output_dir.is_dir() and not output_dir.is_symlink())
+        def private_directory(path):
+            try:
+                info = path.lstat()
+                return (stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode)
+                        and not (stat.S_IMODE(info.st_mode) & 0o077))
+            except OSError:
+                return False
+
+        source_ready = bool(source_dir and private_directory(source_dir))
+        output_ready = bool(output_dir and private_directory(output_dir))
         return {
             "service": "GhostCorp automated clipper",
             "planner": "READY",
@@ -134,14 +151,23 @@ def build_clipper_router(
     @router.post("/render")
     def clipper_render(payload: ClipRenderIn):
         pause_gate()
-        if output_dir is None or not output_dir.is_dir() or output_dir.is_symlink():
-            raise HTTPException(503, "clipper output directory is not configured as a real directory")
+        if output_dir is None:
+            raise HTTPException(503, "clipper output directory is not configured")
+        try:
+            output_info = output_dir.lstat()
+        except OSError as exc:
+            raise HTTPException(503, "clipper output directory is unavailable") from exc
+        if (not stat.S_ISDIR(output_info.st_mode) or stat.S_ISLNK(output_info.st_mode)
+                or stat.S_IMODE(output_info.st_mode) & 0o077):
+            raise HTTPException(503, "clipper output directory must be a private real directory")
         source = _resolve_source(source_dir, payload.source_name)
         try:
             if not math.isfinite(payload.start) or not math.isfinite(payload.end) or payload.end <= payload.start:
                 raise RenderError("clip time range is invalid")
             metadata = probe_media(source)
-            candidate = __import__("app.clipper", fromlist=["Candidate"]).Candidate(
+            if metadata["size_bytes"] > 2_147_483_648:
+                raise RenderError("source media exceeds the 2 GiB intake limit")
+            candidate = Candidate(
                 payload.start, payload.end, 0.0, "", ("owner-selected time range",)
             )
             if payload.end > metadata["duration_seconds"]:
