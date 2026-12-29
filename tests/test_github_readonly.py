@@ -23,7 +23,7 @@ def repository_payload():
     }
 
 
-def test_reads_only_fixed_repository_metadata_and_returns_allowlisted_fields(monkeypatch):
+def test_reads_fixed_origin_get_and_returns_only_allowlisted_fields(monkeypatch):
     monkeypatch.delenv(TOKEN_ENV, raising=False)
     requests = []
 
@@ -44,7 +44,7 @@ def test_reads_only_fixed_repository_metadata_and_returns_allowlisted_fields(mon
     assert result["repository"] == "octocat/Hello-World"
     assert "description" not in result
     assert "owner" not in result
-    assert "private@axample.invalid" not in repr(result)
+    assert "private@example.invalid" not in repr(result)
 
 
 def test_uses_optional_read_token_without_returning_it(monkeypatch):
@@ -92,7 +92,7 @@ def test_rejects_redirect_without_following_it(monkeypatch):
 
     def handler(request):
         calls.append(request)
-        return http.Response(302, headers={"Location": "https://example.invalid/"})
+        return httpx.Response(302, headers={"Location": "https://example.invalid/"})
 
     with GitHubReadOnlyAdapter(transport=httpx.MockTransport(handler)) as adapter:
         with pytest.raises(GitHubReadOnlyError, match="github_redirect_rejected"):
@@ -119,14 +119,14 @@ def test_rejects_oversized_response(monkeypatch):
     monkeypatch.delenv(TOKEN_ENV, raising=False)
 
     def handler(request):
-        return http.Response(200, content=bx" * (MAX_RESPONSE_BYTES + 1))
+        return httpx.Response(200, content=b"x" * (MAX_RESPONSE_BYTES + 1))
 
     with GitHubReadOnlyAdapter(transport=httpx.MockTransport(handler)) as adapter:
         with pytest.raises(GitHubReadOnlyError, match="github_response_too_large"):
             adapter.get_repository("octocat", "Hello-World")
 
 
-def test_rejects_mismatched_or_invalid_provider_payload(monkeypatch):
+def test_rejects_mismatched_provider_payload(monkeypatch):
     monkeypatch.delenv(TOKEN_ENV, raising=False)
 
     def handler(request):
@@ -143,7 +143,7 @@ def test_timeout_is_sanitized(monkeypatch):
     monkeypatch.delenv(TOKEN_ENV, raising=False)
 
     def handler(request):
-        raise http.ReadTimeout("sensitive request details")
+        raise httpx.ReadTimeout("sensitive request details")
 
     with GitHubReadOnlyAdapter(transport=httpx.MockTransport(handler)) as adapter:
         with pytest.raises(GitHubReadOnlyError, match="github_request_timeout") as error:
