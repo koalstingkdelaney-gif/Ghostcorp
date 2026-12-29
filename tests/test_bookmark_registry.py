@@ -93,3 +93,23 @@ def test_bookmark_registry_delete_is_idempotent(tmp_path):
     registry.upsert(sample())
     assert registry.delete("google-calendar-docs") is True
     assert registry.delete("google-calendar-docs") is False
+
+
+def test_default_bookmarks_seed_idempotently_without_overwriting_owner_edits(tmp_path):
+    db = sqlite3.connect(str(tmp_path / "defaults.db"), check_same_thread=False)
+    db.row_factory = sqlite3.Row
+    registry = BookmarkRegistry(db)
+    first_count = registry.seed_defaults()
+    second_count = registry.seed_defaults()
+    assert first_count >= 20
+    assert second_count == 0
+    google = registry.get("google-account")
+    assert google["connection_state"] == "BOOKMARK_ONLY"
+    registry.upsert({
+        "bookmark_id": "google-account", "title": "Owner label",
+        "provider": "Google", "category": "sign_in",
+        "url": "https://myaccount.google.com/",
+        "purpose": "Owner-customized description",
+    })
+    assert registry.seed_defaults() == 0
+    assert registry.get("google-account")["title"] == "Owner label"
