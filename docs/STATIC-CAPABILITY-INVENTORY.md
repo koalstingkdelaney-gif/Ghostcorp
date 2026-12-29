@@ -29,6 +29,12 @@ It does not execute repository code, import application modules, access networks
 
 The unit tests cover module hashing, exact test-file presence, non-inference of deployment, literal route and router-registration extraction, parse-failure reporting, skipping non-file module entries, deterministic output and CLI file writing. CI is responsible for executing these tests; do not describe them as passing until a run confirms it.
 
+## Commit-linked CI evidence
+
+After the `test`, `meshtastic-contract` and `dependency-audit` jobs all succeed, the workflow creates and uploads a `ghostcorp-ci-evidence-<commit SHA>` artifact containing `ci-evidence.json`. The manifest records the exact repository, commit SHA, ref, workflow run ID and URL, run attempt, successful job results, and the checks included in that run. The artifact is retained for 30 days.
+
+The evidence job is gated on all three required jobs succeeding. A failed or skipped prerequisite prevents publication. This is a run-specific CI record, not a permanent attestation: verify it against the corresponding GitHub Actions run and exact commit. It does not certify production deployment, runtime health, or security beyond the checks explicitly listed.
+
 ## Next increment
 
 Add separately sourced CI evidence by commit SHA and deployment evidence from authenticated, read-only health probes. Keep those evidence sources distinct; never let a static scan promote a capability to CI-tested, deployed or operational.
