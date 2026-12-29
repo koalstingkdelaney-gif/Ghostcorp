@@ -28,6 +28,7 @@ def test_bookmark_normalization_requires_https_and_public_host():
     for url in (
         "http://example.com", "file:///etc/passwd", "https://localhost/admin",
         "https://user:pass@example.com/", "https://example.com:8443/",
+        "https://127.0.0.1/", "https://192.168.1.20/", "https://host.local/",
     ):
         with pytest.raises(BookmarkError):
             normalize_bookmark(sample(url=url))
