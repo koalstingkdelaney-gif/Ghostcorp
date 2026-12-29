@@ -2004,6 +2004,7 @@ platform_registry = PlatformRegistry(settings.db_path)
 # provider sessions or native account connections.
 from .bookmark_registry import BookmarkError, BookmarkRegistry
 bookmark_registry = BookmarkRegistry(platform_registry.conn, lock=platform_registry._lock)
+bookmark_registry.seed_defaults()
 
 
 class BookmarkUpsertIn(BaseModel):
