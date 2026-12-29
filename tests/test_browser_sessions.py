@@ -88,6 +88,7 @@ def test_event_timeline_is_redacted_and_owner_scoped():
     session = registry.create("owner", "Check status", "https://status.example.com/",
                               ["example.com"])
     sid = session["session_id"]
+    registry.set_mode(sid, "owner", "AGENT_CONTROL")
     registry.record_action(sid, "owner", "jarvis", "observe",
                            "https://status.example.com/", outcome="succeeded")
     events = registry.events(sid, "owner")
