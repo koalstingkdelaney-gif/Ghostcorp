@@ -87,6 +87,20 @@ These are official starting points, not proof of an account or service connectio
 
 The initial collection is a starter set and should expand through provider-by-provider research. It does not imply that GhostCorp has accounts with every provider.
 
+## Implemented backend bookmark registry
+
+The first backend slice now exists in `app/bookmark_registry.py` and is initialized by `app/main.py` using the existing platform-registry SQLite connection and shared lock.
+
+- The registry seeds a curated starter set of official Google, GitHub, Cloudflare, Vercel, Supabase, Render, Hugging Face, Ollama, OpenRouter, Qdrant and Langfuse entry points at startup.
+- Seeding is idempotent and uses insert-only semantics, so subsequent startups do not overwrite owner-edited bookmark records.
+- Owner-admin routes: `GET /api/platform/bookmarks`, `POST /api/platform/bookmarks`, and `DELETE /api/platform/bookmarks/{bookmark_id}`.
+- Search is bounded to 200 records and supports query, provider and category filters.
+- Bookmark and provenance URLs must be absolute HTTPS URLs without embedded credentials or custom ports. URL fragments are removed from canonical stored entry points.
+- Every record remains `BOOKMARK_ONLY`. No OAuth grant, API token, browser session or account connection is created by saving a bookmark.
+- The store shares the platform registry's re-entrant lock because both registries use the same SQLite connection. Tests cover shared locking, validation, provenance, idempotent seeding, owner edits and deletion.
+
+This implementation is committed on the draft PR branch. CI is the source of test status; do not mark it CI-tested until the current head's test workflow succeeds.
+
 ## Connector inventory and capability mapping
 
 The current ChatGPT tool environment exposes connector actions for at least these services/categories:
