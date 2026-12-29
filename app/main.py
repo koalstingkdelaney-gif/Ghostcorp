@@ -2003,7 +2003,7 @@ platform_registry = PlatformRegistry(settings.db_path)
 # Persistent service bookmarks are public entry points only. They do not create
 # provider sessions or native account connections.
 from .bookmark_registry import BookmarkError, BookmarkRegistry
-bookmark_registry = BookmarkRegistry(platform_registry.conn)
+bookmark_registry = BookmarkRegistry(platform_registry.conn, lock=platform_registry._lock)
 
 
 class BookmarkUpsertIn(BaseModel):
