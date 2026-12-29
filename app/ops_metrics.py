@@ -10,7 +10,6 @@ import os
 import platform
 import shutil
 import sys
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
