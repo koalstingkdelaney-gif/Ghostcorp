@@ -106,6 +106,8 @@ execute inference; see its [status](docs/ai-intelligence/STATUS.md).
 
 ## Jarvis
 
+- [`docs/JARVIS-ACCOUNT-OPERATOR-AND-API-ADOPTION.md`](docs/JARVIS-ACCOUNT-OPERATOR-AND-API-ADOPTION.md): authorized account operation, provider OAuth, secure credential custody, API discovery, adapter generation, account-node registry and approval boundaries. This is a target contract, not a claim that generic account connections are live.
+
 - [`docs/JARVIS-MASTER-SPEC.md`](docs/JARVIS-MASTER-SPEC.md): canonical master specification for Jarvis as GhostCorp's model-independent AI operating system, governed agent workforce, memory, tools, security, VR integration, business operations and phased delivery.
 
 ## Expanded platform architecture
