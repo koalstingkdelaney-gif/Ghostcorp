@@ -54,10 +54,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/ghostcorp-smoke-data"
           chmod 777 "$RUNNER_TEMP/ghostcorp-smoke-data"
-          docker run -d --stop-timeout 5 --name ghostcorp-backend-smoke \
-            -p 8765:8000 \
-            -e PORT=8000 \
-            -v "$RUNNER_TEMP/ghostcorp-smoke-data:/data" \
+          docker run -d --stop-timeout 5 --name ghostcorp-backend-smoke \\
+            -p 8765:8000 \\
+            -e PORT=8000 \\
+            -v "$RUNNER_TEMP/ghostcorp-smoke-data:/data" \\
             ghostcorp-backend:test
           for attempt in {1..40}; do
             if curl --connect-timeout 1 --max-time 2 --fail --silent http://127.0.0.1:8765/health; then
@@ -113,58 +113,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Create commit-linked CI evidence manifest
+      - name: Create validated commit-linked CI evidence manifest
         env:
           TEST_RESULT: ${{ needs.test.result }}
           MESHTASTIC_RESULT: ${{ needs.meshtastic-contract.result }}
           DEPENDENCY_AUDIT_RESULT: ${{ needs.dependency-audit.result }}
-        run: |
-          python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          evidence = {
-              "schema_version": 1,
-              "evidence_type": "github_actions_ci",
-              "repository": os.environ["GITHUB_REPOSITORY"],
-              "commit_sha": os.environ["GITHUB_SHA"],
-              "ref": os.environ["GITHUB_REF"],
-              "workflow": os.environ["GITHUB_WORKFLOW"],
-              "run_id": os.environ["GITHUB_RUN_ID"],
-              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
-              "run_url": (
-                  f'{os.environ["GITHUB_SERVER_URL"]}/'
-                  f'{os.environ["GITHUB_REPOSITORY"]}/actions/runs/'
-                  f'{os.environ["GITHUB_RUN_ID"]}'
-              ),
-              "result": "success",
-              "jobs": {
-                  "test": os.environ["TEST_RESULT"],
-                  "meshtastic_contract": os.environ["MESHTASTIC_RESULT"],
-                  "dependency_audit": os.environ["DEPENDENCY_AUDIT_RESULT"],
-              },
-              "scope": [
-                  "Ruff undefined-name checks",
-                  "pytest suite",
-                  "backend container build",
-                  "persistent-volume container health smoke test",
-                  "mocked Meshtastic adapter contract tests",
-                  "pip-audit dependency advisory scan",
-              ],
-              "deployment_status": "NOT_EVALUATED",
-              "limitations": [
-                  "This manifest records one GitHub Actions run, not production deployment or live service health.",
-                  "A successful dependency audit means no known advisory was reported by the pinned audit tool at run time; it is not a security guarantee.",
-                  "The artifact must be retained and retrieved alongside its run metadata for independent verification.",
-              ],
-          }
-          Path("build").mkdir(exist_ok=True)
-          Path("build/ci-evidence.json").write_text(
-              json.dumps(evidence, indent=2, sort_keys=True) + "\n",
-              encoding="utf-8",
-          )
-          PY
+        run: python scripts/build_ci_evidence.py
       - name: Upload CI evidence artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
