@@ -20,6 +20,7 @@ def test_inventory_records_module_hash_and_only_test_file_presence(tmp_path):
     assert item["matching_test_file_present"] is True
     assert item["matching_test_path"] == "tests/test_example.py"
     assert len(item["source_sha256"]) == 64
+    assert item["source_status"] == "READABLE"
     assert item["verification_status"] == "NOT_EVALUATED"
     assert item["deployment_status"] == "NOT_EVALUATED"
 
@@ -37,11 +38,13 @@ def test_inventory_does_not_infer_tests_or_deployment(tmp_path):
     assert inventory["modules"][0]["deployment_status"] == "NOT_EVALUATED"
 
 
-def test_static_route_extraction_uses_only_literal_app_decorators(tmp_path):
+def test_static_route_and_router_registration_evidence(tmp_path):
     (tmp_path / "app").mkdir()
     (tmp_path / "app" / "main.py").write_text(
         "from fastapi import FastAPI\n"
         "app = FastAPI()\n"
+        "router = object()\n"
+        "app.include_router(router, prefix='/v1')\n"
         "@app.get('/health')\n"
         "def health(): return {'ok': True}\n"
         "@app.post('/items/{item_id}')\n"
@@ -54,11 +57,38 @@ def test_static_route_extraction_uses_only_literal_app_decorators(tmp_path):
 
     inventory = build_inventory(tmp_path)
 
+    assert inventory["route_extraction_status"] == "parsed"
     assert inventory["static_api_route_count"] == 2
     assert inventory["static_api_routes"] == [
         {"method": "GET", "path": "/health", "handler": "health"},
         {"method": "POST", "path": "/items/{item_id}", "handler": "create_item"},
     ]
+    assert inventory["static_router_registration_count"] == 1
+    assert inventory["static_router_registrations"] == [
+        {"router": "router", "prefix": "/v1", "line": 4}
+    ]
+
+
+def test_route_parse_failure_is_not_reported_as_empty_success(tmp_path):
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "main.py").write_text("def broken(:\n", encoding="utf-8")
+
+    inventory = build_inventory(tmp_path)
+
+    assert inventory["route_extraction_status"] == "parse_error"
+    assert inventory["route_extraction_error_type"] == "SyntaxError"
+    assert inventory["static_api_route_count"] == 0
+
+
+def test_non_file_python_entries_are_skipped(tmp_path):
+    app_dir = tmp_path / "app"
+    app_dir.mkdir()
+    (app_dir / "valid.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (app_dir / "not_a_module.py").mkdir()
+
+    inventory = build_inventory(tmp_path)
+
+    assert [item["module"] for item in inventory["modules"]] == ["valid"]
 
 
 def test_inventory_output_is_deterministic(tmp_path):
