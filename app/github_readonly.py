@@ -37,8 +37,12 @@ class GitHubReadOnlyAdapter:
         if not 0.2 <= float(timeout_seconds) <= 15.0:
             raise ValueError("timeout_seconds_out_of_range")
 
-        token = os.environ.get(TOKEN_ENV, "").strip()
-        if token and (len(token) > 512 or any(ch.isspace() for ch in token)):
+        token = os.environ.get(TOKEN_ENV, "")
+        if token and (
+            token != token.strip()
+            or len(token) > 512
+            or any(ch.isspace() for ch in token)
+        ):
             raise ValueError("github_read_token_invalid")
 
         headers = {
@@ -93,15 +97,15 @@ class GitHubReadOnlyAdapter:
                     body.extend(chunk)
                     if len(body) > MAX_RESPONSE_BYTES:
                         raise GitHubReadOnlyError("github_response_too_large")
-        except httpx.TimeoutException as exc:
-            raise GitHubReadOnlyError("github_request_timeout") from exc
-        except httpx.RequestError as exc:
-            raise GitHubReadOnlyError("github_request_failed") from exc
+        except httpx.TimeoutException:
+            raise GitHubReadOnlyError("github_request_timeout") from None
+        except httpx.RequestError:
+            raise GitHubReadOnlyError("github_request_failed") from None
 
         try:
             payload = httpx.Response(200, content=bytes(body)).json()
-        except ValueError as exc:
-            raise GitHubReadOnlyError("github_response_not_json") from exc
+        except ValueError:
+            raise GitHubReadOnlyError("github_response_not_json") from None
 
         if not isinstance(payload, dict):
             raise GitHubReadOnlyError("github_response_schema_invalid")
@@ -124,6 +128,7 @@ class GitHubReadOnlyAdapter:
             or not isinstance(default_branch, str)
             or not default_branch
             or len(default_branch) > 255
+            or not isinstance(visibility, str)
             or visibility not in {"public", "private", "internal"}
             or not isinstance(updated_at, str)
             or len(updated_at) > 64
