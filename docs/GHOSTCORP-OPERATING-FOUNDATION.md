@@ -163,3 +163,30 @@ Acceptance: end-to-end workflow with traceable evidence, explicit approval, reco
 - PLANNED, BLOCKED, QUARANTINED: not operational.
 
 Never infer one status from another. Existing experimental status remains in force until release gates are independently satisfied.
+
+
+## Candidate implementation references discovered
+
+These projects are research inputs, not dependencies selected for installation. Keep the existing GhostCorp architecture authoritative and benchmark before adopting a runtime.
+
+### Durable workflow execution
+- Temporal: https://docs.temporal.io/ — durable workflow history, replay after worker/process failure, retry policies and long-running business workflow semantics. Evaluate as a reference or optional external workflow service; compare operational overhead and migration cost against GhostCorp's existing jobs before adopting.
+- Hatchet: https://github.com/hatchet-dev/hatchet — durable tasks, DAGs, retries, schedules, event triggers, rate limits, concurrency policies and worker slots. Evaluate as an alternative candidate, not alongside Temporal by default. Choose one orchestration substrate only after a small failure-recovery benchmark.
+
+### Nexus and evidence provenance
+- Graphiti: https://github.com/getzep/graphiti — temporal context graph framework with entity/relationship history and source episodes. Candidate for derived temporal context, not the canonical evidence ledger.
+- W3C PROV-DM: https://www.w3.org/TR/prov-dm/ — domain-neutral provenance model for entities, activities, agents, derivations and responsibility. Use its concepts to normalize evidence provenance without requiring a specific graph database.
+- OpenTelemetry: https://opentelemetry.io/docs/ — candidate standard for traces, spans and cross-service execution observability. Operational telemetry must link to evidence records but must not be mistaken for factual source evidence.
+
+### Public class execution isolation
+- byggflow/sandbox: https://github.com/byggflow/sandbox — candidate sandbox daemon with Docker/runc, gVisor and Firecracker runtime options, per-identity resources, resource caps and signed identity propagation. Review code, license, maintenance, host privileges and threat model before use.
+- Katakate/k7: https://github.com/Katakate/k7 — candidate self-hosted microVM sandbox infrastructure for untrusted code. Requires real host compute and operations; not a free cloud service.
+- Kong Gateway rate limiting: https://developer.konghq.com/gateway/rate-limiting/ — reference for consumer/route quotas and shared rate-limit storage.
+- Envoy Gateway global rate limiting: https://gateway.envoyproxy.io/docs/tasks/traffic/global-rate-limit/ — reference for layered global and route-specific limits.
+
+## Candidate selection rules
+
+- Do not add Temporal and Hatchet simultaneously. Compare one representative workflow: a long-running approval, a worker crash, a rate-limited provider, idempotent retry and operator replay.
+- Do not adopt Graphiti as the only evidence store. Preserve raw source evidence and immutable provenance independently of graph-derived summaries.
+- Do not expose sandbox daemons or Docker sockets directly to the public internet. Put an authenticated gateway in front, use tenant-bound identities, enforce egress deny-by-default, and use gVisor or microVM isolation for untrusted code where the host supports it.
+- Keep the first public capabilities read-only and synthetic. Promote any execution capability only after a threat model, resource tests, tenant isolation tests and emergency disable path pass.
