@@ -16,7 +16,7 @@ Provide one narrowly scoped provider adapter for the first GhostCorp connector e
 - Request timeout is bounded to 0.2-15 seconds.
 - Response streaming is capped at 64 KiB.
 - Only a small allowlist of repository metadata is returned.
-- Provider error bodies, response headers and credentials are never included in exceptions or observations.
+- Provider error bodies, response headers and credentials are never included in observations or sanitized exception messages.
 - account_identity_verified is always false: repository metadata does not prove the authenticated account's identity.
 - No OAuth flow, token refresh, write API, webhook, polling loop or scheduler is included.
 
@@ -31,9 +31,7 @@ Official endpoint and permission references:
 
 ## Verification
 
-The focused tests use httpx.MockTransport; they do not contact GitHub or require credentials. They cover fixed-origin GET behavior, optional token handling, path injection rejection, redirect rejection, sanitized HTTP errors, response-size limits, schema validation and timeouts.
-
-Local isolated validation: 13 tests passed; Python compilation passed. Ruff was not available in the local validation environment. CI must independently verify the committed branch.
+The focused tests use httpx.MockTransport; they do not contact GitHub or require credentials. They cover fixed-origin GET behavior, optional token handling, path injection rejection, redirect rejection, sanitized HTTP errors, response-size limits, schema validation and timeouts. CI on this branch must independently verify the committed code.
 
 ## Integration boundary
 
