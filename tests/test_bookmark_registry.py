@@ -70,3 +70,26 @@ def test_bookmark_registry_migrates_existing_connection_without_breaking_capabil
         provider="GitHub", url="https://github.com/marketplace"))
     assert result["connection_state"] == "BOOKMARK_ONLY"
     assert len(registry.capabilities()) == 12
+
+
+
+def test_bookmark_registry_uses_shared_store_lock_and_rejects_unsafe_provenance(tmp_path):
+    from threading import RLock
+    shared_lock = RLock()
+    db = sqlite3.connect(str(tmp_path / "shared.db"), check_same_thread=False)
+    db.row_factory = sqlite3.Row
+    registry = BookmarkRegistry(db, lock=shared_lock)
+    assert registry._lock is shared_lock
+    for source_url in ("http://example.com/source", "https://user:pass@example.com/",
+                       "https://example.com:99999/"):
+        with pytest.raises(BookmarkError):
+            registry.upsert(sample(source_url=source_url))
+
+
+def test_bookmark_registry_delete_is_idempotent(tmp_path):
+    db = sqlite3.connect(str(tmp_path / "delete.db"), check_same_thread=False)
+    db.row_factory = sqlite3.Row
+    registry = BookmarkRegistry(db)
+    registry.upsert(sample())
+    assert registry.delete("google-calendar-docs") is True
+    assert registry.delete("google-calendar-docs") is False
