@@ -6,6 +6,7 @@ on:
       - "app/**"
       - "scripts/**"
       - "tests/**"
+      - ".devcontainer/**"
       - "requirements.txt"
       - "requirements-dev.txt"
       - "requirements-meshtastic.txt"
@@ -17,6 +18,7 @@ on:
       - "app/**"
       - "scripts/**"
       - "tests/**"
+      - ".devcontainer/**"
       - "requirements.txt"
       - "requirements-dev.txt"
       - "requirements-meshtastic.txt"
@@ -41,12 +43,24 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
-      - name: Install requirements
-        run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
+      - name: Create the same virtual environment used by Codespaces
+        run: bash .devcontainer/post-create.sh
+      - name: Validate Codespaces configuration
+        run: |
+          .venv/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+          cfg = json.loads(Path(".devcontainer/devcontainer.json").read_text())
+          assert cfg["postCreateCommand"] == "bash .devcontainer/post-create.sh"
+          assert "mcr.microsoft.com/devcontainers/python:" in cfg["image"]
+          assert 8791 in cfg["forwardPorts"]
+          assert Path(".venv/bin/python").is_file()
+          print("Codespaces configuration and setup contract valid")
+          PY
       - name: Check undefined Python names with Ruff
-        run: python -m ruff check --select F821,F822,F823 app tests scripts
+        run: .venv/bin/python -m ruff check --select F821,F822,F823 app tests scripts
       - name: Run tests
-        run: python -m pytest -q
+        run: .venv/bin/python -m pytest -q
       - name: Build backend container
         run: docker build --tag ghostcorp-backend:test .
       - name: Smoke-test container with persistent data mount
@@ -73,6 +87,22 @@ jobs:
           docker logs ghostcorp-backend-smoke || true
           docker rm -f ghostcorp-backend-smoke || true
           exit 1
+
+  codespaces-container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Run the actual Codespaces image and post-create setup
+        shell: bash
+        run: |
+          docker run --rm \
+            -v "$PWD:/workspaces/Ghostcorp" \
+            -w /workspaces/Ghostcorp \
+            mcr.microsoft.com/devcontainers/python:1-3.12-bookworm \
+            bash -lc 'bash .devcontainer/post-create.sh && .venv/bin/python -m ruff check --select F821,F822,F823 app tests scripts && .venv/bin/python -m pytest -q'
 
   meshtastic-contract:
     runs-on: ubuntu-24.04
