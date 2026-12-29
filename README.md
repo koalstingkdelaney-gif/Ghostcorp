@@ -113,6 +113,7 @@ execute inference; see its [status](docs/ai-intelligence/STATUS.md).
 - [`docs/JARVIS-VISIBLE-BROWSER-OPERATOR.md`](docs/JARVIS-VISIBLE-BROWSER-OPERATOR.md): owner-visible browser workspace, direct sign-in handoff, durable session lifecycle, redacted action timeline, safe agent-control modes, domain restrictions and consequential-action approval. Session and policy APIs are implemented; live browser runtime and visual stream remain planned.
 
 - [`docs/JARVIS-MASTER-SPEC.md`](docs/JARVIS-MASTER-SPEC.md): canonical master specification for Jarvis as GhostCorp's model-independent AI operating system, governed agent workforce, memory, tools, security, VR integration, business operations and phased delivery.
+- [`docs/JARVIS-UNIVERSAL-DEVICE-AND-MODEL-ADAPTERS.md`](docs/JARVIS-UNIVERSAL-DEVICE-AND-MODEL-ADAPTERS.md): universal Jarvis device and model adapters for Alexa, Siri, Android, ChatGPT, Claude, smart-home systems, desktops and supported vehicle interfaces.
 
 ## Expanded platform architecture
 
