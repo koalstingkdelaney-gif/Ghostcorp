@@ -2000,6 +2000,57 @@ def lifecycle_review_dream_artifact(artifact_id: int, payload: DreamArtifactRevi
 from .platform_registry import PlatformRegistry
 platform_registry = PlatformRegistry(settings.db_path)
 
+# Persistent service bookmarks are public entry points only. They do not create
+# provider sessions or native account connections.
+from .bookmark_registry import BookmarkError, BookmarkRegistry
+bookmark_registry = BookmarkRegistry(platform_registry.conn)
+
+
+class BookmarkUpsertIn(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    provider: str = Field(min_length=1, max_length=80)
+    category: str = Field(default="reference", min_length=1, max_length=40)
+    url: str = Field(min_length=1, max_length=2048)
+    purpose: str = Field(min_length=1, max_length=500)
+    source_url: str | None = Field(default=None, max_length=2048)
+    verified_at: str | None = Field(default=None, max_length=40)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    bookmark_id: str | None = Field(default=None, max_length=80)
+
+
+@app.get("/api/platform/bookmarks",
+         dependencies=[__import__("fastapi").Depends(require_federation_admin)])
+def platform_bookmarks(q: str = "", provider: str = "", category: str = "",
+                       limit: int = 100):
+    try:
+        return {"items": bookmark_registry.search(q, provider, category, limit),
+                "connection_state": "BOOKMARK_ONLY"}
+    except BookmarkError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/platform/bookmarks",
+          dependencies=[__import__("fastapi").Depends(require_federation_admin)])
+def platform_bookmark_upsert(payload: BookmarkUpsertIn):
+    guard_mutation()
+    try:
+        result = bookmark_registry.upsert(payload.model_dump(exclude_none=True))
+        store.log("federation_admin", "service_bookmark_upserted", result["bookmark_id"])
+        return result
+    except BookmarkError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.delete("/api/platform/bookmarks/{bookmark_id}",
+            dependencies=[__import__("fastapi").Depends(require_federation_admin)])
+def platform_bookmark_delete(bookmark_id: str):
+    guard_mutation()
+    removed = bookmark_registry.delete(bookmark_id)
+    if not removed:
+        raise HTTPException(404, "bookmark not found")
+    store.log("federation_admin", "service_bookmark_deleted", bookmark_id)
+    return {"deleted": True, "bookmark_id": bookmark_id}
+
 
 class ContributorEnrollIn(BaseModel):
     display_name: str = Field(min_length=2, max_length=80)
