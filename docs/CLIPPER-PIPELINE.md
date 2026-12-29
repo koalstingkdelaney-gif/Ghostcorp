@@ -104,3 +104,32 @@ SubRip captions, retaining optional speaker labels and wrapping long lines.
 It validates finite timestamps, chronological ordering, non-empty text and
 line-width bounds. It is a formatter only: no speech recognition, word-level
 alignment, transcription accuracy check, or caption burn-in is implemented.
+
+## Existing FastAPI integration (increment 4)
+
+The clipper is now mounted into the existing FastAPI application under the
+owner-admin-gated `/api/clipper` routes. It reuses the current
+`require_federation_admin` identity gate and global `guard_mutation` pause
+switch. No parallel application or new database is introduced.
+
+- `GET /api/clipper/status` reports planner, caption formatter, local tooling,
+  configured media roots, transcription, worker and publishing readiness.
+- `POST /api/clipper/plan` accepts bounded timestamped transcript segments,
+  ranks candidates, emits platform render plans and deterministic SRT captions.
+  It formats supplied transcript text; it does not transcribe media.
+- `POST /api/clipper/render` renders an owner-selected time range from a
+  relative filename inside the configured private source directory. Path
+  traversal, hidden path components, symlinks, hard links and untrusted
+  directories are rejected. Source media is capped at 2 GiB and clips at
+  180 seconds. Output is written only to the configured private output root.
+
+Configure `GHOSTCORP_CLIPPER_SOURCE_ROOT` and
+`GHOSTCORP_CLIPPER_OUTPUT_ROOT` in the trusted backend environment. Both
+directories must already exist as real directories with mode 0700 or stricter.
+The API does not create them and does not accept remote URLs. Place only
+owner-authorized source media in the source directory.
+
+This increment does not yet provide a browser upload UI, persistent clip job
+queue, transcription provider, background worker, caption burn-in, face-aware
+reframing, or social publishing. Those capabilities must be connected through
+the existing control plane and worker architecture in later increments.
