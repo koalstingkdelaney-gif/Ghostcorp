@@ -231,7 +231,7 @@ class BrowserSessionRegistry:
         return {"session_id": session_id, "actor": actor, "action": action,
                 "url": url, "outcome": outcome,
                 "approval_required": bool(decision.get("approval_required")),
-                "created_at": _now()}
+                "owner_approved": bool(owner_approved), "created_at": _now()}
 
     @locked
     def events(self, session_id: str, owner_id: str, limit: int = 100) -> list[dict]:
