@@ -106,3 +106,102 @@ URL: https://devicefarm.io/android-cloud-phone
 - Verify current GitHub Codespaces included hours and storage allowance from official GitHub documentation.
 - Verify TestMu and Bugasura current terms, free limits, supported Android models and APK-upload requirements.
 - Run a controlled proof of concept only after owner approval: create one Codespace, boot one emulator, install a test APK, run a small smoke suite, record compute consumption and stop/delete the environment.
+
+
+## Expanded discoveries: additional Android runtime classes
+
+### Spawndroid
+URL: https://spawndroid.io/pricing/
+- Class: hosted Android container on ARM64 server hardware; neither a physical handset nor a conventional virtual-device emulator.
+- Current public Hobby plan: $0/month, no card, one parallel runner, 60 device-minutes/month; API/CI allowance capped at 30 minutes, 15-minute session cap, three-minute idle stop, 2 GB build storage and seven-day build history.
+- Supports APK upload, browser interaction and hosted Appium 3 endpoint. Unused minutes do not roll over; new sessions stop when the allowance is exhausted.
+- Best use: low-volume automated APK smoke tests on native ARM64 Android userspace.
+- Status: DISCOVERED; FREE PLAN AND LIMITS PUBLISHED; NOT ACCOUNT-VERIFIED OR TESTED.
+- Evidence: vendor pricing page, retrieved 2026-12-29.
+
+### Ephemeral Phone
+URL: https://ephemeralphone.org/
+- Class: self-hosted remote Android runtime using a replaceable browser client; reference deployment uses Cuttlefish and WebRTC.
+- Control plane issues short-lived access tickets; runtime agent stays beside the Android runtime; ADB/runtime ports remain private.
+- The default mock runtime can exercise the API and audit path without actually launching Android. A real runtime requires compatible owner-controlled compute.
+- Best use: architectural reference for a future GhostCorp remote Android control plane and browser handoff.
+- Status: DISCOVERED; SELF-HOSTED PROJECT; NO GHOSTCORP HOST OR RUNTIME CONNECTED.
+- Evidence: official project site and architecture summary, retrieved 2026-12-29.
+
+### Self-hosted physical Android device farms
+Two projects show a route to real physical hardware without buying a commercial device-cloud subscription, provided someone already owns and contributes Android phones:
+- https://github.com/kimyeongseong/qa-device-farm — FastAPI + ws-scrcpy; USB-connected real devices, browser dashboard, device leases, CLI/CI and mocked tests. MIT license notice is published. This is a host-your-own lab, not free hosted hardware.
+- https://github.com/rdh073/phone-remote — browser fleet console using scrcpy streams over a private Tailscale/Headscale network; avoids public ADB exposure.
+- Best use: community/volunteer node model later, with explicit device owner consent, per-device enrollment, visible sessions, leases, revocation and audit.
+- Status: DISCOVERED; NOT INSTALLED OR SECURITY REVIEWED; NO PHYSICAL DEVICES ENROLLED.
+
+### Phonebox
+URL: https://github.com/pfurpass/phonebox
+- Class: self-hosted multi-tenant Android emulator cloud using Docker Android containers, KVM, noVNC browser streaming, APK upload, user quotas and device lifecycle workers.
+- Requires Linux host with KVM/nested virtualization, Docker/Podman and a public hostname/TLS for production. It does not supply free host compute.
+- Security review point: backend mounts the Docker socket, which is effectively host-root access. The project documents a socket-proxy hardening overlay; this is still a privileged control plane and requires careful isolation.
+- Best use: reference implementation for a future self-hosted emulator pool, not a free hosted resource.
+- Status: DISCOVERED; SOURCE/ARCHITECTURE REVIEW NEEDED; NOT INTEGRATED.
+
+### Google Android Emulator Container Scripts
+URL: https://github.com/google/android-emulator-container-scripts
+- Class: containerized Android emulator on a Linux host.
+- Requires Docker, ADB and KVM. Nested virtualization is required on cloud VMs; performance can be reduced.
+- Google publishes prebuilt images in Artifact Registry. The image being publicly available does not mean compute is free.
+- Best use: upstream technical foundation for controlled emulator workers when a suitable host is available.
+- Status: DISCOVERED; UPSTREAM EXPERIMENTAL TOOLING; NOT DEPLOYED.
+
+### Device-farm vendor comparison notes
+- Bugasura currently advertises browser-controlled real phones, APK/AAB upload, screenshots, logs, and shared free labs. Its public page shows labs in Bengaluru and describes plugging in a user's own office/private-cloud lab. Free access and device inventory are vendor claims; confirm account limits, data handling, supported models and session quotas before depending on it.
+- TestMu AI's public page specifies five free sessions per month, each up to two minutes. Useful for brief physical-device checks only.
+- DeviceFarm.io's public page specifies a five-minute free trial, then paid per-minute access and plans. It is not a free always-on node.
+- AWS Device Farm currently describes a one-time 1,000 device-minute trial and then $0.17/device-minute pay-as-you-go. Not a permanent free host.
+
+## Updated architecture decision
+
+Keep four distinct capability classes:
+1. PHYSICAL_DEVICE_FARM: actual handset hardware owned by a vendor or an explicitly enrolled community node.
+2. HOSTED_ANDROID_CONTAINER: Android userspace on ARM64 server hardware, such as Spawndroid.
+3. HOSTED_ANDROID_EMULATOR: virtual Android device on a cloud VM/Codespace, such as Emuly, Phonebox or Google container scripts.
+4. OWNER_HOSTED_REMOTE_ANDROID: Android runtime on an owner-controlled host, streamed to a browser using short-lived access, as demonstrated architecturally by Ephemeral Phone.
+
+Do not infer Google Play certification, Play Integrity eligibility, hardware-backed keystore, SIM/phone-number support, camera/sensor fidelity or cellular radio behavior from an Android version label. Verify each capability on the exact device class and device model. Do not use device farms for account farming, location/proxy evasion, engagement manipulation or verification circumvention.
+
+## Google-style public research query set
+
+Use these as search-engine queries against public documentation and repositories, not as searches for exposed secrets or private control panels:
+
+Physical device farms:
+- site:*.com "real Android devices" "browser" "APK upload" free
+- site:*.com "device farm" Android "free tier" pricing
+- site:github.com "self-hosted Android device farm" browser scrcpy
+- site:github.com Android USB device farm FastAPI ws-scrcpy
+- intitle:Android device farm real devices browser remote access
+
+Hosted emulators:
+- site:github.com Android emulator Codespaces KVM browser ADB
+- site:github.com "docker-android" noVNC KVM multi tenant
+- site:github.com "Android emulator" "Firecracker" cloud browser
+- site:cloud.google.com Android emulator container KVM nested virtualization
+- inurl:pricing "Android emulator" cloud hosted APK
+
+ARM64 Android containers:
+- site:*.io Android container ARM64 hosted Appium free minutes
+- site:github.com ReDroid ARM64 Android container cloud
+- site:*.io "Android as a container" ARM64 pricing
+
+Remote handset/control plane:
+- site:github.com Cuttlefish WebRTC Android remote browser
+- site:github.com scrcpy Tailscale Android device farm browser
+- site:github.com Android remote phone short-lived session ticket WebRTC
+- intitle:"remote Android" self-hosted WebRTC browser
+
+Workflow and compute:
+- site:docs.temporal.io durable execution event history retries worker
+- site:github.com Hatchet durable tasks self hosted rate limits concurrency
+- site:github.com Firecracker microVM sandbox multi tenant resource limits
+- site:github.com gVisor sandbox service API quotas identity
+- site:docs.github.com Codespaces included usage compute hours storage
+- site:github.com Android emulator KVM free Codespaces
+
+Search result validation: open the official docs and source repository; record date, license, current maintenance, hardware class, exact quota, cost after quota, account/card requirement, API/auth design, network exposure, data retention and whether a test was actually executed. A search result or README alone never earns VERIFIED status.
