@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-29
 
-This registry tracks third-party projects that may improve GhostCorp. A listing is an evaluation record, not an endorsement, dependency approval, deployment, or claim that the project is integrated. Keep upstream ownership and attribution visible.
+This registry supplements [OPEN-SOURCE-CATALOGUE.md](OPEN-SOURCE-CATALOGUE.md), which already tracks infrastructure such as Qdrant, LangGraph, Temporal, LiteLLM, and other tools. This document adds a GitHub-first intake view with upstream maintainer/creator attribution, inspected license signals, project-specific fit, and integration status. A listing is an evaluation record, not an endorsement, dependency approval, deployment, or claim that the project is integrated. Keep upstream ownership and attribution visible.
 
 ## Intake rules
 
