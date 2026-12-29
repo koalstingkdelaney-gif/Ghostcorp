@@ -21,6 +21,12 @@ Never collect, store, replay, or request passwords, MFA codes, recovery codes, s
 
 The connected identity must remain attributable to the actual owner account. Jarvis acts as an authorized application/delegate; it must not forge the owner's identity, conceal automation where disclosure is required, or imply that the provider authenticated Jarvis as the human owner.
 
+## Visible browser handoff
+
+For providers that do not expose a suitable API, use the separate visible-browser contract in [JARVIS-VISIBLE-BROWSER-OPERATOR.md](JARVIS-VISIBLE-BROWSER-OPERATOR.md). The owner must see the browser, current URL and action timeline, and must be able to take over input directly. During owner handoff, Jarvis must not inspect page contents or send browser input. The owner completes passwords, MFA and provider challenges on the provider page; Jarvis never receives those secrets. Returning control does not authorize payments, publishing, outbound messages, permission changes, billing or other consequential actions.
+
+The initial policy module validates public HTTPS targets and separates owner-handoff from agent-control actions. A browser worker, live screenshot/input relay and dashboard UI are not yet implemented.
+
 ## 2. Permission model
 
 Every connection stores a provider-issued grant and a GhostCorp policy record:
