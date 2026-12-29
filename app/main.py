@@ -2006,6 +2006,131 @@ from .bookmark_registry import BookmarkError, BookmarkRegistry
 bookmark_registry = BookmarkRegistry(platform_registry.conn, lock=platform_registry._lock)
 bookmark_registry.seed_defaults()
 
+# Durable lifecycle and redacted event history for the supervised browser UI.
+# This is session control only; a live browser worker/visual stream is separate.
+from .browser_sessions import BrowserSessionError, BrowserSessionRegistry
+browser_sessions = BrowserSessionRegistry(platform_registry.conn, lock=platform_registry._lock)
+
+
+def browser_owner_id(identity: dict) -> str:
+    if identity.get("method") == "owner_session":
+        return "github:" + str(identity.get("subject", ""))
+    return "admin-token"
+
+
+class BrowserSessionCreateIn(BaseModel):
+    task: str = Field(min_length=1, max_length=500)
+    start_url: str = Field(min_length=1, max_length=2048)
+    approved_domains: list[str] = Field(default_factory=list, max_length=20)
+    ttl_seconds: int = Field(default=3600, ge=60, le=14400)
+
+
+class BrowserSessionModeIn(BaseModel):
+    mode: str = Field(pattern=r"^(OWNER_HANDOFF|AGENT_CONTROL|PAUSED)$")
+
+
+class BrowserOwnerActionIn(BaseModel):
+    action: str = Field(min_length=1, max_length=40)
+    url: str = Field(min_length=1, max_length=2048)
+    outcome: str = Field(default="observed", pattern=r"^(observed|started|succeeded|failed|blocked)$")
+
+
+@app.post("/api/browser/sessions",
+          dependencies=[Depends(require_federation_admin)])
+def browser_session_create(payload: BrowserSessionCreateIn,
+                           identity: dict = Depends(owner_identity)):
+    guard_mutation()
+    try:
+        result = browser_sessions.create(
+            browser_owner_id(identity), payload.task, payload.start_url,
+            payload.approved_domains, payload.ttl_seconds,
+        )
+        store.log(recorded_actor(identity, "browser", "actor"),
+                  "browser_session_created", result["session_id"])
+        return result
+    except BrowserSessionError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/browser/sessions",
+         dependencies=[Depends(require_federation_admin)])
+def browser_session_list(limit: int = 50, identity: dict = Depends(owner_identity)):
+    try:
+        return {"items": browser_sessions.list(browser_owner_id(identity), limit)}
+    except BrowserSessionError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/browser/sessions/{session_id}",
+         dependencies=[Depends(require_federation_admin)])
+def browser_session_get(session_id: str, identity: dict = Depends(owner_identity)):
+    try:
+        return browser_sessions.get(session_id, browser_owner_id(identity))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.post("/api/browser/sessions/{session_id}/mode",
+          dependencies=[Depends(require_federation_admin)])
+def browser_session_mode(session_id: str, payload: BrowserSessionModeIn,
+                         identity: dict = Depends(owner_identity)):
+    guard_mutation()
+    try:
+        result = browser_sessions.set_mode(session_id, browser_owner_id(identity), payload.mode)
+        store.log(recorded_actor(identity, "browser", "actor"),
+                  "browser_session_mode_changed", session_id + ":" + payload.mode)
+        return result
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except BrowserSessionError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/api/browser/sessions/{session_id}/owner-actions",
+          dependencies=[Depends(require_federation_admin)])
+def browser_session_owner_action(session_id: str, payload: BrowserOwnerActionIn,
+                                 identity: dict = Depends(owner_identity)):
+    guard_mutation()
+    try:
+        event = browser_sessions.record_action(
+            session_id, browser_owner_id(identity), "owner",
+            payload.action, payload.url, outcome=payload.outcome,
+        )
+        store.log(recorded_actor(identity, "browser", "actor"),
+                  "browser_owner_action_recorded", session_id + ":" + payload.action)
+        return event
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except BrowserSessionError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.get("/api/browser/sessions/{session_id}/timeline",
+         dependencies=[Depends(require_federation_admin)])
+def browser_session_timeline(session_id: str, limit: int = 100,
+                             identity: dict = Depends(owner_identity)):
+    try:
+        return {"items": browser_sessions.events(
+            session_id, browser_owner_id(identity), limit
+        )}
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except BrowserSessionError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/browser/sessions/{session_id}/close",
+          dependencies=[Depends(require_federation_admin)])
+def browser_session_close(session_id: str, identity: dict = Depends(owner_identity)):
+    guard_mutation()
+    try:
+        result = browser_sessions.close(session_id, browser_owner_id(identity))
+        store.log(recorded_actor(identity, "browser", "actor"),
+                  "browser_session_closed", session_id)
+        return result
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
 
 class BookmarkUpsertIn(BaseModel):
     title: str = Field(min_length=1, max_length=120)
