@@ -110,3 +110,39 @@ def test_clipper_status_reports_missing_source_and_output_directories(tmp_path):
     assert response.status_code == 200
     assert response.json()["source_directory"] == "NOT_CONFIGURED"
     assert response.json()["publishing"] == "DISABLED"
+
+
+
+def test_owner_gate_is_enforced_for_clipper_routes(tmp_path):
+    def deny_owner():
+        raise HTTPException(403, "owner access required")
+
+    source_root = tmp_path / "sources"
+    output_root = tmp_path / "outputs"
+    source_root.mkdir(mode=0o700)
+    output_root.mkdir(mode=0o700)
+    app = FastAPI()
+    app.include_router(clipper_api.build_clipper_router(
+        deny_owner, pause_gate, source_root, output_root
+    ))
+    response = TestClient(app).get("/api/clipper/status")
+    assert response.status_code == 403
+
+
+def test_global_pause_gate_blocks_clip_planning(tmp_path):
+    def paused():
+        raise HTTPException(503, "global pause is active")
+
+    source_root = tmp_path / "sources"
+    output_root = tmp_path / "outputs"
+    source_root.mkdir(mode=0o700)
+    output_root.mkdir(mode=0o700)
+    app = FastAPI()
+    app.include_router(clipper_api.build_clipper_router(
+        owner_gate, paused, source_root, output_root
+    ))
+    response = TestClient(app).post("/api/clipper/plan", json={
+        "title": "Clip", "platforms": ["youtube_shorts"],
+        "segments": [{"start": 0, "end": 30, "text": "A complete useful thought."}],
+    })
+    assert response.status_code == 503
