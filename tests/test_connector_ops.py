@@ -16,6 +16,18 @@ def test_catalog_seeds_connectors_and_routines_without_fake_health():
     assert unverified["connection_state"] == "unverified"
 
 
+def test_github_repository_inventory_routine_is_single_provider_read_only():
+    ops = ConnectorOps(":memory:")
+    routine = next(
+        item for item in ops.routines()
+        if item["routine_id"] == "github_repository_inventory_15m"
+    )
+    assert routine["enabled"] is True
+    assert routine["mode"] == "read_only"
+    assert routine["connector_ids"] == ["github"]
+    assert "Never write" in routine["instructions"]
+
+
 def test_health_check_is_audited_and_secrets_are_redacted():
     ops = ConnectorOps(":memory:")
     result = ops.record_health("github", "healthy", "run=abc api_key=secret123", "owner:test")
