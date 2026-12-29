@@ -36,7 +36,7 @@ _SCOPE = [
 
 def build_evidence(environment: dict[str, str]) -> dict:
     """Build evidence only when every required job passed and metadata is valid."""
-    missing = [key for key in _REQUIRED_ENV if not environment.get(key)]
+    missing = [key for key in _REQUIRED_ENV if key not in environment or environment[key] is None]
     if missing:
         raise ValueError(f"Missing required CI environment: {', '.join(missing)}")
 
