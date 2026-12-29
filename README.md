@@ -26,6 +26,8 @@ in the separate [ghostcorpnet-site repository](https://github.com/koalstingkdela
 - [Global collaboration network and contributor governance](docs/GLOBAL-COLLABORATION-NETWORK.md)
 - [GitHub-native business operating model](docs/GITHUB-NATIVE-BUSINESS-OPERATING-MODEL.md)
 - [External project intake registry and creator attribution](docs/EXTERNAL-PROJECT-INTAKE-REGISTRY.md)
+- [Governed workflow, business integration, Nexus evidence graph and public class access foundation](docs/GHOSTCORP-OPERATING-FOUNDATION.md)
+- [Free-first Android cloud hosting research and evidence register](docs/ANDROID-CLOUD-HOSTING-RESEARCH.md)
 
 This repository currently has no declared license; do not assume public code is
 licensed for reuse. The owner must choose a license before it can be represented
