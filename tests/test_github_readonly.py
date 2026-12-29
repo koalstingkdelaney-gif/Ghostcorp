@@ -150,6 +150,13 @@ def test_timeout_is_sanitized(monkeypatch):
             adapter.get_repository("octocat", "Hello-World")
 
     assert "sensitive request details" not in str(error.value)
+    assert error.value.__cause__ is None
+
+
+def test_rejects_token_with_whitespace(monkeypatch):
+    monkeypatch.setenv(TOKEN_ENV, "token with spaces")
+    with pytest.raises(ValueError, match="github_read_token_invalid"):
+        GitHubReadOnlyAdapter()
 
 
 def test_timeout_range_is_bounded():
