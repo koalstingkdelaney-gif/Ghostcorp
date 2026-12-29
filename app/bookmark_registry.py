@@ -6,6 +6,7 @@ provider connection and never store credentials or session material.
 from __future__ import annotations
 
 import re
+import threading
 from urllib.parse import urlsplit, urlunsplit
 
 from app.sqlite_locking import locked
@@ -19,6 +20,24 @@ _CONTROL = re.compile(r"[\x00-\x20\x7f]")
 
 class BookmarkError(ValueError):
     """A bookmark does not meet the public-entry-point policy."""
+
+
+def _canonical_public_https(value: str, field: str) -> str:
+    if len(value) > 2048 or _CONTROL.search(value):
+        raise BookmarkError(f"{field} is too long or contains unsupported characters")
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError as exc:
+        raise BookmarkError(f"{field} is malformed") from exc
+    if parsed.scheme.lower() != "https" or not parsed.hostname:
+        raise BookmarkError(f"{field} must be an absolute HTTPS URL")
+    if parsed.username or parsed.password or port not in (None, 443):
+        raise BookmarkError(f"{field} must not contain credentials or a custom port")
+    host = parsed.hostname.rstrip(".").lower()
+    if host == "localhost" or host.endswith(".localhost") or "." not in host:
+        raise BookmarkError(f"{field} must identify a public host")
+    return urlunsplit(("https", host, parsed.path or "/", parsed.query, ""))
 
 
 def normalize_bookmark(item: dict) -> dict:
@@ -37,19 +56,9 @@ def normalize_bookmark(item: dict) -> dict:
         raise BookmarkError("unsupported bookmark category")
     if not purpose or len(purpose) > 500:
         raise BookmarkError("purpose must contain 1 to 500 characters")
-    if len(url) > 2048 or _CONTROL.search(url):
-        raise BookmarkError("url is too long or contains unsupported characters")
-    parsed = urlsplit(url)
-    if parsed.scheme.lower() != "https" or not parsed.hostname:
-        raise BookmarkError("bookmark URL must be an absolute HTTPS URL")
-    if parsed.username or parsed.password or parsed.port not in (None, 443):
-        raise BookmarkError("bookmark URL must not contain credentials or a custom port")
-    host = parsed.hostname.rstrip(".").lower()
-    if host == "localhost" or host.endswith(".localhost") or "." not in host:
-        raise BookmarkError("bookmark URL must identify a public host")
-    # Keep URL path/query as supplied; remove fragments because they are not
-    # needed for a stable service entry point.
-    canonical = urlunsplit(("https", host, parsed.path or "/", parsed.query, ""))
+    canonical = _canonical_public_https(url, "bookmark URL")
+    source_url = str(item.get("source_url") or canonical).strip()
+    source_url = _canonical_public_https(source_url, "source_url")
     return {
         "bookmark_id": str(item.get("bookmark_id") or "").strip()[:80],
         "title": title,
@@ -57,7 +66,7 @@ def normalize_bookmark(item: dict) -> dict:
         "category": category,
         "url": canonical,
         "purpose": purpose,
-        "source_url": str(item.get("source_url") or canonical).strip()[:2048],
+        "source_url": source_url,
         "verified_at": str(item.get("verified_at") or "").strip()[:40],
         "tags": sorted({str(tag).strip().lower()[:40] for tag in item.get("tags", [])
                         if isinstance(tag, str) and tag.strip()})[:20],
@@ -66,8 +75,10 @@ def normalize_bookmark(item: dict) -> dict:
 
 
 class BookmarkRegistry:
-    def __init__(self, connection):
+    def __init__(self, connection, lock=None):
         self.conn = connection
+        # Reuse the owning store's lock when sharing its SQLite connection.
+        self._lock = lock or threading.RLock()
         self.conn.execute("""
             CREATE TABLE IF NOT EXISTS service_bookmarks (
               bookmark_id TEXT PRIMARY KEY,
