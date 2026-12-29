@@ -103,3 +103,72 @@ jobs:
         run: python -m pip install --disable-pip-version-check pip-audit==2.10.1
       - name: Check resolved dependencies against known PyPI advisories
         run: python -m pip_audit -r requirements-dev.txt -r requirements-meshtastic.txt --progress-spinner off
+
+  publish-ci-evidence:
+    needs: [test, meshtastic-contract, dependency-audit]
+    if: always() && needs.test.result == 'success' && needs.meshtastic-contract.result == 'success' && needs.dependency-audit.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Create commit-linked CI evidence manifest
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+          MESHTASTIC_RESULT: ${{ needs.meshtastic-contract.result }}
+          DEPENDENCY_AUDIT_RESULT: ${{ needs.dependency-audit.result }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          evidence = {
+              "schema_version": 1,
+              "evidence_type": "github_actions_ci",
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "commit_sha": os.environ["GITHUB_SHA"],
+              "ref": os.environ["GITHUB_REF"],
+              "workflow": os.environ["GITHUB_WORKFLOW"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "run_url": (
+                  f'{os.environ["GITHUB_SERVER_URL"]}/'
+                  f'{os.environ["GITHUB_REPOSITORY"]}/actions/runs/'
+                  f'{os.environ["GITHUB_RUN_ID"]}'
+              ),
+              "result": "success",
+              "jobs": {
+                  "test": os.environ["TEST_RESULT"],
+                  "meshtastic_contract": os.environ["MESHTASTIC_RESULT"],
+                  "dependency_audit": os.environ["DEPENDENCY_AUDIT_RESULT"],
+              },
+              "scope": [
+                  "Ruff undefined-name checks",
+                  "pytest suite",
+                  "backend container build",
+                  "persistent-volume container health smoke test",
+                  "mocked Meshtastic adapter contract tests",
+                  "pip-audit dependency advisory scan",
+              ],
+              "deployment_status": "NOT_EVALUATED",
+              "limitations": [
+                  "This manifest records one GitHub Actions run, not production deployment or live service health.",
+                  "A successful dependency audit means no known advisory was reported by the pinned audit tool at run time; it is not a security guarantee.",
+                  "The artifact must be retained and retrieved alongside its run metadata for independent verification.",
+              ],
+          }
+          Path("build").mkdir(exist_ok=True)
+          Path("build/ci-evidence.json").write_text(
+              json.dumps(evidence, indent=2, sort_keys=True) + "\\n",
+              encoding="utf-8",
+          )
+          PY
+      - name: Upload CI evidence artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ghostcorp-ci-evidence-${{ github.sha }}
+          path: build/ci-evidence.json
+          if-no-files-found: error
+          retention-days: 30
