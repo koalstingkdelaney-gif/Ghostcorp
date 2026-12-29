@@ -102,6 +102,7 @@ ROUTINE_CATALOG = [
     ("creative_weekly", "Weekly creative asset review", 10080, ["figma", "canva", "adobe", "elevenlabs", "descript", "magnific", "higgsfield"], "draft_only", "Review brand assets and production backlog; create drafts only, with cost checks before generation."),
     ("access_weekly", "Weekly access and permission review", 10080, ["plugin_management", "github", "cloudflare", "supabase", "notion", "dropbox"], "read_only", "Compare granted scopes with required capabilities and flag excessive access. Never change grants automatically."),
     ("backup_weekly", "Weekly backup and recovery review", 10080, ["supabase", "dropbox", "github", "render"], "read_only", "Verify backup evidence, retention and restore-test freshness. Never overwrite or restore production automatically."),
+    ("github_repository_inventory_15m", "GitHub repository metadata check", 15, ["github"], "read_only", "Read allowlisted repository metadata only. Never write, publish, change permissions or infer account identity from repository metadata."),
 ]
 
 SECRET_PATTERNS = [
