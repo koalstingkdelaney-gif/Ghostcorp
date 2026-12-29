@@ -143,3 +143,30 @@ def test_preflight_uses_real_agent_runtime_lease_validation(tmp_path):
     )
     assert plan["task_id"] == task["task_id"]
     assert plan["provider_calls_executed"] is False
+
+
+def test_github_repository_inventory_preflight_requires_only_inventory_read():
+    agent, task, _ = fixture()
+    task["payload"]["routine_id"] = "github_repository_inventory_15m"
+    routines = [{
+        "routine_id": "github_repository_inventory_15m",
+        "enabled": True,
+        "mode": "read_only",
+        "connector_ids": ["github"],
+    }]
+    plan = validate(agent, task, routines, {"github": {"inventory_read"}})
+    assert plan["connector_capabilities"] == {"github": "inventory_read"}
+    assert plan["provider_calls_executed"] is False
+
+
+def test_github_repository_inventory_preflight_fails_without_adapter():
+    agent, task, _ = fixture()
+    task["payload"]["routine_id"] = "github_repository_inventory_15m"
+    routines = [{
+        "routine_id": "github_repository_inventory_15m",
+        "enabled": True,
+        "mode": "read_only",
+        "connector_ids": ["github"],
+    }]
+    with pytest.raises(ConnectorDispatchBlocked, match="read_only_adapter_unavailable:github"):
+        validate(agent, task, routines)
