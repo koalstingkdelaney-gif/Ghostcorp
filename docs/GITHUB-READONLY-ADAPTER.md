@@ -35,10 +35,10 @@ The focused tests use httpx.MockTransport; they do not contact GitHub or require
 
 ## Integration boundary
 
-This module is not yet registered with the dispatcher, invoked by a durable queue worker, or connected to the connector run ledger. It is a provider adapter implementation candidate only. The next integration step must:
+The GitHub-only inventory routine is now present in the routine catalogue and the preflight allowlist. The adapter is not yet invoked by an execution dispatcher or durable queue worker, and it is not connected to the connector run ledger. It is a provider adapter implementation candidate only. The next integration step must:
 
 1. Call the existing fail-closed preflight first.
-2. Map only the github connector's inventory_read capability to this adapter.
+2. Add an explicit runtime adapter-registry mapping from github/inventory_read to this adapter; preflight capability metadata alone does not invoke it.
 3. Re-check owner authorization and global pause immediately before the provider request.
 4. Record a bounded, sanitized observation in the existing connector run/event ledger.
 5. Complete the existing queue lease only after the result is validated and recorded.
