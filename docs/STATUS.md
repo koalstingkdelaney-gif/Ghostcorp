@@ -603,3 +603,27 @@ freshly rerun or independently reverified in this update.
 - Integration status: the new provider contract, order state machine, webhook inbox, and double-entry ledger are not yet wired into the existing Gumroad Ping handler or a live checkout provider. Gumroad remains the existing read-only sale verifier; its raw amount unit is intentionally not converted or summed.
 - Runtime status: no production deployment, live provider credentials, real checkout, automatic fulfillment, refund execution, payout, Cash App transfer, or always-on worker has been verified. CI passing proves the tested code path, not production operation.
 - Next engineering gate: define an explicit product-permalink-to-internal-product mapping and a verified amount/currency contract, then build a reconciliation service with atomic failure handling before connecting the existing Gumroad sale verifier to the new order and ledger records.
+
+## Automated clipper integration (2026-12-29)
+
+- **Implemented in PR #120 branch:** deterministic transcript-window planning,
+  SRT formatting from supplied timestamped segments, local FFmpeg rendering,
+  post-render codec/dimension/duration checks, and owner-gated FastAPI routes.
+- The clipper routes are mounted into the existing `app/main.py` application
+  and reuse `require_federation_admin` plus the global `guard_mutation`
+  pause switch. No parallel service or new database was introduced.
+- Added `GET /api/clipper/status`, `POST /api/clipper/plan`, and
+  `POST /api/clipper/render`. Rendering reads only relative paths from a
+  host-configured private source directory and writes to a separate private
+  output directory. Remote URLs, traversal, symlinks and hard links are
+  rejected. Publishing remains disabled.
+- **Not implemented:** browser upload, durable clip-specific job orchestration,
+  transcription, word-level caption alignment, caption burn-in, face-aware
+  reframing, social account connectors, publishing and analytics feedback.
+- **Configuration required:** `GHOSTCORP_CLIPPER_SOURCE_ROOT` and
+  `GHOSTCORP_CLIPPER_OUTPUT_ROOT` must be configured on the backend host as
+  existing private directories. No live host configuration or deployment is
+  claimed.
+- **Verification:** unit/API tests and a focused Actions workflow are present.
+  Latest CI result has not yet been observed for this branch head; do not mark
+  this increment as passing until the workflow completes successfully.
