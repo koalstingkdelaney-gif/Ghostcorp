@@ -2607,3 +2607,14 @@ from .camera_intelligence import CameraCatalogue, build_camera_router
 camera_catalogue = CameraCatalogue(settings.db_path)
 app.include_router(build_camera_router(camera_catalogue, require_federation_admin,
                                        guard_mutation, ai_registry_actor))
+
+# Owner-only clipper integration. Media roots are host-configured private directories;
+# source media never enters public storage and rendering never publishes.
+from .clipper_api import build_clipper_router
+
+app.include_router(build_clipper_router(
+    require_federation_admin,
+    guard_mutation,
+    os.environ.get("GHOSTCORP_CLIPPER_SOURCE_ROOT") or None,
+    os.environ.get("GHOSTCORP_CLIPPER_OUTPUT_ROOT") or None,
+))
